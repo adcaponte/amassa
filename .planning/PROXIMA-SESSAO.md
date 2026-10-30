@@ -1,4 +1,8 @@
-# Próxima sessão — ATUALIZADO em 2026-10-30 (Passo 1 da troca de nome — AMULETO ARTE E CAFÉ — feito no `main` local pela quick 261030-n01, NÃO publicado; o domínio muda no Passo 2, depois do DNS)
+# Próxima sessão — ATUALIZADO em 2026-10-30 ~23h UTC (troca de nome e de domínio NO AR: amuleto.art.br; falta a Parte H do Theo e a Parte I — 301 — por volta de 06/11)
+
+> **🟢 30/10/2026, ~23h05 UTC — DOMÍNIO NOVO NO AR (Passo 2, Roteiro 25).** variável `NEXT_PUBLIC_SITE_URL` trocada para `https://amuleto.art.br` às 22:44 UTC (`gh variable list`), push `f1583c2..81a0bff` autorizado pelo Theo ("sim"); run `41140115505` verde nos 7 jobs em 17m0s, log do implantar "Produção respondendo em https://amuleto.art.br."; curl depois do deploy: `https://amuleto.art.br` 200 com HSTS, `/api/health`, `/backup`, `/queimas` 200, `sitemap.xml` e `canonical` com `https://amuleto.art.br`, `www.amuleto.art.br` e `amassacerrado.com.br/*` → 302 para o novo com o caminho preservado. Caddyfile e `.env` trocados à mão pelo Theo no servidor (Partes B–D do Roteiro 25). Falta: Parte H (Theo entra de novo pelo domínio novo, uma gravação real, celular; avisar a Andressa); Parte I por volta de 06/11/2026 (redir vira `permanent`/301, pedir ao Code); itens externos (bio do Instagram, monitor externo, link de privacidade do app OAuth `amassa-backup`, Google Meu Negócio); entrega do Caddyfile pelo pipeline em tarefa separada.
+
+*Até 30/10/2026 ~23h UTC o título dizia:* Próxima sessão — ATUALIZADO em 2026-10-30 (Passo 1 da troca de nome — AMULETO ARTE E CAFÉ — feito no `main` local pela quick 261030-n01, NÃO publicado; o domínio muda no Passo 2, depois do DNS)
 
 *Até 30/10/2026 este título dizia: Próxima sessão — ATUALIZADO em 2026-10-11 (varredura de estado e README; nenhuma fase em execução; próximo à escolha do Theo: P1–P3, auditoria ou conteúdo do site)*
 

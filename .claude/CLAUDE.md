@@ -8,8 +8,10 @@
 `amuleto.art.br`; Instagram `@amuletoartecafe`; e-mail `amuletoartecafe@gmail.com`). Todo texto visível lê de
 `conteudo/marca.ts` — nunca escreva o nome solto. **"amassa" é o codinome técnico do sistema:** papéis do
 banco, `/opt/amassa`, imagens, repositório, `components/amassa/`, chaves e rotas continuam com "amassa" e
-**não se renomeiam** (briefing `Claude outputs/amuleto/BRIEFING.md` §1). O domínio em uso continua
-`amassacerrado.com.br` até a virada do Passo 2 (Roteiro 25, branch `amuleto-passo-2`). *Até 30/10/2026 este
+**não se renomeiam** (briefing `Claude outputs/amuleto/BRIEFING.md` §1). O domínio em uso é
+`amuleto.art.br` desde 30/10/2026 (Roteiro 25; run `41140115505` conferiu `/api/health` nele); `amassacerrado.com.br`
+redireciona para ele (302 na primeira semana, 301 depois — Parte I). *Até 30/10/2026, ~23h UTC, esta frase dizia
+que o domínio em uso continuava `amassacerrado.com.br` até a virada.* *Até 30/10/2026 este
 título dizia "AMASSA — Plataforma de Gestão do Ateliê", e o parágrafo abaixo descreve o negócio pelo nome antigo.*
 
 Plataforma web interna, privada e responsiva, para os gestores da **AMASSA CERRADO** (hoje AMULETO) — espaço de
