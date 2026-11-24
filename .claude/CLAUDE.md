@@ -33,7 +33,7 @@ na Fase 04.6 e no ar desde 28/09/2026 (conferido de fora em 29/09: `/` devolve 2
 
 **Site em construção (23/11/2026, quick 261123-w5l):** no `main` local a raiz passou a ser uma tela em
 construção (logo, aviso, WhatsApp, Instagram, Privacidade) e o site completo foi guardado em `/previa`
-(noindex, fora do sitemap, `Disallow` no robots, sem link). **NÃO publicado** — até o push do Theo,
+(noindex, fora do sitemap, `Disallow` no robots, sem link). **No ar desde 24/11/2026** (push `81a0bff..9e1dce0`, run `45316959058` verde; `curl` da raiz traz "está em construção" e não traz o site completo; `/previa` com `noindex`). *Até 24/11/2026 dizia:* NÃO publicado — até o push do Theo,
 produção continua com o site completo na raiz (evidência em 23/11/2026, depois de `git fetch`:
 `origin/main` = `81a0bff`, o último run do pipeline é o `41140115505` de 30/10, e `git log origin/main..main`
 lista os commits da quick mais o `c44ef77`, só de documentos, de 30/10). Temporário: por volta de 10/12/2026 o Theo publica o site completo
