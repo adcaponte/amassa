@@ -2,7 +2,7 @@ import { ConteudoDaAgendaViva } from "@/components/site/agenda-publica";
 import { AulasEOficinas } from "@/components/site/aulas-e-oficinas";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AgendaPublicaPronta } from "@/lib/agenda/publico/agenda";
-import { DICA_NO_SITE, FRASE_NO_SITE_VAZIO } from "@/lib/agenda/textos";
+import { AVISO_SITE_EM_CONSTRUCAO, DICA_NO_SITE, FRASE_NO_SITE_VAZIO } from "@/lib/agenda/textos";
 
 // A aba "No site" (UI-D18): o gestor vê exatamente o que vai ao ar — O MESMO componente do site,
 // lido AO VIVO (sem o cache da raiz) e com os links reais de WhatsApp, dentro de uma moldura do papel
@@ -15,6 +15,15 @@ const CLASSE_DA_MOLDURA =
 export function MolduraNoSite({ agenda }: { agenda: AgendaPublicaPronta }) {
   return (
     <div className="flex flex-col gap-4" data-testid="no-site">
+      {/* Quick 261123-w5l (23/11/2026): enquanto a raiz do site é a tela em construção, a primeira
+          linha da aba avisa onde o calendário público aparece. Texto simples, sem link. Sai quando o
+          site completo voltar para a raiz. */}
+      <p
+        data-testid="no-site-em-construcao"
+        className="text-corpo rounded-md border border-border bg-muted p-4"
+      >
+        {AVISO_SITE_EM_CONSTRUCAO}
+      </p>
       <p className="text-corpo text-muted-foreground">{DICA_NO_SITE}</p>
       {agenda.temEventos ? (
         <div data-testid="moldura-no-site" className={`${CLASSE_DA_MOLDURA} p-4 md:p-8`}>

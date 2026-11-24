@@ -7,6 +7,9 @@ import { CABECALHOS_DE_SEGURANCA } from "@/lib/seguranca/cabecalhos";
 // sessão nenhuma (o `request` do Playwright não carrega cookie): é o que um visitante, ou quem sonda,
 // recebe. A CSP é só report-only — o navegador registraria, não bloquearia — e a página da raiz abre
 // sem nenhuma violação registrada, o que mede que a política, como escrita, não quebraria o site.
+//
+// Quick 261123-w5l (23/11/2026): o site tem duas páginas — a raiz (a tela em construção) e `/previa`
+// (o site completo guardado). As duas entram no laço dos cabeçalhos e no da CSP.
 
 function conferirCabecalhos(resposta: APIResponse, caminho: string) {
   // O Playwright entrega os nomes em minúsculas.
@@ -18,7 +21,7 @@ function conferirCabecalhos(resposta: APIResponse, caminho: string) {
 }
 
 test.describe("polimento segurança — cabeçalhos", () => {
-  for (const caminho of ["/", "/privacidade", "/gestao/login", "/api/health"]) {
+  for (const caminho of ["/", "/previa", "/privacidade", "/gestao/login", "/api/health"]) {
     test(`${caminho} responde com os seis cabeçalhos de segurança e sem x-powered-by`, async ({ request }) => {
       const resposta = await request.get(caminho);
       expect(resposta.status(), caminho).toBe(200);
@@ -33,25 +36,30 @@ test.describe("polimento segurança — cabeçalhos", () => {
     conferirCabecalhos(resposta, "/gestao (307)");
   });
 
-  test("a raiz abre inteira, sem erro de página e sem nenhuma violação da CSP no console", async ({ page }) => {
-    const mensagensDaCsp: string[] = [];
-    const errosDaPagina: string[] = [];
-    page.on("console", (mensagem) => {
-      const texto = mensagem.text();
-      if (/content security policy|content-security-policy|refused to/i.test(texto)) {
-        mensagensDaCsp.push(`${mensagem.type()}: ${texto}`);
-      }
+  for (const [caminho, marcador] of [
+    ["/", "site-em-construcao"],
+    ["/previa", "site-abertura"],
+  ] as const) {
+    test(`${caminho} abre inteira, sem erro de página e sem nenhuma violação da CSP no console`, async ({ page }) => {
+      const mensagensDaCsp: string[] = [];
+      const errosDaPagina: string[] = [];
+      page.on("console", (mensagem) => {
+        const texto = mensagem.text();
+        if (/content security policy|content-security-policy|refused to/i.test(texto)) {
+          mensagensDaCsp.push(`${mensagem.type()}: ${texto}`);
+        }
+      });
+      page.on("pageerror", (erro) => errosDaPagina.push(erro.message));
+
+      await page.goto(caminho);
+      await expect(page.getByTestId(marcador)).toBeVisible();
+      // Até o fim do carregamento: fontes, imagens e o JavaScript da hidratação já pedidos.
+      await page.waitForLoadState("load");
+
+      expect(errosDaPagina).toEqual([]);
+      expect(mensagensDaCsp).toEqual([]);
     });
-    page.on("pageerror", (erro) => errosDaPagina.push(erro.message));
-
-    await page.goto("/");
-    await expect(page.getByTestId("site-abertura")).toBeVisible();
-    // Até o fim do carregamento: fontes, imagens e o JavaScript da hidratação já pedidos.
-    await page.waitForLoadState("load");
-
-    expect(errosDaPagina).toEqual([]);
-    expect(mensagensDaCsp).toEqual([]);
-  });
+  }
 });
 
 // D-20 (06.5-19): as rotas da foto e do PDF do orçamento separam a FALTA DE SESSÃO (401, o corpo de

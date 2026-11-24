@@ -9,13 +9,17 @@ import type { MetadataRoute } from "next";
 // dá a ORDEM de verdade é `metadata.robots` (`index: false`) em `app/gestao/layout.tsx` — um
 // buscador mal comportado pode ignorar `robots.txt`, mas não ignora uma marcação `noindex` na
 // própria página.
+//
+// Quick 261123-w5l (23/11/2026): `/previa` entrou ao lado de `/gestao`. É o site completo GUARDADO
+// enquanto a raiz mostra a tela em construção — bloqueado aqui e com `noindex` na própria página
+// (`app/previa/page.tsx`), as duas camadas de sempre. Sai daqui quando o site completo voltar para a raiz.
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
         allow: "/",
-        disallow: "/gestao",
+        disallow: ["/gestao", "/previa"],
       },
     ],
   };

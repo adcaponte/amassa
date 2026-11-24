@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-import { DICA_NO_SITE } from "@/lib/agenda/textos";
+import { AVISO_SITE_EM_CONSTRUCAO, DICA_NO_SITE } from "@/lib/agenda/textos";
 import { formatarDiaMes } from "@/lib/producao/calendario";
 
 import { medirCaixa } from "./apoio/medir-caixa";
@@ -10,6 +10,9 @@ import { hojeNoAtelie, somarDiasAoHoje } from "./apoio/semear-financeiro";
 // que o visitante vê — e as cinco abas da Agenda quebram em 3 + 2 no celular. O caso "sem evento
 // público" da aba é condição GLOBAL do banco e fica na caminhada do portão (plano 16). Cada projeto
 // usa o próprio dia reservado (48+) e acha o próprio evento pelo dia. Nomes `[e2e]`.
+//
+// Quick 261123-w5l (23/11/2026): enquanto a raiz do site é a tela em construção, a aba abre com o
+// aviso de que o calendário público só aparece em `/previa` (caso (a)). Sai quando o site voltar.
 
 async function fazerLogin(page: Page) {
   await page.goto("/gestao/login");
@@ -69,6 +72,7 @@ test.describe("agenda no site", () => {
     await expect(page).toHaveURL(/[?&]aba=site/);
     await expect(page.getByTestId("aba-site")).toHaveAttribute("aria-selected", "true");
     const aba = page.getByTestId("no-site");
+    await expect(aba.getByTestId("no-site-em-construcao")).toHaveText(AVISO_SITE_EM_CONSTRUCAO);
     await expect(aba).toContainText(DICA_NO_SITE);
     const moldura = page.getByTestId("moldura-no-site");
     await expect(moldura).toBeVisible();

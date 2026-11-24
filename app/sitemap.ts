@@ -26,6 +26,9 @@ import { urlDoSite } from "@/lib/site/url";
 //
 // Quick 261030-n01 (30/10/2026): a origem das duas entradas é `urlDoSite()` (lib/site/url.ts) — a
 // mesma do `metadataBase` da raiz e de `/privacidade`. Até então era o domínio escrito à mão aqui.
+//
+// Quick 261123-w5l (23/11/2026): `/previa` — o site completo guardado enquanto a raiz mostra a tela
+// em construção — fica FORA daqui de propósito (`noindex` na página e `Disallow` em `app/robots.ts`).
 const PUBLICADO_EM = new Date();
 
 export default function sitemap(): MetadataRoute.Sitemap {

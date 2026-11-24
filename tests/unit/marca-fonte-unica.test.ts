@@ -11,6 +11,9 @@ import { describe, expect, it } from "vitest";
 //       em `conteudo/marca.ts` — quem precisa do nome lê `MARCA`, nunca o escreve à mão;
 //   (c) `conteudo/marca.ts` é dado puro: nenhum import, nenhum `let`/`var`.
 //
+// Quick 261123-w5l (23/11/2026): desde essa data (b) vigia também o nome EM FRASE (`MARCA.nomeEmFrase`,
+// em caixa normal) — o regex do nome curto só pega maiúsculas, e o nome dentro de uma frase passaria.
+//
 // "amassa" sozinho NÃO entra em (a): é o codinome técnico do sistema (pastas, banco, contêineres,
 // imagens, o app de backup), que fica (briefing da troca de nome §1).
 
@@ -23,6 +26,7 @@ const ARQUIVO_DA_MARCA = "conteudo/marca.ts";
 const NOME_ANTIGO = /amassa\s*cerrado/i;
 const NOME_NOVO = /AMULETO/;
 const INSTAGRAM_NOVO = /amuletoartecafe/i;
+const NOME_EM_FRASE = /amuleto\s+arte/i;
 
 function listarArquivos(pasta: string): string[] {
   const encontrados: string[] = [];
@@ -70,6 +74,7 @@ describe("a marca tem uma fonte só (conteudo/marca.ts)", () => {
     const achadas = [
       ...ocorrencias(NOME_NOVO, foraDaMarca),
       ...ocorrencias(INSTAGRAM_NOVO, foraDaMarca),
+      ...ocorrencias(NOME_EM_FRASE, foraDaMarca),
     ];
     expect(achadas, `marca escrita à mão fora de ${ARQUIVO_DA_MARCA}:\n${achadas.join("\n")}`).toEqual([]);
   });

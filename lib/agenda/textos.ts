@@ -257,6 +257,11 @@ export const ROTULO_ABA_SITE = "No site";
 // A aba "No site" (05-UI-SPEC.md §"Aba No site", §Estados vazios; UI-D18, D-11).
 export const DICA_NO_SITE =
   "Assim a agenda aparece no site. Só aulas e oficinas marcadas como públicas, sem nome de ninguém e sem reserva pela internet. O uso livre é um texto com “consulte disponibilidade”. O site se atualiza sozinho poucos minutos depois de cada mudança feita aqui.";
+// Quick 261123-w5l (23/11/2026): enquanto a raiz do site é a tela em construção, o calendário público
+// não aparece para quem chega pelo endereço do site — só em /previa. Esta linha evita achar que uma
+// oficina foi publicada. Some quando o site completo voltar para a raiz.
+export const AVISO_SITE_EM_CONSTRUCAO =
+  "O site está em modo construção: o calendário público só aparece em /previa.";
 export const FRASE_NO_SITE_VAZIO =
   "Nenhuma aula ou oficina pública de hoje em diante — o site mostra o texto abaixo, sem calendário. Marque “Mostrar no calendário público do site” ao lançar para ela aparecer.";
 

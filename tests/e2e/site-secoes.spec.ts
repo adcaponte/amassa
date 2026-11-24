@@ -12,6 +12,11 @@ import { hojeNoAtelie } from "./apoio/semear-financeiro";
 // SIT-08, SIT-09, SIT-10) — a continuação de tests/e2e/site-abertura.spec.ts (plano 03, o
 // traçador), agora que #espaco, #agenda, #encomendas e #onde existem. O caso da âncora que
 // aquele arquivo deixou para depois (comentário no fim dele) é o caso (b) abaixo.
+//
+// Quick 261123-w5l (23/11/2026): desde essa data o site completo mora em `/previa` — a raiz é a tela em
+// construção, coberta por tests/e2e/site-em-construcao.spec.ts. Os casos abaixo abrem `/previa`; o (m)
+// varre as três páginas (a raiz, `/previa` e `/privacidade`) e o (i) afirma que `/previa` não está no
+// sitemap. Quando o site voltar para a raiz, estes casos voltam a abrir a raiz.
 test.describe("site secoes", () => {
   test.beforeEach(async ({ page }) => {
     // scroll-behavior: smooth só se aplica sem esta preferência (app/globals.css) — desligá-la
@@ -33,7 +38,7 @@ test.describe("site secoes", () => {
   }
 
   test("(a) a ordem dos ids no DOM é topo, espaco, agenda, encomendas, onde", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     const idsEsperados = ["topo", "espaco", "agenda", "encomendas", "onde"];
     const ordemNoDom = await page.evaluate((esperados: string[]) => {
@@ -47,7 +52,7 @@ test.describe("site secoes", () => {
   test("(b) a âncora fica ABAIXO da barra fixa, para Agenda e para Encomendas — e param em seções diferentes", async ({
     page,
   }, testInfo) => {
-    await page.goto("/");
+    await page.goto("/previa");
     const alturaDaBarraFixa = await alturaDaBarra(page);
     expect(alturaDaBarraFixa).toBeGreaterThan(0);
 
@@ -78,7 +83,7 @@ test.describe("site secoes", () => {
   test("(c) @vazio-global sem evento público, a seção de aulas mostra exatamente três cartões e o aviso, sem grade nem navegação de mês", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     const secaoAgenda = page.getByTestId("site-agenda");
     await expect(secaoAgenda.getByTestId("site-agenda-cartao")).toHaveCount(3);
@@ -101,7 +106,7 @@ test.describe("site secoes", () => {
   test("(d) a faixa da fachada não existe no DOM, e nenhuma <img> de conteúdo tem src ou alt vazio", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     await expect(page.getByTestId("site-faixa-fachada")).toHaveCount(0);
 
@@ -128,7 +133,7 @@ test.describe("site secoes", () => {
   // da 04.6). Agora o endereço é slot do dono: vazio, o par "Endereço" não existe; preenchido,
   // aparece sem colchete. Nenhum colchete em "Onde fica" nem no rodapé.
   test("(e) o endereço vazio não aparece e nenhum colchete aparece em site-contato nem no rodapé", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     const contato = page.getByTestId("site-contato");
     await expect(contato).toBeVisible();
@@ -148,7 +153,7 @@ test.describe("site secoes", () => {
   // D-30 / UI-D16 (Fase 06.5): o horário de funcionamento saiu; no lugar, "Abertura · Abrimos em
   // dezembro.".
   test("(l) “Onde fica” mostra Abertura · Abrimos em dezembro. e nenhum Horário", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     const abertura = page.getByTestId("site-abertura-data");
     await expect(abertura).toBeVisible();
@@ -160,7 +165,7 @@ test.describe("site secoes", () => {
   });
 
   test("(f) @vazio-global sem evento público, nenhum valor em dinheiro aparece em nenhuma seção", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     const textoDaPagina = await page.locator("body").innerText();
     expect(textoDaPagina).not.toMatch(/R\$/);
@@ -170,7 +175,7 @@ test.describe("site secoes", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 800 });
-    await page.goto("/");
+    await page.goto("/previa");
 
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 
@@ -188,7 +193,7 @@ test.describe("site secoes", () => {
   test("(h) todo alvo de toque das seções novas (botão, link de barra, link de contato) mede ao menos 44px", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     // Escopo: as duas barras fixas (já cobertas por site-abertura.spec.ts, conferidas de novo
     // aqui por completude) e as quatro seções que este plano constrói. A abertura e o rodapé são
@@ -214,7 +219,7 @@ test.describe("site secoes", () => {
     }
   });
 
-  test("(i) GET /sitemap.xml responde 200, lista a raiz e não lista a plataforma interna", async ({
+  test("(i) GET /sitemap.xml responde 200, lista a raiz e não lista a plataforma interna nem /previa", async ({
     request,
   }) => {
     const resposta = await request.get("/sitemap.xml");
@@ -225,12 +230,14 @@ test.describe("site secoes", () => {
     // recalcular (ver o describe de metadados em polimento-site.spec.ts) — prova-se a forma.
     expect(corpo).toMatch(/<loc>https?:\/\/[^<\/]+\/<\/loc>/);
     expect(corpo).not.toContain("gestao");
+    // Quick 261123-w5l: o site completo guardado fica fora do sitemap de propósito.
+    expect(corpo).not.toContain("/previa");
   });
 
   test("(j) o <head> traz og:image da foto de abertura, e og:title/description com acento correto", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     // Fase 06.5, plano 21 (D-29, 06/10/2026): a imagem de compartilhamento é o recorte 1200×630 da
     // foto de abertura (`abertura-og.jpg`); até 06/10 era a própria `abertura.jpg` em retrato. O
@@ -247,11 +254,11 @@ test.describe("site secoes", () => {
 
   // D-28 / UI-D19 (Fase 06.5): o telefone exibido é derivado do `zap` — o esperado sai da constante
   // e da mesma função, nunca escrito aqui (repositório público).
-  test("(k) o telefone do contato é o do zap, formatado — em / e em /privacidade, sem 0000-0000", async ({ page }) => {
+  test("(k) o telefone do contato é o do zap, formatado — em /previa e em /privacidade, sem 0000-0000", async ({ page }) => {
     const telefone = rotuloTelefoneDoZap(CONTEUDO_SITE.zap);
     expect(telefone).toMatch(/^\(\d{2}\) 9 \d{4}-\d{4}$/);
 
-    await page.goto("/");
+    await page.goto("/previa");
     const contato = page.getByTestId("site-contato");
     await expect(contato).toContainText(telefone);
     const linkDoTelefone = contato.getByRole("link", { name: telefone });
@@ -268,8 +275,8 @@ test.describe("site secoes", () => {
   // Quick 261030-n01 (30/10/2026): o e-mail de contato entrou no site, e o Instagram é o da marca —
   // os dois lidos de `MARCA`, nunca escritos aqui. O caso (k) continua provando que a frase da
   // privacidade termina no WhatsApp; o e-mail entra antes dele.
-  test("(n) o contato mostra o e-mail e o Instagram da marca, em / e em /privacidade", async ({ page }) => {
-    await page.goto("/");
+  test("(n) o contato mostra o e-mail e o Instagram da marca, em /previa e em /privacidade", async ({ page }) => {
+    await page.goto("/previa");
     const contato = page.getByTestId("site-contato");
     const linkDoEmail = contato.getByRole("link", { name: MARCA.email });
     await expect(linkDoEmail).toHaveAttribute("href", `mailto:${MARCA.email}`);
@@ -284,19 +291,26 @@ test.describe("site secoes", () => {
     expect(await page.locator("body").innerText()).toContain(MARCA.email);
   });
 
-  // D-28 (Fase 06.5): a guarda de 01/12/2026 sobre o texto RENDERIZADO de / e /privacidade — o que a
+  // D-28 (Fase 06.5): a guarda de 01/12/2026 sobre o texto RENDERIZADO de /, /previa e /privacidade — o que a
   // pessoa lê, mais o título e as descrições do <head>. Antes de 01/12 `placeholdersNoAr` não acusa
   // nada (e o caso passa); a partir dela, um colchete ou um "0000-0000" no ar reprova a varredura.
   // @vazio-global: a seção de aulas mostra eventos públicos do banco, e os testes que semeiam eventos
   // os nomeiam "[e2e] …" — rodar com o banco intacto mede o conteúdo do site, não o que outro teste
   // publicou ao mesmo tempo (a mesma razão dos casos (c) e (f)).
-  test("(m) @vazio-global guarda de 01/12: nenhum placeholder no texto de / nem de /privacidade", async ({ page }) => {
+  //
+  // Quick 261123-w5l (23/11/2026): três páginas — a raiz (a tela em construção, com o rodapé próprio),
+  // `/previa` (o site completo) e `/privacidade`.
+  test("(m) @vazio-global guarda de 01/12: nenhum placeholder no texto de /, /previa nem /privacidade", async ({ page }) => {
     const hoje = hojeNoAtelie();
 
-    for (const caminho of ["/", "/privacidade"]) {
+    for (const [caminho, rodape] of [
+      ["/", "site-em-construcao-rodape"],
+      ["/previa", "site-rodape"],
+      ["/privacidade", "site-rodape"],
+    ] as const) {
       await page.goto(caminho);
-      // O rodapé é o último bloco das duas páginas: visível, a página inteira já chegou.
-      await expect(page.getByTestId("site-rodape")).toBeVisible();
+      // O rodapé é o último bloco de cada página: visível, a página inteira já chegou.
+      await expect(page.getByTestId(rodape)).toBeVisible();
 
       const textos = await page.evaluate(() => {
         const doHead = Array.from(

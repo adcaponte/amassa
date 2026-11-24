@@ -14,6 +14,10 @@ import { medirCaixa } from "./apoio/medir-caixa";
 // ainda não existiam — os botões fixos já apontavam para lá, mas sem destino. O plano 04 as
 // construiu; o caso (f) aqui continua medindo só a âncora de `#topo` (a marca), e o caso
 // equivalente para `#agenda`/`#encomendas` está em tests/e2e/site-secoes.spec.ts, caso (b).
+//
+// Quick 261123-w5l (23/11/2026): desde essa data o site completo mora em `/previa` — a raiz é a tela em
+// construção, coberta por tests/e2e/site-em-construcao.spec.ts. Quando o site voltar para a raiz,
+// estes casos voltam a abrir a raiz.
 test.describe("site abertura", () => {
   test.beforeEach(async ({ page }) => {
     // scroll-behavior: smooth só se aplica sem esta preferência (app/globals.css) — desligá-la
@@ -22,8 +26,8 @@ test.describe("site abertura", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
   });
 
-  test("(a) / responde sem nenhum login", async ({ page }) => {
-    await page.goto("/");
+  test("(a) /previa responde sem nenhum login", async ({ page }) => {
+    await page.goto("/previa");
 
     expect(page.url()).not.toContain("/gestao");
     expect(await page.title()).toContain(MARCA.nome);
@@ -33,7 +37,7 @@ test.describe("site abertura", () => {
   test("(b) a faixa \"em construção\" é o primeiro bloco visível, com o texto de CONTEUDO_SITE.obra", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     const faixa = page.getByTestId("site-faixa-obra");
     await expect(faixa).toBeVisible();
@@ -52,7 +56,7 @@ test.describe("site abertura", () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "position: fixed do computador — só o projeto desktop.");
 
-    await page.goto("/");
+    await page.goto("/previa");
     const barraSuperior = page.getByTestId("site-barra-superior");
     await expect(barraSuperior).toBeVisible();
 
@@ -68,7 +72,7 @@ test.describe("site abertura", () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== "celular", "Chrome específico do celular — só o projeto celular.");
 
-    await page.goto("/");
+    await page.goto("/previa");
 
     await expect(page.getByTestId("site-barra-inferior")).toBeVisible();
     // `exact: true` é obrigatório aqui: por padrão o Playwright casa por SUBSTRING no nome
@@ -80,7 +84,7 @@ test.describe("site abertura", () => {
   });
 
   test("(e) os dois botões fixos aparecem, na ordem Agenda → Encomendas", async ({ page }, testInfo) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     const barra =
       testInfo.project.name === "celular"
@@ -108,7 +112,7 @@ test.describe("site abertura", () => {
   test("(f) a âncora fica ABAIXO da barra fixa — clicar na marca (#topo) não deixa o título atrás dela", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     // Rola para longe do topo primeiro — sem isso, o teste passaria mesmo se scroll-margin-top
     // não existisse, porque a página já carrega em y=0.
@@ -126,9 +130,9 @@ test.describe("site abertura", () => {
     expect(caixaTitulo.y).toBeGreaterThanOrEqual(alturaDaBarra - 1);
   });
 
-  test("(g) a 320px de largura, / não exige rolagem horizontal", async ({ page }) => {
+  test("(g) a 320px de largura, /previa não exige rolagem horizontal", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
-    await page.goto("/");
+    await page.goto("/previa");
 
     const [scrollWidth, clientWidth] = await page.evaluate(() => [
       document.documentElement.scrollWidth,
@@ -137,12 +141,12 @@ test.describe("site abertura", () => {
 
     expect(
       scrollWidth,
-      `/ rola horizontalmente a 320px (scrollWidth ${scrollWidth} > clientWidth ${clientWidth})`,
+      `/previa rola horizontalmente a 320px (scrollWidth ${scrollWidth} > clientWidth ${clientWidth})`,
     ).toBeLessThanOrEqual(clientWidth);
   });
 
   test("(h) todo botão e link das duas barras fixas mede ao menos 44px de altura", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     const barras = [page.getByTestId("site-barra-superior"), page.getByTestId("site-barra-inferior")];
 
@@ -159,7 +163,7 @@ test.describe("site abertura", () => {
   });
 
   test("(i) nenhum link da página aponta para /gestao", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     const hrefs = await page.locator("a[href]").evaluateAll((elementos) =>
       elementos.map((elemento) => elemento.getAttribute("href") ?? ""),
@@ -170,7 +174,7 @@ test.describe("site abertura", () => {
   });
 
   test("(j) o rodapé traz o Instagram e um link de WhatsApp com mensagem preenchida", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     const rodape = page.getByTestId("site-rodape");
     await expect(rodape).toBeVisible();
@@ -203,7 +207,7 @@ test.describe("site abertura", () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "Varre as larguras por conta própria — basta um projeto.");
 
-    await page.goto("/");
+    await page.goto("/previa");
     await page.evaluate(() => document.fonts.ready);
 
     for (const largura of [320, 375, 393, 430, 767, 768, 800, 879, 880, 1024, 1280]) {

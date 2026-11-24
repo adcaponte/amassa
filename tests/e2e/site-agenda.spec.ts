@@ -7,12 +7,17 @@ import { formatarDiaMes } from "@/lib/producao/calendario";
 import { semearAluno, semearCliente, semearInscricao, semearTurmaComDatas } from "./apoio/semear-agenda";
 import { hojeNoAtelie, somarDiasAoHoje } from "./apoio/semear-financeiro";
 
-// Plano 05-15, Tarefa 2 (AGE-18; D-10, D-11, D-12): o calendário vivo da raiz. Os eventos são
-// lançados PELA TELA — a ação revalida "/" na hora; semear direto no banco não aparece por até 5 min
+// Plano 05-15, Tarefa 2 (AGE-18; D-10, D-11, D-12): o calendário vivo do site. Os eventos são
+// lançados PELA TELA — a ação revalida "/previa" na hora; semear direto no banco não aparece por até 5 min
 // (ISR, Pitfall 11). O que é semeado no banco (as pessoas, a turma) entra ANTES de uma ação de tela
-// que revalida "/", e só então a raiz é aberta. Cada projeto usa dias reservados (40+), dentro da
+// que revalida "/previa", e só então `/previa` é aberta. Cada projeto usa dias reservados (40+), dentro da
 // janela de 6 meses, e as asserções acham o PRÓPRIO evento pelo dia no Calendário — nenhuma afirma
 // condição global do banco (outras specs também lançam eventos públicos). Nomes `[e2e]`.
+//
+// Quick 261123-w5l (23/11/2026): desde essa data o site completo — e com ele o calendário vivo — mora
+// em `/previa`, e é `/previa` que a ação revalida (`revalidarTelasDaAgenda`, lib/agenda/acoes-servidor.ts).
+// A raiz é a tela em construção, sem agenda, coberta por tests/e2e/site-em-construcao.spec.ts. Até
+// essa data, onde este arquivo diz "/previa" dizia a raiz. Quando o site voltar para a raiz, volta.
 
 async function fazerLogin(page: Page) {
   await page.goto("/gestao/login");
@@ -78,7 +83,7 @@ function mesesEntre(de: string, ate: string): number {
 }
 
 async function abrirCalendarioNoMes(page: Page, data: string) {
-  await page.goto("/");
+  await page.goto("/previa");
   const viva = page.getByTestId("site-agenda-viva");
   await expect(viva).toBeVisible();
   await viva.getByRole("tab", { name: "Calendário" }).click();
@@ -137,7 +142,7 @@ test.describe("site agenda", () => {
     await expect(page.getByTestId("site-uso-livre")).not.toContainText("R$");
 
     // (b, e) duas pessoas na oficina e uma turma pública com 1 aluno — semeadas; (d) fechar um dia
-    // PELA TELA revalida "/".
+    // PELA TELA revalida "/previa".
     const eventoId = await page
       .goto(`/gestao/agenda?semana=${dia}`)
       .then(() =>

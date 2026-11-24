@@ -41,6 +41,7 @@ const CASOS: ReadonlyArray<{ url: string; casa: boolean; porque: string }> = [
   },
   { url: "/gestao/api/fornecedores/anexosX", casa: true, porque: "um prefixo de texto não é o PUT" },
   { url: "/", casa: false, porque: "o site público" },
+  { url: "/previa", casa: false, porque: "o site completo guardado (quick 261123-w5l)" },
   { url: "/api/health", casa: false, porque: "a saúde, fora de /gestao" },
 ];
 

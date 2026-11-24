@@ -17,7 +17,10 @@ import {
 // própria — então não entra aqui. A interseção com os 13 caminhos antigos continua vazia; a
 // reserva de nome (D-01) vale até 2027-03-28 — depois disso, esta lista pode crescer sem medo
 // de colidir com um caminho antigo já removido.
-const ROTAS_PUBLICAS_DO_SITE_ONDA_1 = ["/"];
+//
+// Quick 261123-w5l (23/11/2026): `/previa` entrou — o site completo guardado enquanto a raiz mostra a
+// tela em construção. Não colide com caminho antigo (teste (h)). Sai quando o site voltar para a raiz.
+const ROTAS_PUBLICAS_DO_SITE_ONDA_1 = ["/", "/previa"];
 
 // Casa um `source` de redirecionamento (que pode ter um segmento dinâmico `:id`) contra um
 // caminho concreto — usado pelo teste (f) para provar que nenhum DESTINO (sempre um caminho

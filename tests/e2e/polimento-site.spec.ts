@@ -7,9 +7,15 @@ import { medirCaixa } from "./apoio/medir-caixa";
 // Fase 06.5, plano 21 (D-29, POL-14): o site público para a abertura. O link "Pular para o conteúdo"
 // é o primeiro elemento focável de `/` e de `/privacidade` e leva o foco ao `<main id="conteudo">`.
 // Sem sessão e sem dado semeado: as duas páginas são estáticas e iguais para qualquer visitante.
+//
+// Quick 261123-w5l (23/11/2026): desde essa data o site completo mora em `/previa` — a raiz é a tela em
+// construção (sem navegação antes do conteúdo, então sem "Pular para o conteúdo"), coberta por
+// tests/e2e/site-em-construcao.spec.ts. Os casos do "Pular" e da foto de abertura abrem `/previa`; a
+// tabela de metadados cobre as três páginas, cada uma com a sua imagem de compartilhamento; o sitemap
+// continua sem `/previa`. Quando o site voltar para a raiz, estes casos voltam a abrir a raiz.
 
 test.describe("polimento site — pular", () => {
-  for (const caminho of ["/", "/privacidade"]) {
+  for (const caminho of ["/previa", "/privacidade"]) {
     test(`${caminho}: o primeiro Tab mostra "Pular para o conteúdo" e Enter leva o foco ao <main>`, async ({
       page,
     }, testInfo) => {
@@ -61,7 +67,7 @@ test.describe("polimento site — instagram", () => {
   }) => {
     test.skip(FOTOS_DO_INSTAGRAM.length > 0, "Só vale enquanto o dono não mandou as fotos.");
 
-    await page.goto("/");
+    await page.goto("/previa");
     await expect(page.getByTestId("site-encomendas")).toBeVisible();
     await expect(page.getByTestId("site-onde")).toBeVisible();
 
@@ -112,11 +118,15 @@ async function origemDoSitemap(request: APIRequestContext): Promise<string> {
 }
 
 test.describe("polimento site — metadados", () => {
-  for (const [caminho, sufixo] of [
-    ["/", "/"],
-    ["/privacidade", "/privacidade"],
+  // Quick 261123-w5l (23/11/2026): a terceira coluna é a imagem de compartilhamento de cada página — a
+  // raiz em construção mostra a logo num quadro 1200×630 de fundo branco; `/previa` e `/privacidade`
+  // continuam com o recorte da foto de abertura. `/previa` tem canonical e og:url PRÓPRIOS.
+  for (const [caminho, sufixo, imagem] of [
+    ["/", "/", "/site/logo-amuleto-og.png"],
+    ["/privacidade", "/privacidade", "/site/abertura-og.jpg"],
+    ["/previa", "/previa", "/site/abertura-og.jpg"],
   ] as const) {
-    test(`${caminho}: canonical e og:url apontam para a origem do sitemap + ${sufixo}; og:image é o recorte 1200×630`, async ({
+    test(`${caminho}: canonical e og:url apontam para a origem do sitemap + ${sufixo}; og:image 1200×630 é ${imagem}`, async ({
       page,
       request,
     }) => {
@@ -136,7 +146,7 @@ test.describe("polimento site — metadados", () => {
       expect(new URL(ogUrl!).href).toBe(absoluto);
 
       const ogImage = await page.locator('meta[property="og:image"]').getAttribute("content");
-      expect(ogImage).toBe(`${origem}/site/abertura-og.jpg`);
+      expect(ogImage).toBe(`${origem}${imagem}`);
       await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute("content", "1200");
       await expect(page.locator('meta[property="og:image:height"]')).toHaveAttribute("content", "630");
 
@@ -148,7 +158,7 @@ test.describe("polimento site — metadados", () => {
   }
 
   test("a foto de abertura carrega com prioridade e as flores sem preload", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/previa");
 
     // `preload` do next/image: a foto de abertura não é `lazy` e tem um `<link rel="preload">` no head.
     const fotoDeAbertura = page.getByTestId("site-abertura").locator("img:not([aria-hidden])");
@@ -166,7 +176,7 @@ test.describe("polimento site — metadados", () => {
     await expect(page.locator('link[rel="preload"][href*="/site/decoracao/"]')).toHaveCount(0);
   });
 
-  test("/sitemap.xml lista a raiz e /privacidade, com lastmod", async ({ request }) => {
+  test("/sitemap.xml lista a raiz e /privacidade, com lastmod, e não lista /previa", async ({ request }) => {
     const origem = await origemDoSitemap(request);
     const resposta = await request.get("/sitemap.xml");
     expect(resposta.status()).toBe(200);
@@ -176,5 +186,6 @@ test.describe("polimento site — metadados", () => {
     expect(corpo).toContain(`<loc>${origem}/privacidade</loc>`);
     expect(corpo.match(/<lastmod>/g)).toHaveLength(2);
     expect(corpo).not.toContain("gestao");
+    expect(corpo).not.toContain("/previa");
   });
 });

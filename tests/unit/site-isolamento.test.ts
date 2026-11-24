@@ -101,7 +101,14 @@ type Violacao = {
 // Percorre o grafo de imports a partir de `arquivoEntrada`, só caminhos do próprio repositório
 // (`@/` resolvido para a raiz), e devolve toda violação encontrada com a CADEIA INTEIRA de
 // arquivos que levou até ela — não só o arquivo final. Protegido contra ciclo por `visitados`.
-function percorrerGrafoDeImports(arquivoEntrada: string): Violacao[] {
+//
+// Quick 261123-w5l (23/11/2026): `excecoes` é a lista de arquivos que podem ler o banco (padrão: a
+// exceção nomeada da Agenda pública). Com a lista VAZIA, a cerca é a mais estreita — nenhum banco,
+// nem pela Agenda —, que é a da raiz em construção.
+function percorrerGrafoDeImports(
+  arquivoEntrada: string,
+  excecoes: readonly string[] = EXCECOES_DE_BANCO,
+): Violacao[] {
   const violacoes: Violacao[] = [];
   const visitados = new Set<string>();
 
@@ -119,7 +126,7 @@ function percorrerGrafoDeImports(arquivoEntrada: string): Violacao[] {
     const proximaCadeia = [...cadeia, caminhoRelativo(caminhoAbsoluto)];
     const diretorio = dirname(caminhoAbsoluto);
 
-    const ehExcecao = (EXCECOES_DE_BANCO as readonly string[]).includes(caminhoRelativo(caminhoAbsoluto));
+    const ehExcecao = excecoes.includes(caminhoRelativo(caminhoAbsoluto));
 
     for (const especificador of extrairEspecificadores(conteudo)) {
       const proibidoPor = especificadorEhProibido(especificador);
@@ -184,10 +191,32 @@ function listarArquivosTs(diretorio: string): string[] {
   return resultado;
 }
 
+// Quick 261123-w5l (23/11/2026): o site tem DUAS páginas — a raiz, que é a tela em construção, e
+// `/previa`, o site completo guardado (o que até essa data era a raiz). As duas obedecem à cerca de
+// sempre; a raiz obedece também a uma mais estreita (teste logo abaixo). Quando o site completo
+// voltar para a raiz, `app/previa/page.tsx` sai desta lista e o teste da cerca estreita sai junto.
+const PAGINAS_DO_SITE = ["app/page.tsx", "app/previa/page.tsx"] as const;
+
 describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () => {
-  it("o grafo de import de app/page.tsx nunca alcança banco, sessão ou autenticação", () => {
-    const violacoes = percorrerGrafoDeImports("app/page.tsx");
+  it.each(PAGINAS_DO_SITE)(
+    "o grafo de import de %s nunca alcança sessão ou autenticação, e o banco só pela exceção nomeada",
+    (pagina) => {
+      const violacoes = percorrerGrafoDeImports(pagina);
+      expect(violacoes, violacoes.map(mensagemDaViolacao).join("\n")).toEqual([]);
+    },
+  );
+
+  // A raiz em construção é `force-static` sem dado nenhum: ela não lê a Agenda pública, então nem a
+  // exceção nomeada vale para ela. Com a lista de exceções vazia, `lib/agenda/publico/consultas.ts`
+  // conta como violação se o grafo da raiz chegar lá.
+  it("o grafo de app/page.tsx (a raiz em construção) não alcança banco NENHUM, nem pela Agenda pública", () => {
+    const violacoes = percorrerGrafoDeImports("app/page.tsx", []);
     expect(violacoes, violacoes.map(mensagemDaViolacao).join("\n")).toEqual([]);
+  });
+
+  it("sanidade da cerca estreita: com exceções vazias, o grafo de /previa acusa a leitura da Agenda", () => {
+    const violacoes = percorrerGrafoDeImports("app/previa/page.tsx", []);
+    expect(violacoes.some((v) => v.cadeia.includes("lib/agenda/publico/consultas.ts"))).toBe(true);
   });
 
   it("a exceção do banco é UM arquivo só, nomeado: lib/agenda/publico/consultas.ts", () => {
@@ -223,8 +252,8 @@ describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () =>
     expect(indiceMeio).toBeLessThan(indiceDb);
   });
 
-  it("app/page.tsx não contém a diretiva de Server Action", () => {
-    const conteudo = readFileSync(join(RAIZ, "app/page.tsx"), "utf-8");
+  it.each(PAGINAS_DO_SITE)("%s não contém a diretiva de Server Action", (pagina) => {
+    const conteudo = readFileSync(join(RAIZ, pagina), "utf-8");
     expect(conteudo).not.toMatch(/["']use server["']/);
   });
 
@@ -240,7 +269,10 @@ describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () =>
   });
 
   it("nenhum arquivo do site usa dangerouslySetInnerHTML", () => {
-    const arquivos = [join(RAIZ, "app/page.tsx"), ...listarArquivosTs(join(RAIZ, "components/site"))];
+    const arquivos = [
+      ...PAGINAS_DO_SITE.map((pagina) => join(RAIZ, pagina)),
+      ...listarArquivosTs(join(RAIZ, "components/site")),
+    ];
     for (const arquivo of arquivos) {
       const conteudo = readFileSync(arquivo, "utf-8");
       expect(
@@ -269,7 +301,10 @@ describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () =>
   });
 
   it("nenhum arquivo do site contém a string /gestao", () => {
-    const arquivos = [join(RAIZ, "app/page.tsx"), ...listarArquivosTs(join(RAIZ, "components/site"))];
+    const arquivos = [
+      ...PAGINAS_DO_SITE.map((pagina) => join(RAIZ, pagina)),
+      ...listarArquivosTs(join(RAIZ, "components/site")),
+    ];
     for (const arquivo of arquivos) {
       const linhasSemComentario = readFileSync(arquivo, "utf-8")
         .split("\n")
