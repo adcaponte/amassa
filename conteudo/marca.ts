@@ -15,8 +15,13 @@
 // Dado puro: zero import, nenhum `let`/`var` — o mesmo padrão de `conteudo/site.ts`.
 
 export const MARCA = {
-  // Como aparece em títulos, rodapé, folha da Produção e textos alternativos.
-  nome: "AMULETO ARTE E CAFÉ",
+  // Como aparece em títulos, rodapé, folha da Produção e textos alternativos. Desde 23/11/2026
+  // (quick 261123-w5l) sem o "e": decisão do Theo no chat, que é como a logo escreve. Até essa data
+  // o nome tinha "E" entre ARTE e CAFÉ.
+  nome: "AMULETO ARTE CAFÉ",
+  // A forma do nome dentro de frase corrida — o aviso da raiz em construção ("O ... está em
+  // construção."). Decisão do Theo no chat, 23/11/2026 (quick 261123-w5l).
+  nomeEmFrase: "Amuleto Arte Café",
   // Logo em texto, cabeçalho da gestão, PDF do orçamento.
   nomeCurto: "AMULETO",
   descricao: "Ateliê de cerâmica, café e loja em Pirenópolis.",

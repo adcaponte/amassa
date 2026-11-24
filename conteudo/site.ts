@@ -149,13 +149,28 @@ export const CONTEUDO_SITE = {
   // Desde 30/10/2026 (quick 261030-n01) o número mora em `MARCA.whatsapp` (conteudo/marca.ts) e
   // `zap` é o MESMO valor, lido de lá — os consumidores de `CONTEUDO_SITE.zap` não mudaram.
   zap: MARCA.whatsapp,
+
+  // Quick 261123-w5l (23/11/2026): a tela em construção, que é a raiz do site até o espaço abrir
+  // (o site completo fica guardado em outra rota, sem link). Textos do Theo, palavra por palavra.
+  // O número exibido NÃO mora aqui: o componente o deriva do `zap` (`rotuloTelefoneDoZap`, D-28),
+  // porque este arquivo só importa `./marca`. O nome dentro da frase vem de `MARCA.nomeEmFrase`.
+  emConstrucao: {
+    titulo: `O ${MARCA.nomeEmFrase} está em construção.`,
+    corpo:
+      "Estamos montando nosso espaço em Pirenópolis e organizando os trabalhos. Por enquanto, " +
+      "oferecemos apenas aulas e oficinas de aquarela em papel e de cerâmica.",
+    antesDoTelefone: "Para mais informações, fale com a gente pelo",
+    rotuloDoBotao: "Chamar no WhatsApp",
+  },
 } as const;
 
 export type ConteudoDoSite = typeof CONTEUDO_SITE;
 
-// D-17: as quatro mensagens de WhatsApp por contexto, verbatim do protótipo. Cada botão do
-// site recebe uma destas chaves — nunca uma string solta montada no componente.
+// D-17: as mensagens de WhatsApp por contexto, verbatim do protótipo. Cada botão do
+// site recebe uma destas chaves — nunca uma string solta montada no componente. Até 23/11/2026
+// eram quatro; a quick 261123-w5l acrescentou `emConstrucao`, a do botão da tela em construção.
 export const MENSAGENS_DO_WHATSAPP = {
+  emConstrucao: "Oi! Vim pelo site e quero saber das aulas.",
   orcamento: "Oi! Quero pedir um orçamento de peças.",
   site: "Oi! Vim pelo site do ateliê.",
   aulas: "Oi! Quero saber das próximas aulas e oficinas.",
@@ -175,6 +190,12 @@ export function mensagemDeReserva(nome: string, quando: string): string {
 // nenhuma legenda "foto ainda não recebida". `fachada` e `mapa` sobem vazios de propósito
 // neste plano; o plano 04 é quem exercita o estado vazio de verdade.
 export const SLOTS_DE_IMAGEM = {
+  // Quick 261123-w5l (23/11/2026): a logo do Theo (794×761, preto sobre branco), da tela em
+  // construção. O `alt` é o nome da marca, lido de `MARCA`.
+  logo: {
+    arquivo: "logo-amuleto.png",
+    alt: MARCA.nome,
+  },
   abertura: {
     arquivo: "abertura.jpg",
     alt: `Peças de cerâmica em exposição no ateliê ${MARCA.nome}.`,

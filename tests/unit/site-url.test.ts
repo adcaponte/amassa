@@ -8,8 +8,12 @@ import { dominioDoSite, urlDoSite } from "@/lib/site/url";
 // Os domínios de exemplo abaixo são `.example` de propósito: nenhum domínio real escrito à mão.
 
 describe("MARCA — os dados da marca", () => {
-  it("nome e nome curto", () => {
-    expect(MARCA.nome).toBe("AMULETO ARTE E CAFÉ");
+  // Quick 261123-w5l (23/11/2026): o Theo fixou o nome sem o "e" ("Considere sempre 'Amuleto Arte
+  // Café'"), que é como a logo escreve. Até essa data o nome tinha "E" entre ARTE e CAFÉ. A forma
+  // em frase corrida (o aviso da raiz em construção) é `nomeEmFrase`.
+  it("nome, nome em frase e nome curto", () => {
+    expect(MARCA.nome).toBe("AMULETO ARTE CAFÉ");
+    expect(MARCA.nomeEmFrase).toBe("Amuleto Arte Café");
     expect(MARCA.nomeCurto).toBe("AMULETO");
     expect(MARCA.descricao).toBe("Ateliê de cerâmica, café e loja em Pirenópolis.");
     expect(MARCA.cidade).toBe("Pirenópolis, GO");

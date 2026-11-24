@@ -75,13 +75,31 @@ describe("conteudo/site.ts — conteúdo do site público (D-15, D-17, D-18, D-2
     expect(CONTEUDO_SITE.zap).toMatch(/^55\d{10,11}$/);
   });
 
-  it("MENSAGENS_DO_WHATSAPP tem as quatro mensagens nomeadas", () => {
+  // Até 23/11/2026 eram quatro. A quick 261123-w5l acrescentou a quinta, `emConstrucao`, a do botão
+  // da raiz em construção.
+  it("MENSAGENS_DO_WHATSAPP tem as cinco mensagens nomeadas", () => {
     expect(Object.keys(MENSAGENS_DO_WHATSAPP).sort()).toEqual(
-      ["aulas", "orcamento", "site", "usoLivre"].sort(),
+      ["aulas", "emConstrucao", "orcamento", "site", "usoLivre"].sort(),
     );
     for (const mensagem of Object.values(MENSAGENS_DO_WHATSAPP)) {
       expect(mensagem.length).toBeGreaterThan(0);
     }
+    expect(MENSAGENS_DO_WHATSAPP.emConstrucao).toBe("Oi! Vim pelo site e quero saber das aulas.");
+  });
+
+  // Quick 261123-w5l (23/11/2026): a raiz mostra uma tela só — a logo e o aviso. Os textos moram no
+  // bloco `emConstrucao`, e o nome dentro da frase vem de `MARCA.nomeEmFrase`.
+  it("a tela em construção: título montado de MARCA.nomeEmFrase, textos e a logo", () => {
+    expect(CONTEUDO_SITE.emConstrucao.titulo).toBe(`O ${MARCA.nomeEmFrase} está em construção.`);
+    expect(CONTEUDO_SITE.emConstrucao.titulo).toBe("O Amuleto Arte Café está em construção.");
+    expect(CONTEUDO_SITE.emConstrucao.corpo).toBe(
+      "Estamos montando nosso espaço em Pirenópolis e organizando os trabalhos. Por enquanto, " +
+        "oferecemos apenas aulas e oficinas de aquarela em papel e de cerâmica.",
+    );
+    expect(CONTEUDO_SITE.emConstrucao.antesDoTelefone).toBe("Para mais informações, fale com a gente pelo");
+    expect(CONTEUDO_SITE.emConstrucao.rotuloDoBotao).toBe("Chamar no WhatsApp");
+    expect(SLOTS_DE_IMAGEM.logo.arquivo).toBe("logo-amuleto.png");
+    expect(SLOTS_DE_IMAGEM.logo.alt).toBe(MARCA.nome);
   });
 
   it("D-20: fachada e mapa não têm arquivo (slot vazio não renderiza)", () => {

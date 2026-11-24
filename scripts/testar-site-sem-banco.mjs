@@ -16,6 +16,12 @@
 // afirma que, com o Postgres parado, a seção mostra o estado da 04.6 — a frase de aviso
 // `CONTEUDO_SITE.agAviso` (o banco efêmero não tem evento público; e, se a leitura falhar, o
 // try/catch de `AgendaPublica` cai no mesmo estado).
+//
+// Quick 261123-w5l (23/11/2026): a raiz passou a ser a tela em construção — `force-static` sem dado
+// nenhum, nem a Agenda pública — e o site completo foi guardado, igual, em `/previa`. O script prova
+// AS DUAS rotas: a raiz traz o marcador da tela em construção (e não o da abertura) e devolve o mesmo
+// HTML com o banco de pé e parado; `/previa` herdou a prova da agenda (com o banco parado, a frase do
+// estado sem agenda) e também devolve o mesmo HTML nas duas vezes.
 
 import { execFileSync, execSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -32,6 +38,8 @@ const PORTA_APP = 3100;
 // marca —, nunca escrito aqui. O script é .mjs e não importa .ts, então lê o arquivo como texto.
 const TITULO_DO_SITE = lerNomeDaMarca();
 const FRASE_SEM_AGENDA = "O calendário com as datas e vagas entra aqui em breve.";
+const MARCADOR_EM_CONSTRUCAO = 'data-testid="site-em-construcao"';
+const MARCADOR_DA_ABERTURA = 'data-testid="site-abertura"';
 
 function lerNomeDaMarca() {
   const fonte = readFileSync(new URL("../conteudo/marca.ts", import.meta.url), "utf-8");
@@ -187,38 +195,76 @@ async function main() {
     const urlRaiz = `http://127.0.0.1:${PORTA_APP}/`;
     await esperarUrlResponder(urlRaiz);
 
-    console.log("Etapa 3/6: pedindo / com o Postgres de pé — espera 200 com o título do site...");
-    const respostaComBanco = await fetch(urlRaiz);
-    afirmar(respostaComBanco.status === 200, `Etapa 3: esperava 200, veio ${respostaComBanco.status}.`);
-    const corpoComBanco = await respostaComBanco.text();
+    const urlPrevia = `http://127.0.0.1:${PORTA_APP}/previa`;
+
+    console.log("Etapa 3/6: pedindo / e /previa com o Postgres de pé — espera 200 com o nome do site...");
+    const respostaRaizComBanco = await fetch(urlRaiz);
     afirmar(
-      corpoComBanco.includes(TITULO_DO_SITE),
-      `Etapa 3: o corpo da resposta não contém o título do site ("${TITULO_DO_SITE}").`,
+      respostaRaizComBanco.status === 200,
+      `Etapa 3 (/): esperava 200, veio ${respostaRaizComBanco.status}.`,
+    );
+    const raizComBanco = await respostaRaizComBanco.text();
+    afirmar(
+      raizComBanco.includes(TITULO_DO_SITE),
+      `Etapa 3 (/): o corpo da resposta não contém o nome do site ("${TITULO_DO_SITE}").`,
+    );
+    afirmar(
+      raizComBanco.includes(MARCADOR_EM_CONSTRUCAO),
+      `Etapa 3 (/): a raiz deveria ser a tela em construção (${MARCADOR_EM_CONSTRUCAO}) e não é.`,
+    );
+    afirmar(
+      !raizComBanco.includes(MARCADOR_DA_ABERTURA),
+      `Etapa 3 (/): a raiz traz a abertura do site completo (${MARCADOR_DA_ABERTURA}) — ela deveria ` +
+        "mostrar só a tela em construção.",
+    );
+
+    const respostaPreviaComBanco = await fetch(urlPrevia);
+    afirmar(
+      respostaPreviaComBanco.status === 200,
+      `Etapa 3 (/previa): esperava 200, veio ${respostaPreviaComBanco.status}.`,
+    );
+    const previaComBanco = await respostaPreviaComBanco.text();
+    afirmar(
+      previaComBanco.includes(TITULO_DO_SITE),
+      `Etapa 3 (/previa): o corpo da resposta não contém o nome do site ("${TITULO_DO_SITE}").`,
+    );
+    afirmar(
+      previaComBanco.includes(MARCADOR_DA_ABERTURA),
+      `Etapa 3 (/previa): o site completo deveria trazer a abertura (${MARCADOR_DA_ABERTURA}) e não traz.`,
     );
 
     console.log("Etapa 4/6: derrubando o contêiner do Postgres...");
     execFileSync("docker", ["stop", NOME_CONTAINER], { stdio: "inherit" });
 
-    console.log("Etapa 5/6: pedindo / de novo, com o Postgres PARADO — a prova de D-15/SIT-02...");
-    const respostaSemBanco = await fetch(urlRaiz);
+    console.log("Etapa 5/6: pedindo / e /previa de novo, com o Postgres PARADO — a prova de D-15/SIT-02...");
+    const respostaRaizSemBanco = await fetch(urlRaiz);
     afirmar(
-      respostaSemBanco.status === 200,
-      `Etapa 5: esperava 200 com o Postgres parado, veio ${respostaSemBanco.status} — a raiz ` +
+      respostaRaizSemBanco.status === 200,
+      `Etapa 5 (/): esperava 200 com o Postgres parado, veio ${respostaRaizSemBanco.status} — a raiz ` +
         "não deveria depender do banco para responder.",
     );
-    const corpoSemBanco = await respostaSemBanco.text();
+    const raizSemBanco = await respostaRaizSemBanco.text();
     afirmar(
-      corpoSemBanco.includes(TITULO_DO_SITE),
-      `Etapa 5: o corpo da resposta não contém o título do site com o Postgres parado.`,
+      raizSemBanco === raizComBanco,
+      "Etapa 5 (/): o HTML mudou entre as duas respostas — a raiz é estática (force-static, sem dado) " +
+        "e deveria devolver exatamente o mesmo HTML, sem recalcular nada por visita.",
     );
+
+    const respostaPreviaSemBanco = await fetch(urlPrevia);
     afirmar(
-      corpoSemBanco.includes(FRASE_SEM_AGENDA),
-      "Etapa 5: com o Postgres parado, a seção de aulas deveria mostrar o estado da 04.6 " +
+      respostaPreviaSemBanco.status === 200,
+      `Etapa 5 (/previa): esperava 200 com o Postgres parado, veio ${respostaPreviaSemBanco.status} — o ` +
+        "site completo não deveria depender do banco para responder.",
+    );
+    const previaSemBanco = await respostaPreviaSemBanco.text();
+    afirmar(
+      previaSemBanco.includes(FRASE_SEM_AGENDA),
+      "Etapa 5 (/previa): com o Postgres parado, a seção de aulas deveria mostrar o estado da 04.6 " +
         `("${FRASE_SEM_AGENDA}") — a queda de AgendaPublica não aconteceu.`,
     );
     afirmar(
-      corpoSemBanco === corpoComBanco,
-      "Etapa 5: o HTML mudou entre as duas respostas — a página é estática (force-static) e " +
+      previaSemBanco === previaComBanco,
+      "Etapa 5 (/previa): o HTML mudou entre as duas respostas — a página é estática (force-static) e " +
         "deveria devolver exatamente o mesmo HTML, sem recalcular nada por visita.",
     );
 
