@@ -1,4 +1,7 @@
-# AMULETO ARTE E CAFÉ — Plataforma de Gestão do Ateliê
+# AMULETO ARTE CAFÉ — Plataforma de Gestão do Ateliê
+
+> *(até 23/11/2026 o nome aqui tinha "E" entre ARTE e CAFÉ; o Theo fixou sem o "e" no chat em
+> 23/11/2026, que é como a logo escreve — `MARCA.nome`, quick 261123-w5l.)*
 
 > *(até 30/10/2026: AMASSA CERRADO; `amassa` é o codinome técnico — repositório, pastas, banco,
 > contêineres, imagens e variáveis. Passo 1 da troca de nome no quick 261030-n01; o domínio muda no
@@ -11,7 +14,7 @@
 
 ## What This Is
 
-Plataforma web interna, privada e responsiva, para os gestores do **AMULETO ARTE E CAFÉ** (até
+Plataforma web interna, privada e responsiva, para os gestores do **AMULETO ARTE CAFÉ** (até
 30/10/2026, AMASSA CERRADO) — espaço de
 cerâmica artesanal de alta temperatura em **Pirenópolis**, com loja física e café, inauguração em
 dezembro de 2026 — administrarem a operação do dia a dia em um único lugar, substituindo planilhas
@@ -21,11 +24,16 @@ substitui a antiga Calculadora de Orçamento).
 
 **Não confundir os dois negócios.** A **AMASSA** de **Goiânia** (amassaceramica.com.br, com loja
 Shopify) é de outras sócias e está **fora do escopo** — sem redirecionamento, sem dado compartilhado.
-O domínio deste projeto ainda é **amassacerrado.com.br** (30/10/2026; o novo, `amuleto.art.br`, entra
-no Passo 2 da troca de nome, depois do DNS). A raiz é o **site público institucional** do ateliê e a
+O domínio deste projeto é **amuleto.art.br** desde 30/10/2026 (Roteiro 25; run `41140115505` conferiu
+`/api/health` nele, commit `c44ef77`); `amassacerrado.com.br` redireciona para ele. *Até 23/11/2026 esta
+frase dizia que o domínio ainda era amassacerrado.com.br e que o novo entrava no Passo 2.* A raiz é o
+**site público institucional** do ateliê e a
 plataforma responde em **`/gestao`**, sem link a partir do site — mudança feita
 na Fase 04.6 e no ar desde 28/09/2026 (conferido de fora em 29/09: `/` devolve 200 com o site,
 `/gestao` devolve 307 para `/gestao/login`). *Até 28/09 esta frase dizia "mudança ainda não feita".*
+Em 23/11/2026 (quick 261123-w5l, no `main` local, **não publicado** até o push do Theo) a raiz passou a
+ser uma tela em construção e o site completo foi guardado em `/previa` (noindex, sem link); por volta
+de 10/12/2026 o Theo publica o site completo de novo na raiz.
 
 As regras de negócio dos documentos originais (`amassa-plataforma/00-BRIEFING.md`) vieram do
 material da AMASSA de Goiânia. Pirenópolis pode operar diferente: confirme com o dono antes de

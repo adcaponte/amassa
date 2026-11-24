@@ -4,7 +4,9 @@
 
 **AMULETO — Plataforma de Gestão do Ateliê** (codinome técnico: **amassa**)
 
-**Nome do negócio desde 30/10/2026: AMULETO ARTE E CAFÉ** (curto: AMULETO; domínio novo
+**Nome do negócio desde 30/10/2026: AMULETO ARTE CAFÉ** (*até 23/11/2026 esta linha escrevia o nome com
+"E" entre ARTE e CAFÉ; o Theo fixou sem o "e" no chat em 23/11/2026, que é como a logo escreve — quick
+261123-w5l; em frase corrida, `MARCA.nomeEmFrase`*) (curto: AMULETO; domínio novo
 `amuleto.art.br`; Instagram `@amuletoartecafe`; e-mail `amuletoartecafe@gmail.com`). Todo texto visível lê de
 `conteudo/marca.ts` — nunca escreva o nome solto. **"amassa" é o codinome técnico do sistema:** papéis do
 banco, `/opt/amassa`, imagens, repositório, `components/amassa/`, chaves e rotas continuam com "amassa" e
@@ -23,10 +25,19 @@ substitui a antiga Calculadora de Orçamento).
 
 **Não confundir os dois negócios.** A **AMASSA** de **Goiânia** (amassaceramica.com.br, com loja
 Shopify) é de outras sócias e está **fora do escopo** — sem redirecionamento, sem dado compartilhado.
-O domínio deste projeto é **amassacerrado.com.br**. A raiz é o **site público institucional** da
+O domínio deste projeto era **amassacerrado.com.br** até 30/10/2026 (hoje `amuleto.art.br`, acima). A raiz é o **site público institucional** da
 AMASSA CERRADO e a plataforma responde em **`/gestao`**, sem link a partir do site — mudança feita
 na Fase 04.6 e no ar desde 28/09/2026 (conferido de fora em 29/09: `/` devolve 200 com o site,
 `/gestao` devolve 307 para `/gestao/login`). *Até 28/09 esta frase dizia "mudança ainda não feita".*
+*Até 23/11/2026 a primeira frase deste parágrafo dizia "O domínio deste projeto é amassacerrado.com.br".*
+
+**Site em construção (23/11/2026, quick 261123-w5l):** no `main` local a raiz passou a ser uma tela em
+construção (logo, aviso, WhatsApp, Instagram, Privacidade) e o site completo foi guardado em `/previa`
+(noindex, fora do sitemap, `Disallow` no robots, sem link). **NÃO publicado** — até o push do Theo,
+produção continua com o site completo na raiz (evidência em 23/11/2026, depois de `git fetch`:
+`origin/main` = `81a0bff`, o último run do pipeline é o `41140115505` de 30/10, e `git log origin/main..main`
+lista os commits da quick mais o `c44ef77`, só de documentos, de 30/10). Temporário: por volta de 10/12/2026 o Theo publica o site completo
+de novo na raiz; como voltar está no comentário do topo de `app/page.tsx` e no README.
 
 As regras de negócio dos documentos originais (`amassa-plataforma/00-BRIEFING.md`) vieram do
 material da AMASSA de Goiânia. Pirenópolis pode operar diferente: confirme com o dono antes de

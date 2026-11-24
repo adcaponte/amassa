@@ -1,9 +1,12 @@
-# AMULETO ARTE E CAFÉ — Plataforma de Gestão do Ateliê
+# AMULETO ARTE CAFÉ — Plataforma de Gestão do Ateliê
 
 `amassa` é o codinome técnico do sistema — repositório, pastas, banco, contêineres, imagens e
 variáveis continuam com esse nome; o negócio se chamava AMASSA CERRADO até 30/10/2026.
 
-Plataforma web interna, privada e responsiva, para os gestores do **AMULETO ARTE E CAFÉ** — espaço de
+*Até 23/11/2026 este README escrevia o nome com "E" entre ARTE e CAFÉ; o Theo fixou sem o "e" no
+chat em 23/11/2026, que é como a logo escreve (`MARCA.nome`, `conteudo/marca.ts`, quick 261123-w5l).*
+
+Plataforma web interna, privada e responsiva, para os gestores do **AMULETO ARTE CAFÉ** — espaço de
 cerâmica artesanal de alta temperatura em **Pirenópolis**, com loja física e café, inauguração em
 dezembro de 2026 — administrarem a operação do dia a dia em um único lugar, substituindo planilhas
 e controles espalhados.
@@ -21,11 +24,22 @@ do usuário.
 Shopify) é de outras sócias e está **fora do escopo** deste repositório — sem redirecionamento, sem
 dado compartilhado.
 
-O domínio deste projeto ainda é **`amassacerrado.com.br`** (30/10/2026): a raiz é o **site público
-institucional** do ateliê (estático, continua no ar com o Postgres derrubado) e a plataforma
-responde em **`/gestao`**, sem link a partir do site. O domínio novo, **`amuleto.art.br`**, entra no
-Passo 2 da troca de nome, depois que o DNS dele responder. O nome e os contatos da marca moram em
+O domínio deste projeto é **`amuleto.art.br`** desde 30/10/2026 (Roteiro 25; o run `41140115505` do
+pipeline conferiu `/api/health` nele, commit `c44ef77`), e `amassacerrado.com.br` redireciona para ele.
+A raiz é o **site público** do ateliê (estático, continua no ar com o Postgres derrubado) e a
+plataforma responde em **`/gestao`**, sem link a partir do site. O nome e os contatos da marca moram em
 `conteudo/marca.ts`; a URL que o site anuncia sai de `NEXT_PUBLIC_SITE_URL` (`lib/site/url.ts`).
+*Até 23/11/2026 este parágrafo dizia que o domínio ainda era `amassacerrado.com.br` e que o novo
+entrava "no Passo 2" — já tinha entrado em 30/10.*
+
+### Site em construção (desde 23/11/2026)
+
+Desde a quick 261123-w5l (23/11/2026, no `main` local; publica quando o Theo fizer o push) a raiz mostra
+uma **tela em construção** — a logo, o aviso, o telefone, o WhatsApp, o Instagram e o link Privacidade
+(`components/site/tela-em-construcao.tsx`). O **site completo** continua inteiro e funcionando em
+**`/previa`** (`app/previa/page.tsx`): `noindex, nofollow`, fora do sitemap, `Disallow` no robots e
+sem link vindo de lugar nenhum. É temporário: por volta de 10/12/2026 o Theo termina o site completo
+e o publica de novo na raiz. **Para voltar**, siga o comentário do topo de `app/page.tsx`.
 
 *Até 11/10/2026 este README falava da AMASSA de Goiânia, de "cinco módulos" com a "Calculadora de
 Orçamento", de Next.js 15+, de `amassaceramica.com.br` como o site institucional e de um pipeline de
