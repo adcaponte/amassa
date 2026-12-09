@@ -79,6 +79,8 @@ gh run watch
 
 **O que você deve ver:** todos os jobs verdes, inclusive o **`implantar`**. O job **`banco`** agora também roda a
 prova da limpeza: no log dele aparece **`Limpeza geral provada: 46 tabelas, 10 casos.`**
+*(Desde 09/12/2026, quick 261209-fxm, a prova diz **47 tabelas** — `logins_avulsos` entrou em FICA: são os
+logins de sites que a casa guarda no Início, configuração e não dado de uso.)*
 
 **Se algum job ficar vermelho:** nada foi implantado. **Pare aqui**, sem ir ao servidor, e cole para o Code o nome do
 job e as últimas linhas do log.
