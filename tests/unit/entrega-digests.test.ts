@@ -161,7 +161,8 @@ describe("entrega.yml — só o banco efêmero", () => {
     }
   });
 
-  it("o texto não cita o alias de migração do npm (01-ARQUITETURA §8)", () => {
-    expect(TEXTO).not.toContain("db:" + "migrate");
-  });
+  // Até 09/12/2026 este describe tinha o caso "o texto não cita o alias de migração do npm (01-ARQUITETURA
+  // §8)", que exigia que o workflow nunca citasse o atalho. A regra do Theo mudou (09/12/2026, no chat:
+  // "Boa. pode ser" — quick 261209-hwm): o `implantar` migra a produção depois de um backup. A guarda nova
+  // (o atalho em exatamente um passo, no `implantar`, depois do backup) está em entrega-migracao.test.ts.
 });
