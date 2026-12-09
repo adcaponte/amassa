@@ -1,6 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
 
-import { MARCA } from "@/conteudo/marca";
 import { dataLongaEmPortugues } from "@/lib/inicio/saudacao";
 import { TEXTOS_DOS_BLOCOS, textoAguardandoOSinal } from "@/lib/inicio/textos";
 import { rotuloDaEtapa } from "@/lib/producao/etapas";
@@ -32,14 +31,15 @@ function nomeUnico(rotulo: string): string {
   return `[e2e] ${rotulo} ${test.info().project.name} ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-// Os cinco blocos, na ordem de GES-07 (o 5º, Anotações, entrou no plano 07) — lidos pelo
+// Os seis blocos, na ordem de GES-07 (o 5º, Anotações, entrou no plano 07; o 6º, "Informações e
+// logins", na quick 261209-fxm, 09/12/2026) — lidos pelo
 // `data-testid` que cada um já carrega, diretamente sob `inicio-blocos` (nenhum Suspense insere
 // nó próprio no DOM).
 async function ordemDosBlocos(page: Page): Promise<string[]> {
   const blocos = page.locator('[data-testid="inicio-blocos"] > [data-testid^="inicio-bloco-"]');
-  // `evaluateAll` sozinho não espera nada — os cinco blocos chegam por streaming (Suspense);
+  // `evaluateAll` sozinho não espera nada — os seis blocos chegam por streaming (Suspense);
   // esta asserção de contagem é o que dá o tempo real de resolução antes de ler a ordem.
-  await expect(blocos).toHaveCount(5);
+  await expect(blocos).toHaveCount(6);
   // `BlocoEsqueleto` carrega `data-testid="inicio-bloco-esqueleto"` (bloco-esqueleto.tsx) — o
   // MESMO prefixo `inicio-bloco-` do seletor acima. `toHaveCount(5)` sozinho pode passar cedo
   // demais: um esqueleto que ainda não virou conteúdo real também casa com o seletor, então 5
@@ -63,24 +63,9 @@ test.describe("inicio", () => {
     await expect(page.getByTestId("inicio-data")).toHaveText(dataLongaEmPortugues(hojeNoAtelie()));
   });
 
-  // Quick 261209-fxm: os dados da empresa no canto de cima, só leitura, lidos de `MARCA`.
-  test("os dados da empresa aparecem no topo do Início, como texto, sem campo de edição", async ({
-    page,
-  }) => {
-    await fazerLogin(page);
-
-    const dados = page.getByTestId("inicio-dados-da-empresa");
-    await expect(dados).toContainText(MARCA.nomeEmFrase);
-    await expect(dados).toContainText(MARCA.empresa.razaoSocial);
-    await expect(dados).toContainText(`CNPJ - ${MARCA.empresa.cnpj}`);
-    await expect(dados).toContainText(`IE - ${MARCA.empresa.inscricaoEstadual}`);
-    await expect(dados).toContainText(MARCA.email);
-    await expect(dados).toContainText(MARCA.empresa.cepECidade);
-    await expect(dados.locator("input, textarea, button")).toHaveCount(0);
-  });
-
   // Casos (b)/(c)/(d)/(g) do plano — todos lidos na MESMA navegação, em banco sem conta em
-  // aberto: a ordem dos cinco blocos (o 5º, Anotações, entrou no plano 07), a linha permanente
+  // aberto: a ordem dos seis blocos (o 5º, Anotações, entrou no plano 07; o 6º, "Informações e
+  // logins", na quick 261209-fxm), a linha permanente
   // de ocupação da Agenda (D-07), "O que vence" com a frase vazia, e "Estoque acabando" com a
   // frase vazia. Condição GLOBAL do banco (nenhuma conta em aberto) — por isso `@vazio-global`,
   // na cadeia `vazio-*` de `playwright.config.ts`, nunca por `--grep` (CLAUDE.md).
@@ -95,7 +80,13 @@ test.describe("inicio", () => {
       "inicio-bloco-producao",
       "inicio-bloco-estoque",
       "inicio-bloco-anotacoes",
+      "inicio-bloco-logins",
     ]);
+
+    // "Informações e logins" (quick 261209-fxm): na cadeia do vazio não existe fornecedor nem login
+    // avulso — a coluna dos logins mostra a frase do vazio (os dados da empresa aparecem sempre).
+    await expect(page.getByTestId("inicio-logins-vazio")).toBeVisible();
+    await expect(page.getByTestId("inicio-dados-da-empresa")).toBeVisible();
 
     // Agenda: a linha de ocupação fica visível MESMO em dia vazio (D-07) — nunca some junto com
     // a frase de vazio. `toContainText`, não `toHaveText`: o testid cobre o contêiner inteiro

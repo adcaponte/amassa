@@ -4,13 +4,14 @@ import { exigirUsuario } from "@/lib/auth/exigir-usuario";
 import { agoraEmBrasilia, hojeEmBrasilia } from "@/lib/financeiro/formato";
 import { dataLongaEmPortugues, saudacaoDe } from "@/lib/inicio/saudacao";
 import { TITULO_DO_BLOCO } from "@/lib/lembretes/textos";
+import { TITULO_DO_BLOCO_LOGINS } from "@/lib/logins/textos";
 import { BlocoAgendaDeHoje } from "@/components/amassa/inicio/bloco-agenda-de-hoje";
 import { BlocoAnotacoes } from "@/components/amassa/inicio/bloco-anotacoes";
 import { BlocoEsqueleto } from "@/components/amassa/inicio/bloco-esqueleto";
 import { BlocoEstoque } from "@/components/amassa/inicio/bloco-estoque";
+import { BlocoInformacoesELogins } from "@/components/amassa/inicio/bloco-informacoes-e-logins";
 import { BlocoOQueVence } from "@/components/amassa/inicio/bloco-o-que-vence";
 import { BlocoProducao } from "@/components/amassa/inicio/bloco-producao";
-import { DadosDaEmpresa } from "@/components/amassa/inicio/dados-da-empresa";
 import { IndiceDosModulos } from "@/components/amassa/inicio/indice-dos-modulos";
 import { PilulasDeAtalho } from "@/components/amassa/inicio/pilulas-de-atalho";
 
@@ -38,30 +39,23 @@ export default async function Inicio() {
 
   return (
     <div className="flex flex-col gap-8 px-6 py-8 md:px-8">
-      {/* Saudação e pílulas à esquerda; os dados da empresa no canto de cima à direita a partir de
-          768px (quick 261209-fxm). No celular eles descem para depois das pílulas. */}
-      <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
-        <div className="flex flex-col gap-8">
-          <div className="flex flex-col gap-1">
-            <h1 data-testid="inicio-saudacao" className="text-display text-foreground">
-              Olá, {sujeito}.
-            </h1>
-            <p data-testid="inicio-data" className="text-apoio text-muted-foreground">
-              {dataDeHoje}
-            </p>
-          </div>
-
-          <PilulasDeAtalho />
-        </div>
-
-        <DadosDaEmpresa />
+      <div className="flex flex-col gap-1">
+        <h1 data-testid="inicio-saudacao" className="text-display text-foreground">
+          Olá, {sujeito}.
+        </h1>
+        <p data-testid="inicio-data" className="text-apoio text-muted-foreground">
+          {dataDeHoje}
+        </p>
       </div>
+
+      <PilulasDeAtalho />
 
       {/* A grade dos blocos (GES-07): uma coluna no celular, duas a partir do breakpoint `md`
           do Tailwind (768px) — aproximação do 900px do protótipo, mesma convenção já usada em
           `listas-caixa.tsx`/`painel-venda.tsx` para os breakpoints do UI-SPEC que não caem
           exatamente numa das escalas padrão do Tailwind. Ordem fixa: Agenda de hoje · O que
-          vence · Produção · Estoque acabando · Anotações da casa (plano 07, D-08). Cada bloco
+          vence · Produção · Estoque acabando · Anotações e lembretes (plano 07, D-08; Fase 06.3) ·
+          Informações e logins (quick 261209-fxm). Cada bloco
           entra no seu PRÓPRIO `Suspense` (D-09): um `Suspense` único desfaria duas coisas de uma
           vez — o esqueleto deixaria de ser por bloco, e uma leitura lenta seguraria a página
           inteira.
@@ -74,7 +68,12 @@ export default async function Inicio() {
           partir de 768px (a célula ao lado dele estava vazia). O esqueleto dele
           tem o mesmo `col-span` e 6 linhas, para a página não pular quando o bloco chega
           (Pitfall 9 da pesquisa). Ele recebe o MESMO `hoje` da saudação: vencido/hoje/amanhã dos
-          lembretes saem deste instante, nunca do relógio do navegador. */}
+          lembretes saem deste instante, nunca do relógio do navegador.
+
+          Quick 261209-fxm (09/12/2026): o 6º bloco, "Informações e logins" (os dados da empresa com
+          copiar e os cartões de login), ocupa as duas colunas como o de Anotações, com esqueleto de
+          7 linhas e o mesmo `col-span`. Substitui os dados da empresa no canto de cima da saudação
+          (a primeira versão do pedido, d14e081) — a saudação e as pílulas voltaram a ser como antes. */}
       <div data-testid="inicio-blocos" className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Suspense fallback={<BlocoEsqueleto titulo="Agenda de hoje" linhas={3} />}>
           <BlocoAgendaDeHoje hoje={hoje} agora={agora} />
@@ -102,6 +101,12 @@ export default async function Inicio() {
           }
         >
           <BlocoAnotacoes hoje={hoje} />
+        </Suspense>
+
+        <Suspense
+          fallback={<BlocoEsqueleto titulo={TITULO_DO_BLOCO_LOGINS} linhas={7} className="md:col-span-2" />}
+        >
+          <BlocoInformacoesELogins />
         </Suspense>
       </div>
 

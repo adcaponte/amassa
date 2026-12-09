@@ -34,9 +34,11 @@ export const MARCA = {
   // 55 + DDD + celular, sem espaço nem sinal: é o formato de `wa.me/`. O telefone exibido no site
   // é derivado deste número (`rotuloTelefoneDoZap`, lib/site/whatsapp.ts).
   whatsapp: "5562994817661",
-  // Os dados cadastrais da empresa, mostrados só para leitura no canto de cima do Início da gestão
-  // (`components/amassa/inicio/dados-da-empresa.tsx`), para copiar numa nota, num cadastro de
-  // fornecedor ou num orçamento. Passados pelo Theo no chat em 09/12/2026 (quick 261209-fxm).
+  // Os dados cadastrais da empresa, mostrados na seção "Informações e logins" do Início da gestão
+  // (`components/amassa/inicio/dados-da-empresa.tsx`), cada linha com um copiar e um "Copiar tudo",
+  // para colar numa nota, num cadastro de fornecedor ou num orçamento. Passados pelo Theo no chat em
+  // 09/12/2026 (quick 261209-fxm); até a segunda versão do pedido, no mesmo dia, ficavam num bloco
+  // só-leitura no canto de cima do Início.
   // São dados públicos do registro da empresa (CNPJ/IE), não dado de aluna nem de cliente.
   empresa: {
     razaoSocial: "ANDRESSA DE OLIVEIRA BRITO",
