@@ -222,7 +222,7 @@ describe("migracoesPendentes (a regra do migrador do Drizzle)", () => {
   ];
 
   it("sem tabela de controle: todas, na ordem do journal", () => {
-    expect(migracoesPendentes(jornal, null).map((e) => e.tag)).toEqual([
+    expect(migracoesPendentes(jornal, null).map((e: { tag: string }) => e.tag)).toEqual([
       "0030_queimas-contagem",
       "0031_polimento",
       "0032_logins",
@@ -231,7 +231,7 @@ describe("migracoesPendentes (a regra do migrador do Drizzle)", () => {
   });
 
   it("created_at como texto (o bigint do pg): só as de depois", () => {
-    expect(migracoesPendentes(jornal, "1791252700108").map((e) => e.tag)).toEqual([
+    expect(migracoesPendentes(jornal, "1791252700108").map((e: { tag: string }) => e.tag)).toEqual([
       "0032_logins",
     ]);
   });
@@ -404,7 +404,7 @@ describe("decidirPortao", () => {
 describe("CLI --portao (processo filho, sem banco)", () => {
   const rodar = (env: Record<string, string>) =>
     spawnSync(process.execPath, ["scripts/migracoes-pendentes.mjs", "--portao"], {
-      env: { PATH: process.env.PATH ?? "", ...env },
+      env: { PATH: process.env.PATH ?? "", NODE_ENV: "test", ...env },
       encoding: "utf8",
     });
 
