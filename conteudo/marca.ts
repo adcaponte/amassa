@@ -34,6 +34,17 @@ export const MARCA = {
   // 55 + DDD + celular, sem espaço nem sinal: é o formato de `wa.me/`. O telefone exibido no site
   // é derivado deste número (`rotuloTelefoneDoZap`, lib/site/whatsapp.ts).
   whatsapp: "5562994817661",
+  // Os dados cadastrais da empresa, mostrados só para leitura no canto de cima do Início da gestão
+  // (`components/amassa/inicio/dados-da-empresa.tsx`), para copiar numa nota, num cadastro de
+  // fornecedor ou num orçamento. Passados pelo Theo no chat em 09/12/2026 (quick 261209-fxm).
+  // São dados públicos do registro da empresa (CNPJ/IE), não dado de aluna nem de cliente.
+  empresa: {
+    razaoSocial: "ANDRESSA DE OLIVEIRA BRITO",
+    cnpj: "69.977.038/0001-15",
+    inscricaoEstadual: "20.491.161-3",
+    endereco: "Rua Anduzeiro qd 3 lt 5",
+    cepECidade: "72986-090 Pirenópolis - GO",
+  },
 } as const;
 
 export type Marca = typeof MARCA;

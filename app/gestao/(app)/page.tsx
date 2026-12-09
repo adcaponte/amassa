@@ -10,6 +10,7 @@ import { BlocoEsqueleto } from "@/components/amassa/inicio/bloco-esqueleto";
 import { BlocoEstoque } from "@/components/amassa/inicio/bloco-estoque";
 import { BlocoOQueVence } from "@/components/amassa/inicio/bloco-o-que-vence";
 import { BlocoProducao } from "@/components/amassa/inicio/bloco-producao";
+import { DadosDaEmpresa } from "@/components/amassa/inicio/dados-da-empresa";
 import { IndiceDosModulos } from "@/components/amassa/inicio/indice-dos-modulos";
 import { PilulasDeAtalho } from "@/components/amassa/inicio/pilulas-de-atalho";
 
@@ -37,16 +38,24 @@ export default async function Inicio() {
 
   return (
     <div className="flex flex-col gap-8 px-6 py-8 md:px-8">
-      <div className="flex flex-col gap-1">
-        <h1 data-testid="inicio-saudacao" className="text-display text-foreground">
-          Olá, {sujeito}.
-        </h1>
-        <p data-testid="inicio-data" className="text-apoio text-muted-foreground">
-          {dataDeHoje}
-        </p>
-      </div>
+      {/* Saudação e pílulas à esquerda; os dados da empresa no canto de cima à direita a partir de
+          768px (quick 261209-fxm). No celular eles descem para depois das pílulas. */}
+      <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
+        <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-1">
+            <h1 data-testid="inicio-saudacao" className="text-display text-foreground">
+              Olá, {sujeito}.
+            </h1>
+            <p data-testid="inicio-data" className="text-apoio text-muted-foreground">
+              {dataDeHoje}
+            </p>
+          </div>
 
-      <PilulasDeAtalho />
+          <PilulasDeAtalho />
+        </div>
+
+        <DadosDaEmpresa />
+      </div>
 
       {/* A grade dos blocos (GES-07): uma coluna no celular, duas a partir do breakpoint `md`
           do Tailwind (768px) — aproximação do 900px do protótipo, mesma convenção já usada em

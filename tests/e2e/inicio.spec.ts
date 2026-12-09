@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
+import { MARCA } from "@/conteudo/marca";
 import { dataLongaEmPortugues } from "@/lib/inicio/saudacao";
 import { TEXTOS_DOS_BLOCOS, textoAguardandoOSinal } from "@/lib/inicio/textos";
 import { rotuloDaEtapa } from "@/lib/producao/etapas";
@@ -60,6 +61,22 @@ test.describe("inicio", () => {
 
     await expect(page.getByTestId("inicio-saudacao")).toHaveText(`Olá, ${NOME_GESTOR_DE_TESTE}.`);
     await expect(page.getByTestId("inicio-data")).toHaveText(dataLongaEmPortugues(hojeNoAtelie()));
+  });
+
+  // Quick 261209-fxm: os dados da empresa no canto de cima, só leitura, lidos de `MARCA`.
+  test("os dados da empresa aparecem no topo do Início, como texto, sem campo de edição", async ({
+    page,
+  }) => {
+    await fazerLogin(page);
+
+    const dados = page.getByTestId("inicio-dados-da-empresa");
+    await expect(dados).toContainText(MARCA.nomeEmFrase);
+    await expect(dados).toContainText(MARCA.empresa.razaoSocial);
+    await expect(dados).toContainText(`CNPJ - ${MARCA.empresa.cnpj}`);
+    await expect(dados).toContainText(`IE - ${MARCA.empresa.inscricaoEstadual}`);
+    await expect(dados).toContainText(MARCA.email);
+    await expect(dados).toContainText(MARCA.empresa.cepECidade);
+    await expect(dados.locator("input, textarea, button")).toHaveCount(0);
   });
 
   // Casos (b)/(c)/(d)/(g) do plano — todos lidos na MESMA navegação, em banco sem conta em
