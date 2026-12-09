@@ -22,14 +22,42 @@ name: Entrega contínua
 # `ferramentas` era promovida sem ser executada, e os jobs consumiam a tag mutável `:<sha>`* — um re-run
 # de `construir` podia trocar o conteúdo dela entre o teste e a promoção.
 #
+# 09/12/2026 (quick 261209-hwm; regra do Theo no chat: "Boa. pode ser"): o `implantar` passou a MIGRAR o
+# banco de produção, nesta fila — ressincronizar o compose.yml -> descobrir as migrações pendentes pela
+# `ferramentas` do commit (só leitura) -> portão das migrações que apagam dado -> baixar a imagem app do
+# commit -> backup do banco (30 dias, em /opt/amassa/backups/antes-de-migrar, e o Drive do backup diário) ->
+# aplicar as pendentes pela `ferramentas` do commit -> conferir que não sobrou pendente -> o `pull`/`up -d
+# app` de sempre -> /api/health -> as rotas de saúde da estrutura. Migração que APAGA dado para o run
+# (vermelho) antes do backup, da migração e do app, e só segue por `workflow_dispatch` com
+# `aplicar_destrutiva=sim` e o nome exato do arquivo — depois do "sim" do Theo no chat. Desligar sem mexer
+# em código: variável de repositório `MIGRAR_NO_PIPELINE=false`. Roteiro 27
+# (docs/operacao/27-migracao-no-pipeline.md). *Até 09/12/2026 nenhum passo deste arquivo migrava a
+# produção: migração era aplicada à mão, depois de um backup, por alguém que está olhando.*
+#
 # Um teste quebrado interrompe a fila antes de `:latest` mudar.
 on:
   push:
     branches: [main]
+  # As duas entradas só servem ao portão das migrações que apagam dado (job `implantar`). Entram nos passos
+  # SÓ por `env:`, nunca dentro do texto de um `run:` (injeção de script — entrega-migracao.test.ts).
   workflow_dispatch:
+    inputs:
+      aplicar_destrutiva:
+        description: "Aplicar migração que APAGA dado? Só 'sim' depois do sim do Theo no chat."
+        type: choice
+        options: ["nao", "sim"]
+        default: "nao"
+      migracao_destrutiva:
+        description: "Nome exato do(s) arquivo(s) aprovado(s), ex. 0033_x.sql — vários separados por vírgula."
+        type: string
+        default: ""
 
 # Cancela uma execução em andamento quando outra começa na mesma ref — dois deploys
 # simultâneos na mesma máquina é uma corrida sem vencedor.
+#
+# Resíduo aceito desde 09/12/2026 (quick 261209-hwm): um push no meio da migração do `implantar` cancela o
+# run. O migrador do Drizzle aplica todas as pendentes numa transação só — o banco fica antes ou depois,
+# nunca no meio —, e o run seguinte redetecta o que está pendente e segue a fila.
 concurrency:
   group: entrega-${{ github.ref }}
   cancel-in-progress: true
@@ -218,10 +246,13 @@ jobs:
       - run: npm ci
 
       # Aplica o schema diretamente pelo módulo do Drizzle usado por trás do script de
-      # migração, sem passar pelo alias de npm reservado à migração do banco de produção —
-      # mantém este arquivo livre de qualquer menção ao comando que migra o banco real
-      # (01-ARQUITETURA.md §8: migração é sempre manual, nunca pelo pipeline). Aqui o alvo é
-      # só o Postgres de teste efêmero deste job.
+      # migração. Aqui o alvo é só o Postgres de teste efêmero deste job.
+      #
+      # Desde 09/12/2026 (quick 261209-hwm; regra do Theo no chat: "Boa. pode ser") o atalho de npm
+      # da migração aparece em UM passo deste arquivo, o do `implantar`, depois do backup. *Até
+      # 09/12/2026 este comentário dizia: "sem passar pelo alias de npm reservado à migração do banco
+      # de produção — mantém este arquivo livre de qualquer menção ao comando que migra o banco real
+      # (01-ARQUITETURA.md §8: migração é sempre manual, nunca pelo pipeline)".*
       - name: Aplicar schema no banco de teste
         run: npx tsx db/migrate.ts
         env:
@@ -314,7 +345,8 @@ jobs:
   # de produção), os mesmos dois scripts, na mesma ordem.
   #
   # 06.5-WR-04 (quick 261007-shs, 07/10/2026): o Postgres efêmero deste job é migrado PELA imagem
-  # `ferramentas` — a que o dono roda à mão em produção, depois do backup —, pelo digest que `construir`
+  # `ferramentas` — a que migra a produção (desde 09/12/2026 pelo job `implantar`, depois do backup; até
+  # 09/12/2026 o dono a rodava à mão, depois do backup) —, pelo digest que `construir`
   # subiu, e não mais pelo checkout. Em seguida `conferir-migracoes-da-imagem.mjs` confere, pelo hash de
   # cada `.sql`, que ela aplicou exatamente as migrações do commit, e um `node -e` dentro da imagem confere
   # que o atalho de migração do `package.json` dela aponta para o mesmo `db/migrate.ts`. Só depois vêm
@@ -366,16 +398,34 @@ jobs:
       - name: Baixar a imagem ferramentas do commit pelo digest
         run: docker pull "${{ env.IMAGEM_BASE }}@${{ needs.construir.outputs.digest_ferramentas }}"
 
-      # O MESMO arquivo que o atalho de migração do npm roda no Roteiro, chamado direto (`npx tsx
-      # db/migrate.ts`) para este arquivo continuar sem nenhuma menção ao alias reservado ao banco real
-      # (01-ARQUITETURA §8). `--network host`: o contêiner enxerga o Postgres do runner em 127.0.0.1:5432.
-      # Alvo: SÓ o Postgres efêmero deste job — nenhuma migração de produção pelo pipeline.
+      # O MESMO arquivo que o atalho de migração do npm roda no `implantar` (e nos roteiros à mão), chamado
+      # direto (`npx tsx db/migrate.ts`). `--network host`: o contêiner enxerga o Postgres do runner em
+      # 127.0.0.1:5432. Alvo: SÓ o Postgres efêmero deste job. *Até 09/12/2026 este comentário dizia que a
+      # chamada direta mantinha o arquivo "sem nenhuma menção ao alias reservado ao banco real (01-ARQUITETURA
+      # §8)" e "nenhuma migração de produção pelo pipeline" — a regra do Theo mudou em 09/12/2026 (quick
+      # 261209-hwm): a produção é migrada pelo `implantar`, depois do backup.*
       - name: Aplicar o schema no banco de teste PELA imagem ferramentas
         run: |
           docker run --rm --network host \
             -e DATABASE_URL="${{ env.DATABASE_URL_TESTE }}" \
             "${{ env.IMAGEM_BASE }}@${{ needs.construir.outputs.digest_ferramentas }}" \
             npx tsx db/migrate.ts
+
+      # Quick 261209-hwm (09/12/2026): o `implantar` roda `scripts/migracoes-pendentes.mjs` DENTRO desta imagem,
+      # contra o banco de produção, para saber o que está pendente e se algo apaga dado. Prova aqui, antes do
+      # `publicar`, que a CLI existe na imagem, carrega o `pg` e escreve a linha `RESULTADO_JSON=` que o
+      # `implantar` lê — e que, com o banco efêmero recém-migrado, nada está pendente.
+      - name: Conferir que o detector de migrações pendentes roda dentro da imagem ferramentas
+        run: |
+          set -o pipefail
+          docker run --rm --network host \
+            -e DATABASE_URL="${{ env.DATABASE_URL_TESTE }}" \
+            "${{ env.IMAGEM_BASE }}@${{ needs.construir.outputs.digest_ferramentas }}" \
+            node scripts/migracoes-pendentes.mjs | tee "$RUNNER_TEMP/pendentes.txt"
+          if ! grep '^RESULTADO_JSON=' "$RUNNER_TEMP/pendentes.txt" | tail -n 1 | grep -qF '"situacao":"nenhuma"'; then
+            echo "::error::O detector de migrações pendentes, dentro da imagem ferramentas, não disse \"nenhuma\" com o banco de teste recém-migrado — o implantar não teria como decidir."
+            exit 1
+          fi
 
       - name: Conferir que a imagem aplicou exatamente as migrações do commit
         run: node scripts/conferir-migracoes-da-imagem.mjs
@@ -484,18 +534,52 @@ jobs:
   # aparece pulado (skipped), nunca vermelho, porque o VPS ainda não existe.
   #
   # Sem `docker login` aqui: o package do GHCR é público (D-07), o VPS baixa a imagem sem
-  # autenticar em registro nenhum. Nenhuma migração roda neste job nem em nenhum outro deste
-  # arquivo — migração é aplicada à mão, depois de um backup, por alguém que está olhando.
+  # autenticar em registro nenhum.
+  #
+  # Desde 09/12/2026 (quick 261209-hwm; regra do Theo no chat: "Boa. pode ser") este job MIGRA o banco de
+  # produção, antes de subir o app: descobre as pendentes pela `ferramentas` do commit (pelo digest, só
+  # leitura), para se alguma apaga dado (até o `workflow_dispatch` com `aplicar_destrutiva=sim` e o nome
+  # exato do arquivo), faz o backup (`backup.sh --agora` do host, 30 dias em backups/antes-de-migrar, e o
+  # Drive do diário), aplica as pendentes pela `ferramentas` do commit, confere que não sobrou nenhuma e só
+  # então faz o `pull`/`up -d app` de sempre, e confere as rotas de saúde da estrutura. Backup, migração e
+  # reconferência só rodam quando há pendente. Com a variável `MIGRAR_NO_PIPELINE=false` o job volta a ser
+  # o de antes (só `pull`/`up`/`/api/health`). Roteiro 27. *Até 09/12/2026 este comentário dizia: "Nenhuma
+  # migração roda neste job nem em nenhum outro deste arquivo — migração é aplicada à mão, depois de um
+  # backup, por alguém que está olhando."*
+  #
+  # Por que MIGRAR ANTES de implantar (o CONTEXT da quick pediu para avaliar): com a imagem app do commit já
+  # baixada pelo digest antes da migração, a janela de uma migração que RENOMEIA (a 0032: `fornecedores.email`
+  # -> `login`) vai do commit da transação até o contêiner novo atender — a reconferência, o `pull` (só
+  # manifesto) e o `up -d app`: da ordem de 10–30 s, com o app VELHO lendo uma coluna que sumiu (a ficha e a
+  # edição de fornecedor falham; nada se grava errado — a escrita falha inteira). A ordem inversa (implantar
+  # -> migrar) deixaria o app NOVO quebrado durante o backup (dump + rclone do dump, das fotos e dos anexos) e
+  # a migração — mais longa —, e, se a migração falhasse, o app novo ficaria no ar sobre o banco velho até
+  # alguém corrigir. Migrar antes: janela menor, e migração que falha não troca o app. Migração só de
+  # acréscimo: janela zero (o app velho lê colunas explícitas).
+  #
+  # Segredo só por `secrets.*`; as entradas do dispatch só por `env:`; o digest e a base da imagem são
+  # validados no runner antes de entrar no comando remoto; nenhum passo imprime o `.env` nem usa `set -x`
+  # (o log é público — o repositório é público).
   implantar:
     name: Implantar no VPS
-    needs: publicar
+    needs: [construir, publicar]
     if: vars.DEPLOY_ATIVO == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # 15, não 5 (até 09/12/2026 eram 5): o backup com rclone (dump, fotos, anexos) e a migração cabem com
+    # folga; o caminho sem pendente continua levando o mesmo minuto de antes.
+    timeout-minutes: 15
+    env:
+      DESTINO: ${{ secrets.VPS_USUARIO }}@${{ secrets.VPS_HOST }}
     steps:
-      # Necessário para o passo que ressincroniza o compose.yml: sem checkout, este job não tem
-      # o arquivo. Os demais passos só precisam de ssh, mas o custo aqui é de segundos.
+      # Necessário para o passo que ressincroniza o compose.yml, para o `--portao` do detector e para a
+      # lista das rotas de saúde: sem checkout, este job não tem os arquivos. O custo aqui é de segundos.
       - uses: actions/checkout@v4
+
+      # Só para o `node scripts/migracoes-pendentes.mjs --portao` — ele não carrega dependência nenhuma
+      # (o `pg` só no modo servidor), então não há `npm ci` nem cache.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24.19.0"
 
       # A chave viaja por copiar-e-colar de um terminal para a tela de secrets do GitHub, e é
       # nesse trajeto que ela costuma se corromper: uma linha que quebra, um retorno de carro
@@ -549,6 +633,171 @@ jobs:
             docker/compose.yml \
             "${{ secrets.VPS_USUARIO }}@${{ secrets.VPS_HOST }}:/opt/amassa/compose.yml"
 
+      # Quick 261209-hwm: a `ferramentas` DESTE commit (pelo digest — a mesma que o `banco` exercitou), com a
+      # `DATABASE_URL_MIGRACAO` do `.env` do servidor (o compose a passa ao serviço), lê
+      # `drizzle.__drizzle_migrations` SÓ LENDO e o journal da própria imagem, classifica os `.sql`
+      # pendentes e escreve a linha `RESULTADO_JSON=`. A variável do shell vence a do `.env` na interpolação
+      # do Compose: `IMAGEM_FERRAMENTAS='<base>@<digest>'` roda a imagem exata, sem mexer na tag `:ferramentas`.
+      # O digest e a base são validados aqui, no runner, antes de entrarem no comando remoto. Saída inválida
+      # para o run — nunca seguir sem saber o que está pendente.
+      - name: Descobrir as migrações pendentes do banco de produção (pela ferramentas do commit, só leitura)
+        id: pendentes
+        if: vars.MIGRAR_NO_PIPELINE != 'false'
+        env:
+          DIGEST_FERRAMENTAS: ${{ needs.construir.outputs.digest_ferramentas }}
+        run: |
+          set -o pipefail
+          if ! printf '%s' "$DIGEST_FERRAMENTAS" | grep -Eq '^sha256:[0-9a-f]{64}$' ||
+             ! printf '%s' "$IMAGEM_BASE" | grep -Eq '^ghcr\.io/[a-z0-9._/-]+$'; then
+            echo "::error::O digest da imagem ferramentas ou a base da imagem não têm o formato esperado — nada foi tocado no servidor."
+            exit 1
+          fi
+          REF="$IMAGEM_BASE@$DIGEST_FERRAMENTAS"
+          if ! ssh -n -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes "$DESTINO" \
+            "cd /opt/amassa && docker pull -q '$REF' > /dev/null && IMAGEM_FERRAMENTAS='$REF' docker compose run --rm -T ferramentas node scripts/migracoes-pendentes.mjs" \
+            | tee "$RUNNER_TEMP/pendentes.txt"; then
+            echo "::error::Não deu para descobrir as migrações pendentes no servidor (ssh, docker pull da ferramentas ou o detector falhou) — nada foi migrado nem implantado. Roteiro 27."
+            exit 1
+          fi
+          LINHA=$(grep '^RESULTADO_JSON=' "$RUNNER_TEMP/pendentes.txt" | tail -n 1 | tr -d '\r' || true)
+          RESULTADO="${LINHA#RESULTADO_JSON=}"
+          SITUACAO=$(printf '%s' "$RESULTADO" | jq -r '.situacao // empty' 2> /dev/null || true)
+          case "$SITUACAO" in
+            nenhuma | automatica | destrutiva) ;;
+            *)
+              echo "::error::O detector de migrações pendentes não devolveu um resultado legível — o pipeline não segue sem saber o que está pendente. Nada foi migrado nem implantado. Roteiro 27."
+              exit 1
+              ;;
+          esac
+          echo "situacao=$SITUACAO" >> "$GITHUB_OUTPUT"
+          echo "resultado=$RESULTADO" >> "$GITHUB_OUTPUT"
+
+      # Migração que APAGA dado para aqui — run vermelho ANTES do backup, da migração e do app (o banco e o app
+      # no ar ficam como estavam) —, com os arquivos, os motivos e o comando de aprovação no log e no resumo
+      # do run. Só segue num `workflow_dispatch` com `aplicar_destrutiva=sim` e o conjunto EXATO dos arquivos
+      # destrutivos pendentes. As entradas entram SÓ por env (nunca no texto do run).
+      - name: Portão das migrações que apagam dado
+        if: vars.MIGRAR_NO_PIPELINE != 'false'
+        env:
+          RESULTADO_JSON: ${{ steps.pendentes.outputs.resultado }}
+          EVENTO: ${{ github.event_name }}
+          APLICAR_DESTRUTIVA: ${{ inputs.aplicar_destrutiva }}
+          MIGRACAO_DESTRUTIVA: ${{ inputs.migracao_destrutiva }}
+        run: node scripts/migracoes-pendentes.mjs --portao
+
+      # Encurta a janela: as camadas da app nova já estão no servidor quando a migração termina, e o `pull`
+      # de depois só confere o manifesto de `:latest` (o mesmo digest). NÃO move a tag `:latest` local.
+      - name: Baixar a imagem app do commit antes de migrar (pelo digest — encurta a janela)
+        if: steps.pendentes.outputs.situacao == 'automatica' || steps.pendentes.outputs.situacao == 'destrutiva'
+        env:
+          DIGEST_APP: ${{ needs.construir.outputs.digest_app }}
+        run: |
+          if ! printf '%s' "$DIGEST_APP" | grep -Eq '^sha256:[0-9a-f]{64}$' ||
+             ! printf '%s' "$IMAGEM_BASE" | grep -Eq '^ghcr\.io/[a-z0-9._/-]+$'; then
+            echo "::error::O digest da imagem app ou a base da imagem não têm o formato esperado — nada foi migrado nem implantado."
+            exit 1
+          fi
+          ssh -n -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes "$DESTINO" \
+            "docker pull -q '$IMAGEM_BASE@$DIGEST_APP' > /dev/null"
+          echo "Imagem app do commit no servidor: $IMAGEM_BASE@$DIGEST_APP"
+
+      # O backup.sh do host (o mesmo do cron de toda noite — Roteiro 3), com o destino trocado por variável:
+      # BACKUP_DIR=/opt/amassa/backups/antes-de-migrar (a rotação de 14 dias do diário, `-maxdepth 1` em
+      # backups/, nunca desce nesta subpasta), BACKUP_RETENCAO_DIAS=30 (a rotação daqui) e sem cópia mensal.
+      # `RCLONE_REMOTE` vem do `.env` do servidor: o dump vai também ao Drive, na mesma pasta do diário. O
+      # backup.sh sai diferente de zero também quando só a cópia externa falha, com o dump local íntegro —
+      # por isso o arquivo é conferido aqui por conta própria (`-s` e `gzip -t`): dump local íntegro segue,
+      # com AVISO; dump local que falha PARA antes de migrar. A saída do backup.sh fica num log dentro da pasta
+      # (`chmod 700` de `theo`), nunca no log público do Actions. O script remoto vai por heredoc com o
+      # delimitador entre aspas: nada nele se expande no runner. `< /dev/null` no backup.sh: o `docker compose
+      # exec` dele não pode comer o resto deste script, que chega pela entrada padrão do `sh -s`.
+      - name: Backup do banco antes de migrar (30 dias no servidor)
+        id: backup
+        if: steps.pendentes.outputs.situacao == 'automatica' || steps.pendentes.outputs.situacao == 'destrutiva'
+        run: |
+          set -o pipefail
+          STATUS=0
+          ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes "$DESTINO" 'sh -s' << 'REMOTO' | tee "$RUNNER_TEMP/backup.txt" || STATUS=$?
+          set -u
+          cd /opt/amassa || { echo "FALHA_BACKUP=a pasta /opt/amassa não existe"; exit 1; }
+          if [ ! -x scripts/backup.sh ]; then
+            echo "FALHA_BACKUP=o backup.sh do servidor sumiu — Roteiro 3, passo 6"
+            exit 1
+          fi
+          PASTA=/opt/amassa/backups/antes-de-migrar
+          mkdir -p "$PASTA" || { echo "FALHA_BACKUP=não deu para criar $PASTA"; exit 1; }
+          MARCA=$(mktemp "$PASTA/.marca.XXXXXX") || { echo "FALHA_BACKUP=não deu para escrever em $PASTA"; exit 1; }
+          sleep 1
+          CODIGO=0
+          BACKUP_DIR="$PASTA" BACKUP_RETENCAO_DIAS=30 BACKUP_DIA_DO_MES=nunca \
+            ./scripts/backup.sh --agora > "$PASTA/ultimo-backup.log" 2>&1 < /dev/null || CODIGO=$?
+          ARQUIVO=$(find "$PASTA" -maxdepth 1 -type f -name 'amassa-*.sql.gz' -newer "$MARCA" | sort | tail -n 1)
+          rm -f "$MARCA"
+          if [ -z "$ARQUIVO" ] || [ ! -s "$ARQUIVO" ] || ! gzip -t "$ARQUIVO" 2> /dev/null; then
+            echo "FALHA_BACKUP=o dump não saiu ou não passou no gzip -t (código $CODIGO do backup.sh; detalhe em $PASTA/ultimo-backup.log)"
+            exit 1
+          fi
+          echo "BACKUP_ARQUIVO=$ARQUIVO"
+          if [ "$CODIGO" -ne 0 ]; then
+            echo "AVISO_BACKUP=o backup.sh saiu com código $CODIGO com o dump local íntegro — a cópia externa (Drive, fotos ou anexos) falhou; detalhe em $PASTA/ultimo-backup.log"
+          fi
+          exit 0
+          REMOTO
+          ARQUIVO=$(grep '^BACKUP_ARQUIVO=' "$RUNNER_TEMP/backup.txt" | tail -n 1 | cut -d= -f2- || true)
+          AVISO=$(grep '^AVISO_BACKUP=' "$RUNNER_TEMP/backup.txt" | tail -n 1 | cut -d= -f2- || true)
+          if [ "$STATUS" -ne 0 ] || [ -z "$ARQUIVO" ]; then
+            echo "::error::Backup antes de migrar falhou — nada foi migrado nem implantado; produção continua como estava. Roteiro 27."
+            exit 1
+          fi
+          if [ -n "$AVISO" ]; then
+            echo "::warning::$AVISO"
+          fi
+          echo "Backup de antes da migração: $ARQUIVO"
+          echo "arquivo=$ARQUIVO" >> "$GITHUB_OUTPUT"
+
+      # As pendentes, pela `ferramentas` DESTE commit (pelo digest), com a `DATABASE_URL_MIGRACAO` (o dono do
+      # banco) que o compose passa ao serviço. O migrador do Drizzle aplica TODAS as pendentes numa transação
+      # só: se uma falha, nenhuma fica — o banco continua como antes, e o `up -d app` não roda.
+      - name: Aplicar as migrações pendentes (pela ferramentas do commit)
+        if: steps.pendentes.outputs.situacao == 'automatica' || steps.pendentes.outputs.situacao == 'destrutiva'
+        env:
+          DIGEST_FERRAMENTAS: ${{ needs.construir.outputs.digest_ferramentas }}
+          BACKUP_ARQUIVO: ${{ steps.backup.outputs.arquivo }}
+        run: |
+          if ! printf '%s' "$DIGEST_FERRAMENTAS" | grep -Eq '^sha256:[0-9a-f]{64}$' ||
+             ! printf '%s' "$IMAGEM_BASE" | grep -Eq '^ghcr\.io/[a-z0-9._/-]+$'; then
+            echo "::error::O digest da imagem ferramentas ou a base da imagem não têm o formato esperado — nada foi migrado nem implantado."
+            exit 1
+          fi
+          REF="$IMAGEM_BASE@$DIGEST_FERRAMENTAS"
+          if ! ssh -n -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes "$DESTINO" \
+            "cd /opt/amassa && IMAGEM_FERRAMENTAS='$REF' docker compose run --rm -T ferramentas npm run db:migrate"; then
+            echo "::error::A migração falhou. O banco continua como antes dela (o migrador aplica todas as pendentes numa transação só). O app novo NÃO foi implantado: produção segue com o anterior. Backup de antes: $BACKUP_ARQUIVO. Roteiro 27, \"Se a migração falhar\"."
+            exit 1
+          fi
+
+      # O app novo só sobe com o banco em dia: a mesma CLI de novo, e a situação tem de ser "nenhuma".
+      - name: Conferir que não sobrou migração pendente
+        if: steps.pendentes.outputs.situacao == 'automatica' || steps.pendentes.outputs.situacao == 'destrutiva'
+        env:
+          DIGEST_FERRAMENTAS: ${{ needs.construir.outputs.digest_ferramentas }}
+        run: |
+          set -o pipefail
+          if ! printf '%s' "$DIGEST_FERRAMENTAS" | grep -Eq '^sha256:[0-9a-f]{64}$' ||
+             ! printf '%s' "$IMAGEM_BASE" | grep -Eq '^ghcr\.io/[a-z0-9._/-]+$'; then
+            echo "::error::O digest da imagem ferramentas ou a base da imagem não têm o formato esperado."
+            exit 1
+          fi
+          REF="$IMAGEM_BASE@$DIGEST_FERRAMENTAS"
+          ssh -n -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes "$DESTINO" \
+            "cd /opt/amassa && IMAGEM_FERRAMENTAS='$REF' docker compose run --rm -T ferramentas node scripts/migracoes-pendentes.mjs" \
+            | tee "$RUNNER_TEMP/reconferir.txt" || true
+          if ! grep '^RESULTADO_JSON=' "$RUNNER_TEMP/reconferir.txt" | tail -n 1 | grep -qF '"situacao":"nenhuma"'; then
+            echo "::error::Depois da migração ainda há migração pendente (ou o detector não respondeu) — o app novo NÃO foi implantado. Roteiro 27."
+            exit 1
+          fi
+          echo "Banco em dia com o commit — segue para implantar o app."
+
       # O nome do serviço é obrigatório: `up -d` sem ele recria todos os contêineres
       # declarados, inclusive o postgres — e é exatamente isso que INFRA-06 proíbe.
       #
@@ -556,8 +805,10 @@ jobs:
       # `imagem` (desde 06.5-22, `publicar` dá a tag `:ferramentas`) mas nunca era baixada aqui, e `docker compose run` usa o cache local sem
       # consultar o registro. O servidor rodou desde a Fase 2a com a imagem de ferramentas
       # daquela época — as migrações de qualquer fase seguinte simplesmente não existiam dentro
-      # dela (WINDOWS.md id 13). Pull só baixa; nenhum contêiner de ferramentas sobe aqui, e
-      # nenhuma migração roda no pipeline — isso continua sendo à mão, depois de um backup.
+      # dela (WINDOWS.md id 13). Pull só baixa; nenhum contêiner de ferramentas sobe aqui. Desde
+      # 09/12/2026 (quick 261209-hwm) a migração roda nos passos ACIMA, depois do backup, antes deste
+      # `up`. *Até 09/12/2026 este comentário dizia: "nenhuma migração roda no pipeline — isso
+      # continua sendo à mão, depois de um backup".*
       - name: Publicar — pull e up nomeando o serviço app
         run: |
           ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes \
@@ -593,3 +844,49 @@ jobs:
           done
           echo "Produção não respondeu a tempo em ${SITE_URL%/}." >&2
           exit 1
+
+      # Quick 261209-hwm: depois do `up`, cada rota de `app/api/health/*/` do commit (menos `backup`) faz um
+      # `select` das colunas que a migração da fase dela cria e responde 503 se faltar estrutura — é a prova,
+      # de fora, de que o banco migrado e o app novo combinam. A lista vem das pastas do checkout (o mesmo
+      # commit da imagem), então uma rota nova entra sozinha. Qualquer uma fora de 200 deixa o run vermelho.
+      # `/api/health/backup` fora de 200 só avisa: fala do backup diário, não da estrutura, e não bloqueia a
+      # entrega (o motivo se lê com `curl` na rota).
+      - name: Conferir as rotas de saúde da estrutura do banco
+        if: vars.MIGRAR_NO_PIPELINE != 'false'
+        env:
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+        run: |
+          BASE="${SITE_URL%/}"
+          if [ -z "$BASE" ]; then
+            echo "::error::A variável NEXT_PUBLIC_SITE_URL do repositório está vazia — sem ela não há domínio para conferir."
+            exit 1
+          fi
+          FALTANDO=""
+          for pasta in app/api/health/*/; do
+            rota=$(basename "$pasta")
+            if [ "$rota" = "backup" ]; then
+              continue
+            fi
+            codigo=""
+            for _ in 1 2 3; do
+              codigo=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health/$rota" || true)
+              if [ "$codigo" = "200" ]; then
+                break
+              fi
+              sleep 3
+            done
+            if [ "$codigo" = "200" ]; then
+              echo "/api/health/$rota: 200"
+            else
+              FALTANDO="$FALTANDO /api/health/$rota ($codigo)"
+            fi
+          done
+          codigo_backup=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health/backup" || true)
+          if [ "$codigo_backup" != "200" ]; then
+            echo "::warning::/api/health/backup respondeu $codigo_backup — o backup diário pede atenção (o motivo: curl $BASE/api/health/backup). Não bloqueia a entrega."
+          fi
+          if [ -n "$FALTANDO" ]; then
+            echo "::error::O app está no ar, mas estas rotas dizem que falta estrutura no banco:$FALTANDO. Confira se a migração foi aplicada — Roteiro 27."
+            exit 1
+          fi
+          echo "Todas as rotas de saúde da estrutura responderam 200."
