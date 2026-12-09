@@ -69,7 +69,9 @@ describe("limparSql", () => {
 
 describe("classificarSql — automática", () => {
   it("só CREATE TABLE / INDEX / ADD COLUMN", () => {
-    automatica('CREATE TABLE "t" ("id" uuid PRIMARY KEY NOT NULL);\nCREATE INDEX "i" ON "t" ("id");');
+    automatica(
+      'CREATE TABLE "t" ("id" uuid PRIMARY KEY NOT NULL);\nCREATE INDEX "i" ON "t" ("id");',
+    );
     automatica('ALTER TABLE "t" ADD COLUMN "c" text;');
   });
 
@@ -111,7 +113,9 @@ describe("classificarSql — automática", () => {
   });
 
   it("função que só levanta exceção (o texto 'apagar' está entre aspas)", () => {
-    automatica("create function f() returns trigger as $$ begin raise exception 'não pode apagar'; end $$ language plpgsql;");
+    automatica(
+      "create function f() returns trigger as $$ begin raise exception 'não pode apagar'; end $$ language plpgsql;",
+    );
   });
 
   it("vazio e só comentários", () => {
@@ -227,7 +231,9 @@ describe("migracoesPendentes (a regra do migrador do Drizzle)", () => {
   });
 
   it("created_at como texto (o bigint do pg): só as de depois", () => {
-    expect(migracoesPendentes(jornal, "1791252700108").map((e) => e.tag)).toEqual(["0032_logins"]);
+    expect(migracoesPendentes(jornal, "1791252700108").map((e) => e.tag)).toEqual([
+      "0032_logins",
+    ]);
   });
 
   it("igual à última ou maior que todas: nenhuma", () => {
@@ -238,13 +244,23 @@ describe("migracoesPendentes (a regra do migrador do Drizzle)", () => {
 
 describe("resumirClassificacao e a linha de resultado", () => {
   it("nenhuma pendente", () => {
-    expect(resumirClassificacao([])).toMatchObject({ situacao: "nenhuma", pendentes: [], destrutivas: [] });
+    expect(resumirClassificacao([])).toMatchObject({
+      situacao: "nenhuma",
+      pendentes: [],
+      destrutivas: [],
+    });
   });
 
   it("pendentes sem destrutiva", () => {
     expect(
-      resumirClassificacao([{ arquivo: "0032_logins.sql", destrutiva: false, motivos: [] }]),
-    ).toMatchObject({ situacao: "automatica", pendentes: ["0032_logins.sql"], destrutivas: [] });
+      resumirClassificacao([
+        { arquivo: "0032_logins.sql", destrutiva: false, motivos: [] },
+      ]),
+    ).toMatchObject({
+      situacao: "automatica",
+      pendentes: ["0032_logins.sql"],
+      destrutivas: [],
+    });
   });
 
   it("ao menos uma destrutiva", () => {
@@ -261,7 +277,9 @@ describe("resumirClassificacao e a linha de resultado", () => {
   });
 
   it("linhaDeResultado é uma linha só e lerLinhaDeResultado acha a última", () => {
-    const resultado = resumirClassificacao([{ arquivo: "0032_logins.sql", destrutiva: false, motivos: [] }]);
+    const resultado = resumirClassificacao([
+      { arquivo: "0032_logins.sql", destrutiva: false, motivos: [] },
+    ]);
     const linha = linhaDeResultado(resultado);
     expect(linha.startsWith("RESULTADO_JSON=")).toBe(true);
     expect(linha).not.toMatch(/\n/);
@@ -277,26 +295,52 @@ describe("resumirClassificacao e a linha de resultado", () => {
 
 describe("decidirPortao", () => {
   const nenhuma = resumirClassificacao([]);
-  const auto = resumirClassificacao([{ arquivo: "0032_logins.sql", destrutiva: false, motivos: [] }]);
+  const auto = resumirClassificacao([
+    { arquivo: "0032_logins.sql", destrutiva: false, motivos: [] },
+  ]);
   const destr = resumirClassificacao([
     { arquivo: "0033_a.sql", destrutiva: false, motivos: [] },
-    { arquivo: "0034_b.sql", destrutiva: true, motivos: ["DROP TABLE — apaga a tabela (DROP TABLE \"x\")"] },
-    { arquivo: "0035_c.sql", destrutiva: true, motivos: ["DELETE FROM — apaga linhas (DELETE FROM \"x\")"] },
+    {
+      arquivo: "0034_b.sql",
+      destrutiva: true,
+      motivos: ['DROP TABLE — apaga a tabela (DROP TABLE "x")'],
+    },
+    {
+      arquivo: "0035_c.sql",
+      destrutiva: true,
+      motivos: ['DELETE FROM — apaga linhas (DELETE FROM "x")'],
+    },
   ]);
 
   it("nenhuma e automática seguem", () => {
-    expect(decidirPortao({ resultado: nenhuma, evento: "push", aplicar: "", aprovadas: "" }).seguir).toBe(true);
-    expect(decidirPortao({ resultado: auto, evento: "push", aplicar: "", aprovadas: "" }).seguir).toBe(true);
+    expect(
+      decidirPortao({ resultado: nenhuma, evento: "push", aplicar: "", aprovadas: "" })
+        .seguir,
+    ).toBe(true);
+    expect(
+      decidirPortao({ resultado: auto, evento: "push", aplicar: "", aprovadas: "" })
+        .seguir,
+    ).toBe(true);
   });
 
   it("aprovação sem destrutiva pendente segue, com nota", () => {
-    const r = decidirPortao({ resultado: auto, evento: "workflow_dispatch", aplicar: "sim", aprovadas: "0034_b.sql" });
+    const r = decidirPortao({
+      resultado: auto,
+      evento: "workflow_dispatch",
+      aplicar: "sim",
+      aprovadas: "0034_b.sql",
+    });
     expect(r.seguir).toBe(true);
     expect(r.mensagem).toMatch(/nenhuma migração que apaga/i);
   });
 
   it("destrutiva num push para, com arquivos, motivos e o comando de aprovação", () => {
-    const r = decidirPortao({ resultado: destr, evento: "push", aplicar: "", aprovadas: "" });
+    const r = decidirPortao({
+      resultado: destr,
+      evento: "push",
+      aplicar: "",
+      aprovadas: "",
+    });
     expect(r.seguir).toBe(false);
     expect(r.mensagem).toMatch(/0034_b\.sql/);
     expect(r.mensagem).toMatch(/0035_c\.sql/);
@@ -311,22 +355,45 @@ describe("decidirPortao", () => {
 
   it("dispatch com 'nao' para", () => {
     expect(
-      decidirPortao({ resultado: destr, evento: "workflow_dispatch", aplicar: "nao", aprovadas: "0034_b.sql,0035_c.sql" })
-        .seguir,
+      decidirPortao({
+        resultado: destr,
+        evento: "workflow_dispatch",
+        aplicar: "nao",
+        aprovadas: "0034_b.sql,0035_c.sql",
+      }).seguir,
     ).toBe(false);
   });
 
   it("dispatch com 'sim' e o conjunto exato segue (ordem, espaços e .sql indiferentes)", () => {
-    for (const aprovadas of ["0034_b.sql,0035_c.sql", " 0035_c , 0034_b.sql ", "0034_b,0035_c,"]) {
-      expect(decidirPortao({ resultado: destr, evento: "workflow_dispatch", aplicar: "sim", aprovadas }).seguir).toBe(
-        true,
-      );
+    for (const aprovadas of [
+      "0034_b.sql,0035_c.sql",
+      " 0035_c , 0034_b.sql ",
+      "0034_b,0035_c,",
+    ]) {
+      expect(
+        decidirPortao({
+          resultado: destr,
+          evento: "workflow_dispatch",
+          aplicar: "sim",
+          aprovadas,
+        }).seguir,
+      ).toBe(true);
     }
   });
 
   it("dispatch com 'sim' e conjunto diferente para, dizendo os dois", () => {
-    for (const aprovadas of ["0034_b.sql", "0034_b.sql,0035_c.sql,0036_d.sql", "0034_x.sql,0035_c.sql", ""]) {
-      const r = decidirPortao({ resultado: destr, evento: "workflow_dispatch", aplicar: "sim", aprovadas });
+    for (const aprovadas of [
+      "0034_b.sql",
+      "0034_b.sql,0035_c.sql,0036_d.sql",
+      "0034_x.sql,0035_c.sql",
+      "",
+    ]) {
+      const r = decidirPortao({
+        resultado: destr,
+        evento: "workflow_dispatch",
+        aplicar: "sim",
+        aprovadas,
+      });
       expect(r.seguir).toBe(false);
       expect(r.mensagem).toMatch(/aprovad/i);
       expect(r.mensagem).toMatch(/pendente/i);
@@ -343,7 +410,11 @@ describe("CLI --portao (processo filho, sem banco)", () => {
 
   it("destrutiva num push: exit 1, ::error:: e o comando gh workflow run", () => {
     const resultado = resumirClassificacao([
-      { arquivo: "0034_b.sql", destrutiva: true, motivos: ["DROP TABLE — apaga a tabela"] },
+      {
+        arquivo: "0034_b.sql",
+        destrutiva: true,
+        motivos: ["DROP TABLE — apaga a tabela"],
+      },
     ]);
     const r = rodar({ RESULTADO_JSON: JSON.stringify(resultado), EVENTO: "push" });
     expect(r.status).toBe(1);
@@ -352,7 +423,9 @@ describe("CLI --portao (processo filho, sem banco)", () => {
   });
 
   it("automática: exit 0", () => {
-    const resultado = resumirClassificacao([{ arquivo: "0032_logins.sql", destrutiva: false, motivos: [] }]);
+    const resultado = resumirClassificacao([
+      { arquivo: "0032_logins.sql", destrutiva: false, motivos: [] },
+    ]);
     const r = rodar({ RESULTADO_JSON: JSON.stringify(resultado), EVENTO: "push" });
     expect(r.status).toBe(0);
   });

@@ -14,6 +14,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Client } from "pg";
 
+import { lerJornalDoCheckout } from "./conferir-migracoes-da-imagem.mjs";
+import { lerLinhaDeResultado } from "./migracoes-pendentes.mjs";
+
 const NOME_CONTAINER = "amassa_postgres_teste_migracoes";
 const PORTA_HOST = 5435;
 const USUARIO = "amassa_teste";
@@ -7702,6 +7705,86 @@ async function provarRenomeacaoDoLoginEmBancoProprio() {
   }
 }
 
+// Quick 261209-hwm (regra do Theo, 09/12/2026, no chat: "Boa. pode ser"): o job `implantar` roda
+// `scripts/migracoes-pendentes.mjs` contra o banco de PRODUÇÃO para saber o que está pendente e se algo apaga
+// dado. Esta prova roda a MESMA CLI, como processo filho, contra um banco próprio com a tabela de controle
+// do Drizzle semeada à mão (a DDL do migrador: `id serial`, `hash text not null`, `created_at bigint`):
+// (a) sem o schema `drizzle`, todas as 33 pendentes, destrutiva, e o schema continua sem existir — a CLI só
+// LÊ; (b) parado na 0023 → destrutiva por causa da 0024 e da 0025; (c) parado na 0031 → só a 0032,
+// automática; (d) parado na 0032 → nenhuma. O banco inteiro é apagado no fim.
+async function provarDetectorDePendentesEmBancoProprio() {
+  const banco = await criarBancoProprio("pendentes");
+  try {
+    console.log(`Provando o detector de migrações pendentes contra Postgres, em banco proprio ("${banco.nome}")...`);
+    const rodarDetector = () =>
+      lerLinhaDeResultado(
+        execFileSync(process.execPath, ["scripts/migracoes-pendentes.mjs"], {
+          env: { ...process.env, DATABASE_URL: banco.url },
+          encoding: "utf8",
+        }),
+      );
+    const jornal = lerJornalDoCheckout("db/migrations");
+    const cliente = new Client({ connectionString: banco.url });
+    await cliente.connect();
+    try {
+      // (a) Banco sem nenhuma migração registrada.
+      const semTabela = rodarDetector();
+      afirmar(
+        semTabela.pendentes.length === jornal.length && semTabela.situacao === "destrutiva",
+        `Detector (sem tabela): deveria ver as ${jornal.length} migrações pendentes e situação "destrutiva", veio ${semTabela.pendentes.length} e "${semTabela.situacao}".`,
+      );
+      const { existe } = (
+        await cliente.query("select exists (select 1 from pg_namespace where nspname = 'drizzle') as existe")
+      ).rows[0];
+      afirmar(!existe, "Detector (sem tabela): o schema drizzle passou a existir — o detector deveria só LER o banco.");
+
+      await cliente.query("create schema drizzle");
+      await cliente.query(
+        "create table drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)",
+      );
+      const semearAte = async (ultimo) => {
+        await cliente.query("truncate drizzle.__drizzle_migrations");
+        for (const entrada of jornal.slice(0, ultimo + 1)) {
+          await cliente.query("insert into drizzle.__drizzle_migrations (hash, created_at) values ($1, $2)", [
+            entrada.hash,
+            entrada.when,
+          ]);
+        }
+      };
+
+      // (b) Parado na 0023: a 0024 (update … = null) e a 0025 (drop table) apagam.
+      await semearAte(23);
+      const ate23 = rodarDetector();
+      afirmar(
+        ate23.situacao === "destrutiva" &&
+          JSON.stringify(ate23.destrutivas) === JSON.stringify(["0024_producao.sql", "0025_remover-encomendas.sql"]),
+        `Detector (até 0023): deveria ser "destrutiva" com 0024 e 0025, veio "${ate23.situacao}" com ${JSON.stringify(ate23.destrutivas)}.`,
+      );
+
+      // (c) Parado na 0031 — a produção antes do primeiro push da quick 261209-fxm.
+      await semearAte(31);
+      const ate31 = rodarDetector();
+      afirmar(
+        ate31.situacao === "automatica" && JSON.stringify(ate31.pendentes) === JSON.stringify(["0032_logins.sql"]),
+        `Detector (até 0031): deveria ser "automatica" com só a 0032_logins.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
+      );
+
+      // (d) Em dia.
+      await semearAte(32);
+      const ate32 = rodarDetector();
+      afirmar(
+        ate32.situacao === "nenhuma" && ate32.pendentes.length === 0,
+        `Detector (até 0032): deveria ser "nenhuma", veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
+      );
+      console.log("  provarDetectorDePendentesEmBancoProprio: 33 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032 automática; 0032 → nenhuma, ok.");
+    } finally {
+      await cliente.end();
+    }
+  } finally {
+    await banco.apagar();
+  }
+}
+
 // As corridas da Agenda achadas na revisão de código da Fase 5 (05-REVIEW-A.md: CR-01, WR-01, WR-03),
 // provadas com o CÓDIGO DA APLICAÇÃO (`lib/agenda/gravacao.ts`, `gravarVenda`) e duas transações que se
 // sobrepõem de fato — a primeira trava e para numa barreira, a segunda espera a trava. Roda num processo
@@ -7800,6 +7883,10 @@ async function conferirBanco() {
   // Idem — o rename `fornecedores.email` → `login` da 0032 sobre dado precisa de um banco parado na
   // 0031 (ver o comentário de `provarRenomeacaoDoLoginEmBancoProprio`).
   await provarRenomeacaoDoLoginEmBancoProprio();
+
+  // Idem — o detector de pendentes do pipeline (quick 261209-hwm) precisa de um banco com a tabela de
+  // controle do Drizzle semeada à mão (ver o comentário de `provarDetectorDePendentesEmBancoProprio`).
+  await provarDetectorDePendentesEmBancoProprio();
 
   // Idem — a limpeza geral apaga quase tudo; banco próprio (ver `provarLimpezaGeral`).
   provarLimpezaGeral();
