@@ -1,9 +1,28 @@
 # Roteiro 26 — Informações e logins: a publicação e a migração `0032`
 
+> **Desde 09/12/2026 (quick `261209-hwm`; sua regra no chat: "Boa. pode ser") o pipeline faz sozinho os Passos 2 a
+> 4** — o backup (em `/opt/amassa/backups/antes-de-migrar/`, 30 dias, e o Drive do diário), a `0032` e o
+> `implantar`, **nessa ordem** (migra antes de subir o app). O detector classifica a `0032` como **automática** (só
+> cria e renomeia). Este roteiro virou conferência:
+>
+> 1. **Passo 1 (opcional, antes do push):** as contagens de antes — servem para comparar no 5.2.
+> 2. **Push e esperar o run TODO verde** (os sete jobs). O Roteiro 27 diz o que ver no log do `implantar`: a linha
+>    `0032_logins.sql — só acrescenta ou renomeia`, o `Backup de antes da migração: …antes-de-migrar/…`,
+>    `Migrações aplicadas com sucesso.` e as rotas de saúde em 200 — inclusive `/api/health/logins`.
+> 3. **Passos 5 e 6** como estão.
+> 4. **Caminho de volta** como está, com o backup do pipeline (`antes-de-migrar/`, o caminho sai no log) no lugar
+>    do backup do Passo 2.
+>
+> **Os Passos 2, 3 e 4 abaixo ficam como registro** — e como o caminho à mão se a variável `MIGRAR_NO_PIPELINE`
+> estiver em `false` (Roteiro 27, "Caminho de volta"). O cabeçalho da `db/migrations/0032_logins.sql` ("NÃO APLICAR
+> sem o Roteiro 26 … nunca pelo pipeline") é de antes da regra nova e **não se edita**: arquivo de migração commitado
+> não muda (o hash dele vai para a tabela de controle do Drizzle).
+
 **Quando rodar:** **uma vez**, para publicar a quick `261209-fxm` (a seção "Informações e logins" do Início e o
-"Login" no cadastro de fornecedor), com o backup feito por você e olhando. **Nunca pelo pipeline.** Escrito em
-09/12/2026 pela própria quick, **sem ter sido rodado**. Se algum passo divergir do descrito, o erro pode ser do
-roteiro: **pare naquele passo** e não improvise.
+"Login" no cadastro de fornecedor) — desde 09/12/2026 como conferência, pela nota acima. Escrito em 09/12/2026 pela
+própria quick, **sem ter sido rodado**. Se algum passo divergir do descrito, o erro pode ser do roteiro: **pare
+naquele passo** e não improvise. *Até 09/12/2026 dizia: "**uma vez**, para publicar a quick `261209-fxm` (…), com o
+backup feito por você e olhando. **Nunca pelo pipeline.**"*
 
 ---
 
@@ -25,12 +44,12 @@ versão (`d14e081`), que vai junto nesta publicação, já foi substituído — 
 
 **Provada, não aplicada:** rodou no Postgres efêmero de `npm run test:migracoes` (`conferirLoginsAvulsos` e
 `provarRenomeacaoDoLoginEmBancoProprio`, que grava um fornecedor com `email = 'cnpj'` num banco parado na `0031`,
-aplica a `0032` e confere `login = 'cnpj'`) e no e2e. Em produção, só você a aplica. Comandos do servidor: SSH como
+aplica a `0032` e confere `login = 'cnpj'`) e no e2e. Em produção, o pipeline a aplica desde 09/12/2026 (nota do topo; *até 09/12/2026: "só você a aplica"*). Comandos do servidor: SSH como
 `theo`, em `/opt/amassa`.
 
 **Por que push antes de migrar (e não o contrário):** a `0032` viaja **dentro** da imagem `:ferramentas`, que só
 existe depois do push — a mesma ordem do Roteiro 22. Por isso há uma janela curta (abaixo) entre o `implantar` e o
-`db:migrate`. Vá do Passo 3 ao Passo 4 sem pausa.
+`db:migrate`. Vá do Passo 3 ao Passo 4 sem pausa. *(Caminho à mão. Desde 09/12/2026 o pipeline migra antes de subir o app — nota do topo.)*
 
 **Estado medido em 09/12/2026, 15:21 UTC, no computador, depois de `git fetch` e sem tocar o servidor:**
 `git log origin/main..main --oneline` → `2a773e2`, `eb8afc1`, `d14e081` (os três da quick) e `860cd1b` (só
@@ -114,6 +133,11 @@ saída e vá ao caminho de volta.
 
 ## A janela — entre o `implantar` verde e o fim do `db:migrate`
 
+> **Desde 09/12/2026 (quick `261209-hwm`) a janela é do outro lado e de segundos:** o pipeline migra ANTES de subir
+> o app, então o que fica no ar entre o fim da migração e o app novo atender (~10 a 30 s) é o app **velho** lendo
+> `fornecedores.email`, que já se chama `login` — a ficha e a edição de fornecedor falham nesse intervalo, nada é
+> gravado errado. A janela descrita abaixo (o código novo sobre o banco sem a `0032`) só acontece no caminho à mão.
+
 O código novo roda sobre o banco sem a `0032` (a coluna ainda se chama `email` e `logins_avulsos` não existe):
 
 - a **ficha de um fornecedor** mostra o erro de carregar;
@@ -174,6 +198,9 @@ Contagem diferente, coluna `email` ainda lá ou check faltando: **pare e chame**
 
 ## Se der errado: o caminho de volta
 
+- **A migração falhou no pipeline** (desde 09/12/2026, quick `261209-hwm`: run vermelho em "Aplicar as migrações
+  pendentes"). **Nada ficou aplicado** (transação única) e **o app anterior continua no ar** — o `up` não rodou, não
+  há janela. Copie a mensagem do log e chame; Roteiro 27, "Se a migração falhar". O item abaixo é o caminho à mão.
 - **A migração falhou (código diferente de `0`).** **Nada ficou aplicado** (transação única). O app novo está no ar
   sobre o banco velho — a janela acima continua. Corrija para a frente (copie a saída e chame) ou volte o app, no seu
   computador: `git log --oneline --grep 261209-fxm origin/main` lista os commits da quick, do mais novo ao mais

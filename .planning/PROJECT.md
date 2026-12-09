@@ -217,8 +217,16 @@ Orçamento não é planejada. Nada mais depende dela — o polimento final **nã
   carrega é defeito, não detalhe.
 - **Mensagens**: erro em linguagem humana, dizendo o que fazer. "Erro 500" não é mensagem.
 - **Exclusão**: nada de exclusão silenciosa. Toda remoção pede confirmação e diz o que será perdido.
-- **Migrações**: aplicadas **à mão**, depois de um backup, por alguém que está olhando. Nunca pelo
-  pipeline automático.
+- **Migrações**: aplicadas **pelo pipeline**, no job `implantar` do `entrega.yml`, **antes de implantar o
+  app** e **depois de um backup do banco** feito na hora (`backup.sh --agora`, 30 dias em
+  `/opt/amassa/backups/antes-de-migrar` e o Drive do diário); depois, as rotas de saúde conferem a
+  estrutura. Migração pendente que **apaga** dado (DROP TABLE/COLUMN, TRUNCATE, DELETE, troca de tipo…)
+  **para o pipeline** antes do backup, da migração e do app, e só segue com o **"sim" do Theo no chat**,
+  pelo `workflow_dispatch` com `aplicar_destrutiva=sim` e o nome exato do arquivo. Quem decide o que apaga
+  é `scripts/migracoes-pendentes.mjs` (testado; na dúvida, destrutiva). Desligar: variável
+  `MIGRAR_NO_PIPELINE=false`. Roteiro 27 (`docs/operacao/27-migracao-no-pipeline.md`). (Regra do Theo,
+  09/12/2026, no chat: "Boa. pode ser" — quick 261209-hwm.) *Até 09/12/2026 dizia: aplicadas à mão,
+  depois de um backup, por alguém que está olhando. Nunca pelo pipeline automático.*
 - **Perda de dados aceita**: até **24 horas** entre o último dump e uma falha. Avaliado e aceito
   conscientemente. Correção barata se um dia incomodar: dump de hora em hora, custo zero.
 

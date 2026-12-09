@@ -132,8 +132,18 @@ criar e redefinir usuário.
 
 ### Aplicar migração
 
-**Migração é aplicada à mão, depois de um backup, por alguém que está olhando o resultado —
-nunca pelo pipeline automático.**
+**Desde 09/12/2026 o pipeline aplica a migração** (regra do Theo, no chat: "Boa. pode ser" — quick
+261209-hwm): no job `implantar`, **antes de subir o app**, **depois de um backup** feito na hora
+(30 dias em `/opt/amassa/backups/antes-de-migrar` e o Drive do diário), com as rotas de saúde
+conferindo a estrutura depois. Migração que **apaga** dado para o pipeline e só segue com o "sim"
+do Theo no chat, pelo `workflow_dispatch` com `aplicar_destrutiva=sim` e o nome exato do arquivo.
+O detector é `scripts/migracoes-pendentes.mjs`. Tudo no Roteiro 27
+(`docs/operacao/27-migracao-no-pipeline.md`). *Até 09/12/2026 dizia: "Migração é aplicada à mão,
+depois de um backup, por alguém que está olhando o resultado — nunca pelo pipeline automático."*
+
+O comando à mão continua sendo o caminho de volta — com a variável de repositório
+`MIGRAR_NO_PIPELINE` em `false`, o `implantar` não migra, e a migração volta a ser feita no
+servidor, depois de `./scripts/backup.sh --agora`:
 
 ```bash
 docker compose run --rm ferramentas npm run db:migrate
@@ -280,12 +290,18 @@ uma matriz de duas fatias. Um teste quebrado interrompe a fila antes de `:latest
    imagem `app` a `:latest` e a `ferramentas` a `:ferramentas`, e confere que as tags apontam para
    eles.
 6. **`implantar`** — só roda quando a variável de repositório `DEPLOY_ATIVO` vale `true`.
-   Ressincroniza o `compose.yml` do servidor, conecta por SSH e executa
+   Ressincroniza o `compose.yml` do servidor e, desde 09/12/2026 (quick 261209-hwm), **migra o banco
+   antes de subir o app**: descobre as migrações pendentes pela imagem `ferramentas` do commit (pelo
+   digest, só lendo o banco), **para** se alguma apaga dado (até o `workflow_dispatch` com
+   `aplicar_destrutiva=sim` e o nome exato do arquivo), baixa a imagem `app` do commit, faz o backup
+   (`backup.sh --agora` do host, 30 dias em `backups/antes-de-migrar`), aplica as pendentes e confere
+   que não sobrou nenhuma — esses quatro só quando há pendente. Depois, por SSH,
    `docker compose pull app`, `docker compose --profile ferramentas pull ferramentas` e
-   `docker compose up -d app` (sempre nomeando o serviço, nunca `up -d` sozinho), e confere
-   `/api/health` pelo domínio. **Nenhum passo deste pipeline aplica migração** — migração é sempre
-   manual, depois de um backup, por alguém que está olhando. O `.env` do servidor também não é
-   tocado: é do dono e editado à mão.
+   `docker compose up -d app` (sempre nomeando o serviço, nunca `up -d` sozinho), confere
+   `/api/health` pelo domínio e as rotas de saúde da estrutura (`/api/health/*`). Roteiro 27. O
+   `.env` do servidor não é tocado: é do dono e editado à mão. *Até 09/12/2026 dizia: "**Nenhum passo
+   deste pipeline aplica migração** — migração é sempre manual, depois de um backup, por alguém que
+   está olhando."*
 
 O GitHub Actions espera os seguintes secrets e variáveis já cadastrados no repositório — só
 os nomes ficam aqui, os valores nunca:
@@ -295,6 +311,9 @@ os nomes ficam aqui, os valores nunca:
 - secret `VPS_SSH_CHAVE` — chave privada SSH usada pelo pipeline para conectar no VPS
 - variável `NEXT_PUBLIC_SITE_URL` — passada como build-arg, nunca como variável de runtime
 - variável `DEPLOY_ATIVO` — liga/desliga o job `implantar` sem desativar o restante do pipeline
+- variável `MIGRAR_NO_PIPELINE` — ausente (ou qualquer valor que não `false`) = o `implantar` migra
+  o banco depois do backup; `false` = o `implantar` não migra (o de antes de 09/12/2026; migração à
+  mão). Roteiro 27
 
 O login no GHCR usa o token efêmero do próprio runner (`GITHUB_TOKEN`).
 
@@ -310,7 +329,7 @@ components/     componentes React (amassa/ da plataforma, site/ do site público
 conteudo/       textos do site público
 db/             schema, migrações, limpeza geral e conexão com o Postgres (Drizzle)
 docker/         Dockerfile, compose.yml, compose.dev.yml, compose.teste.yml, Caddyfile
-docs/operacao/  roteiros comentados do servidor (01 a 24)
+docs/operacao/  roteiros comentados do servidor (01 a 27)
 lib/            regras de negócio puras e testadas, ações e consultas por módulo
 scripts/        comandos de linha de comando (contas, backup, limpeza) e os testes de fora
 tests/          testes unitários (Vitest) e E2E (Playwright)

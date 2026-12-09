@@ -278,6 +278,13 @@ são cinco módulos internos para cinco pessoas.
 3. Actions conecta por SSH e roda `docker compose pull && docker compose up -d app`
 4. As migrações são aplicadas **à mão**, por uma pessoa que está olhando (seção 8)
 
+> **Desde 09/12/2026** (regra do Theo, no chat: "Boa. pode ser" — quick 261209-hwm) o item 4 mudou de
+> lugar: o job `implantar` aplica as migrações pendentes **antes** de subir o app, **depois de um backup**
+> feito na hora (30 dias em `/opt/amassa/backups/antes-de-migrar` e o Drive do diário), e as rotas de
+> saúde conferem a estrutura depois. Migração que **apaga** dado para o pipeline e só segue com o "sim" do
+> Theo no chat (`workflow_dispatch` com `aplicar_destrutiva=sim` e o nome exato do arquivo). Ver a §8 e o
+> Roteiro 27 (`docs/operacao/27-migracao-no-pipeline.md`). *A lista acima é a de antes de 09/12/2026.*
+
 > **Por que não construir no servidor:** um `npm run build` do Next.js consome bastante RAM.
 > Se estourar a memória do VPS durante um deploy, o site cai — e cai junto com o banco, que
 > agora mora na mesma máquina. Construindo no GitHub Actions, o servidor só baixa um
@@ -452,6 +459,18 @@ docker compose exec app npm run db:migrate
 > **Não coloque a migração no pipeline automático.** Uma migração ruim aplicada por um
 > `git push` acidental não tem desfazer, e agora o banco é seu. Migrações são aplicadas à
 > mão, depois de um backup, por alguém que está olhando o resultado.
+>
+> *O aviso acima valeu até 09/12/2026.* **Desde 09/12/2026** (regra do Theo, no chat: "Boa. pode
+> ser" — quick 261209-hwm) a migração está no pipeline, com as proteções que respondem ao "não tem
+> desfazer": um **backup feito imediatamente antes** (30 dias no servidor e o Drive do diário), a
+> migração **antes** de subir o app (se ela falhar, o app anterior continua no ar e o banco fica como
+> estava — o migrador usa uma transação só) e um **portão**: migração pendente que **apaga** dado
+> (`scripts/migracoes-pendentes.mjs` decide; na dúvida, destrutiva) para o pipeline até o "sim" do
+> Theo no chat, dado pelo `workflow_dispatch` com o nome exato do arquivo. Desligar sem mexer em
+> código: variável de repositório `MIGRAR_NO_PIPELINE=false`. Roteiro 27
+> (`docs/operacao/27-migracao-no-pipeline.md`). (O comando acima, `docker compose exec app …`, é o
+> do documento original; o que funciona é `docker compose run --rm ferramentas npm run db:migrate` —
+> README, "Aplicar migração".)
 
 ---
 
