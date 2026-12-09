@@ -2,7 +2,7 @@
 // `lib/clientes/consultas.ts`, T-06.2-02): são chamadas por Server Components que já chamaram
 // `exigirUsuario()` (a página de Cadastros) e, nos planos seguintes, por `lib/fornecedores/acoes.ts`,
 // que também já chamou. Uma exportação de arquivo com a diretiva viraria endpoint chamável pelo
-// navegador — com telefone, e-mail e observações de quem vende para o ateliê.
+// navegador — com telefone, login e observações de quem vende para o ateliê.
 //
 // A lista traz TODOS (ativos e desativados): o filtro "mostrar desativados" e a busca são do cliente
 // (plano 03), e a ficha de um desativado continua abrindo pelo `?fornecedor=`.
@@ -33,8 +33,9 @@ export type FichaDoFornecedor = {
   cidadeEntrega: string | null;
   whatsapp: string | null;
   pessoaContato: string | null;
-  email: string | null;
   site: string | null;
+  // Quick 261209-fxm (09/12/2026): era `email`.
+  login: string | null;
   pagamentoPrazo: string | null;
   observacoes: string | null;
   ativo: boolean;
@@ -116,8 +117,8 @@ export async function obterFornecedor(id: string): Promise<FichaDoFornecedor | n
       cidadeEntrega: fornecedores.cidadeEntrega,
       whatsapp: fornecedores.whatsapp,
       pessoaContato: fornecedores.pessoaContato,
-      email: fornecedores.email,
       site: fornecedores.site,
+      login: fornecedores.login,
       pagamentoPrazo: fornecedores.pagamentoPrazo,
       observacoes: fornecedores.observacoes,
       ativo: fornecedores.ativo,

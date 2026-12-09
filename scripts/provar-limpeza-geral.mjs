@@ -5,7 +5,8 @@
 // `provarRemocaoEmBancoProprio`), nem o de produção (recusa o nome `amassa`).
 //
 // O que ela prova, na ordem:
-//   - as 46 tabelas do schema public populadas (medido, não confiado);
+//   - as 47 tabelas do schema public populadas (medido, não confiado; 46 até a quick 261209-fxm,
+//     09/12/2026, que pôs `logins_avulsos` em FICA);
 //   - (a) impressão de conteúdo e de ESTRUTURA (colunas, índices, restrições, gatilhos, privilégios);
 //   - (b1)/(b2) `--confirmar` recusa sem backup e com backup de 4 horas, sem gravar nada;
 //   - (c) `--confirmar` recusa sem `--banco` e com `--banco` de outro banco;
@@ -45,6 +46,8 @@ const FICA = [
   "cotacoes", "cotacao_categorias",
   "categorias", "parametros_precificacao",
   "usuarios", "execucoes_backup", "verificacao_infraestrutura",
+  // Quick 261209-fxm (09/12/2026): os logins de sites que a casa guarda no Início — configuração, fica.
+  "logins_avulsos",
 ];
 const SEQUENCIAS = ["documentos_numero_seq", "movimentacoes_estoque_numero_seq", "ordens_producao_numero_seq"];
 const TABELA_INTRUSA = "tabela_nao_classificada_da_prova";
@@ -217,7 +220,7 @@ async function categoria(cliente, nome) {
   return umId(cliente, "select id from categorias where nome = $1", [nome]);
 }
 
-// Pelo menos uma linha válida em cada uma das 46 tabelas, com os casos de borda: a cadeia queima →
+// Pelo menos uma linha válida em cada uma das 47 tabelas, com os casos de borda: a cadeia queima →
 // contagem → venda; uma correção entre duas vendas; um orçamento aprovado com linha, projeto, foto
 // e revisão, ligado a venda e a ordem; ordem com etapas e peças; turma, aluno, evento, inscrição,
 // mensalidade, uso livre com material e a movimentação ligada a ele; um estorno (o vínculo do livro
@@ -270,6 +273,13 @@ async function semear(cliente) {
     criado_por: usuarioId,
   });
   await inserir(cliente, "verificacao_infraestrutura", { nota: "linha da prova da limpeza" });
+  await inserir(cliente, "logins_avulsos", {
+    nome: "Site da prova",
+    site: "https://example.com",
+    login: "cnpj",
+    criado_por: usuarioId,
+    atualizado_por: usuarioId,
+  });
 
   // ZERA e SEMENTE.
   await inserir(cliente, "configuracao_financeira", {
@@ -642,7 +652,7 @@ async function provar(url, bancoDaProva) {
       `A semeadura deixou tabela vazia (a prova não cobriria): ${vaziasNoInicio.join(", ")}`,
     );
     const totalDeTabelas = (await tabelasDoPublic(cliente)).length;
-    afirmar(totalDeTabelas === 46, `O schema public deveria ter 46 tabelas, tem ${totalDeTabelas}.`);
+    afirmar(totalDeTabelas === 47, `O schema public deveria ter 47 tabelas, tem ${totalDeTabelas}.`);
 
     // (a)
     let conteudo = await impressao(cliente);
@@ -673,7 +683,7 @@ async function provar(url, bancoDaProva) {
     afirmarIgual(conteudo, await impressao(cliente), "(c) recusa do --banco, o banco");
     caso("(c) --confirmar sem --banco e com --banco de outro banco recusa e não grava:");
 
-    // Agora sim, as 46 com linha.
+    // Agora sim, as 47 com linha.
     const vaziasAntes = await tabelasVazias(cliente);
     afirmar(vaziasAntes.length === 0, `Tabela vazia antes da limpeza: ${vaziasAntes.join(", ")}`);
 
@@ -778,6 +788,7 @@ async function provar(url, bancoDaProva) {
         "select (select arquivo_caminho from fornecedor_anexos limit 1), (select fornecedor_id from documentos limit 1), " +
         "(select anexos_destino_externo_ok from execucoes_backup limit 1)",
       "/api/health/lembretes": "select feito_por from lembretes limit 1",
+      "/api/health/logins": "select (select login from fornecedores limit 1), (select id from logins_avulsos limit 1)",
       "/api/health/polimento":
         "select (select id from correcoes_de_documento limit 1), " +
         "(select 1 from pg_indexes where schemaname = 'public' and indexname = 'documentos_conta_fixa_mes_ativo_uk')",
@@ -819,7 +830,7 @@ async function provar(url, bancoDaProva) {
       itensSemCategoria.length === 0,
       `(g) item do sistema sem categoria de venda: ${itensSemCategoria.map((item) => item.nome).join(", ")}`,
     );
-    caso("(g) as consultas das 9 rotas de saúde respondem; queima_externa_p, índice, régua e folha presentes:");
+    caso("(g) as consultas das 10 rotas de saúde respondem; queima_externa_p, índice, régua e folha presentes:");
 
     // (h) idempotência
     resultado = rodarLimpeza(url, ["--confirmar", "--banco", bancoDaProva]);
@@ -919,7 +930,7 @@ async function main() {
     }
   }
 
-  console.log(`Limpeza geral provada: 46 tabelas, ${casos} casos.`);
+  console.log(`Limpeza geral provada: 47 tabelas, ${casos} casos.`);
 }
 
 main().catch((erro) => {

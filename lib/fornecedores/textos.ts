@@ -5,15 +5,17 @@
 
 // Os dez rótulos da folha "Novo fornecedor" / "Editar fornecedor" (06.2-UI-SPEC.md, tabela
 // "Folha Novo fornecedor / Editar fornecedor"). A tela os usa como rótulo do campo; o Zod, como o
-// {Campo} da frase de texto longo.
+// {Campo} da frase de texto longo. Desde a quick 261209-fxm (09/12/2026) o "E-mail" virou "Login"
+// (texto livre: "cnpj", "email" ou o usuário — o lembrete do que se digita para entrar no site do
+// fornecedor; senha nunca) e vem DEPOIS do Site.
 export const ROTULO_NOME = "Nome";
 export const ROTULO_VENDE = "O que vende";
 export const ROTULO_AREA = "Área que mais usa";
 export const ROTULO_CIDADE_ENTREGA = "Cidade / entrega";
 export const ROTULO_WHATSAPP = "WhatsApp / telefone";
 export const ROTULO_PESSOA_CONTATO = "Pessoa de contato";
-export const ROTULO_EMAIL = "E-mail";
 export const ROTULO_SITE = "Site / loja online";
+export const ROTULO_LOGIN = "Login";
 export const ROTULO_PAGAMENTO_PRAZO = "Pagamento e prazo";
 export const ROTULO_OBSERVACOES = "Observações";
 
@@ -47,8 +49,8 @@ export const DICA_AREA = "só serve para o filtro da lista";
 export const PLACEHOLDER_CIDADE_ENTREGA = "ex.: Goiânia · entrega em 5 dias";
 export const PLACEHOLDER_WHATSAPP = "(62) 9 0000-0000";
 export const PLACEHOLDER_PESSOA_CONTATO = "Nome de quem atende";
-export const PLACEHOLDER_EMAIL = "vendas@…";
 export const PLACEHOLDER_SITE = "https://…";
+export const PLACEHOLDER_LOGIN = "cnpj, email ou usuário";
 export const PLACEHOLDER_PAGAMENTO_PRAZO = "Pix à vista · boleto 28 dias · pedido mínimo R$ 300";
 export const PLACEHOLDER_OBSERVACOES = "O que vale lembrar: qualidade, atraso, quem indicou, lote ruim…";
 export const ROTULO_SALVAR_FORNECEDOR = "Salvar fornecedor";
@@ -127,10 +129,11 @@ export const FRASE_TOQUE_NUM_FORNECEDOR = "Toque num fornecedor para ver a ficha
 export const ROTULO_VOLTAR_A_LISTA = "Voltar à lista";
 
 // Cartões de contato, nesta ordem (06.2-UI-SPEC.md, "Linhas de leitura"). A caixa alta é do CSS.
+// Desde a quick 261209-fxm (09/12/2026) o cartão "E-mail" virou "Login" e vem depois do "Site".
 export const ROTULO_CARTAO_WHATSAPP = "WhatsApp";
 export const ROTULO_CARTAO_CONTATO = "Contato";
-export const ROTULO_CARTAO_EMAIL = "E-mail";
 export const ROTULO_CARTAO_SITE = "Site";
+export const ROTULO_CARTAO_LOGIN = "Login";
 export const ROTULO_CARTAO_PAGAMENTO = "Pagamento e prazo";
 export const ROTULO_CARTAO_CIDADE = "Cidade / entrega";
 
@@ -144,8 +147,8 @@ export function ariaCopiarWhatsapp(nome: string): string {
 export function ariaAbrirWhatsapp(nome: string): string {
   return `Abrir o WhatsApp de ${nome} numa aba nova`;
 }
-export function ariaCopiarEmail(nome: string): string {
-  return `Copiar o e-mail de ${nome}`;
+export function ariaCopiarLogin(nome: string): string {
+  return `Copiar o login de ${nome}`;
 }
 export function ariaAbrirSite(nome: string): string {
   return `Abrir o site de ${nome} numa aba nova`;

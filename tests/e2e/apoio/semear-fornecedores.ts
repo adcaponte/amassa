@@ -45,8 +45,9 @@ export type FornecedorParaSemear = {
   cidadeEntrega?: string | null;
   whatsapp?: string | null;
   pessoaContato?: string | null;
-  email?: string | null;
   site?: string | null;
+  // Quick 261209-fxm (09/12/2026): era `email` (migração 0032).
+  login?: string | null;
   pagamentoPrazo?: string | null;
   observacoes?: string | null;
   ativo?: boolean;
@@ -57,7 +58,7 @@ export async function semearFornecedor(dados: FornecedorParaSemear): Promise<str
   return comCliente(async (cliente) => {
     const { rows } = await cliente.query<{ id: string }>(
       `insert into fornecedores
-         (nome, vende, area, cidade_entrega, whatsapp, pessoa_contato, email, site, pagamento_prazo,
+         (nome, vende, area, cidade_entrega, whatsapp, pessoa_contato, site, login, pagamento_prazo,
           observacoes, ativo, criado_por, atualizado_por)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
        returning id`,
@@ -68,8 +69,8 @@ export async function semearFornecedor(dados: FornecedorParaSemear): Promise<str
         dados.cidadeEntrega ?? null,
         dados.whatsapp ?? null,
         dados.pessoaContato ?? null,
-        dados.email ?? null,
         dados.site ?? null,
+        dados.login ?? null,
         dados.pagamentoPrazo ?? null,
         dados.observacoes ?? null,
         dados.ativo ?? true,

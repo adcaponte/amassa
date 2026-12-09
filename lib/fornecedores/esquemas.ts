@@ -25,7 +25,7 @@ import {
   FRASE_VALE_DESDE_INVALIDA,
   FRASE_VALE_DESDE_SO_TABELA,
   ROTULO_CIDADE_ENTREGA,
-  ROTULO_EMAIL,
+  ROTULO_LOGIN,
   ROTULO_PAGAMENTO_PRAZO,
   ROTULO_PESSOA_CONTATO,
   ROTULO_SITE,
@@ -84,8 +84,10 @@ export const esquemaFornecedor = z.object({
     TETO_DO_TEXTO_CURTO,
     fraseTextoLongo(ROTULO_PESSOA_CONTATO, TETO_DO_TEXTO_CURTO),
   ),
-  email: textoOpcional(TETO_DO_TEXTO_CURTO, fraseTextoLongo(ROTULO_EMAIL, TETO_DO_TEXTO_CURTO)),
   site: textoOpcional(TETO_DO_SITE, fraseTextoLongo(ROTULO_SITE, TETO_DO_SITE)),
+  // Quick 261209-fxm (09/12/2026): era `email`. Texto livre ("cnpj", "email", um usuário) — só o teto,
+  // nenhuma validação de formato (nunca houve). O teto é o do check `fornecedores_login_comprimento`.
+  login: textoOpcional(TETO_DO_TEXTO_CURTO, fraseTextoLongo(ROTULO_LOGIN, TETO_DO_TEXTO_CURTO)),
   pagamentoPrazo: textoOpcional(
     TETO_DO_TEXTO_CURTO,
     fraseTextoLongo(ROTULO_PAGAMENTO_PRAZO, TETO_DO_TEXTO_CURTO),

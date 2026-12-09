@@ -5,13 +5,13 @@ import { linkDoWhatsApp, urlDoSite } from "@/lib/fornecedores/contato";
 import {
   ariaAbrirSite,
   ariaAbrirWhatsapp,
-  ariaCopiarEmail,
+  ariaCopiarLogin,
   ariaCopiarWhatsapp,
   ROTULO_ABRIR,
   ROTULO_ABRIR_WHATSAPP,
   ROTULO_CARTAO_CIDADE,
   ROTULO_CARTAO_CONTATO,
-  ROTULO_CARTAO_EMAIL,
+  ROTULO_CARTAO_LOGIN,
   ROTULO_CARTAO_PAGAMENTO,
   ROTULO_CARTAO_SITE,
   ROTULO_CARTAO_WHATSAPP,
@@ -27,7 +27,7 @@ const CLASSE_DA_ACAO = cn(
   "hover:underline focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
 );
 
-type ChaveDoCartao = "whatsapp" | "contato" | "email" | "site" | "pagamento" | "cidade";
+type ChaveDoCartao = "whatsapp" | "contato" | "site" | "login" | "pagamento" | "cidade";
 
 type Cartao = { chave: ChaveDoCartao; rotulo: string; valor: string; acoes: ReactNode };
 
@@ -37,7 +37,8 @@ function preenchido(texto: string | null): string | null {
 }
 
 // A grade de contatos da ficha (06.2-UI-SPEC.md, Bloco Ficha item 4; FRN-05). Cartões na ordem
-// WhatsApp · Contato · E-mail · Site · Pagamento e prazo · Cidade / entrega, cada um só se preenchido;
+// WhatsApp · Contato · Site · Login · Pagamento e prazo · Cidade / entrega (desde a quick 261209-fxm,
+// 09/12/2026, o antigo "E-mail" é o "Login" e vem depois do Site), cada um só se preenchido;
 // nenhum preenchido → a grade inteira some (`null`). Os links vêm SÓ de `lib/fornecedores/contato.ts`:
 // WhatsApp que não vira `wa.me` válido fica só com "copiar"; site que não é http(s) aparece como texto,
 // sem botão (T-06.2-09). Todo `target="_blank"` leva `rel="noopener noreferrer"` (T-06.2-10).
@@ -76,16 +77,6 @@ export function ContatosFornecedor({ fornecedor }: { fornecedor: FichaDoForneced
     cartoes.push({ chave: "contato", rotulo: ROTULO_CARTAO_CONTATO, valor: pessoa, acoes: null });
   }
 
-  const email = preenchido(fornecedor.email);
-  if (email !== null) {
-    cartoes.push({
-      chave: "email",
-      rotulo: ROTULO_CARTAO_EMAIL,
-      valor: email,
-      acoes: <BotaoCopiar valor={email} rotuloAcessivel={ariaCopiarEmail(nome)} className={CLASSE_DA_ACAO} />,
-    });
-  }
-
   const site = preenchido(fornecedor.site);
   if (site !== null) {
     const url = urlDoSite(site);
@@ -105,6 +96,16 @@ export function ContatosFornecedor({ fornecedor }: { fornecedor: FichaDoForneced
             {ROTULO_ABRIR}
           </a>
         ) : null,
+    });
+  }
+
+  const login = preenchido(fornecedor.login);
+  if (login !== null) {
+    cartoes.push({
+      chave: "login",
+      rotulo: ROTULO_CARTAO_LOGIN,
+      valor: login,
+      acoes: <BotaoCopiar valor={login} rotuloAcessivel={ariaCopiarLogin(nome)} className={CLASSE_DA_ACAO} />,
     });
   }
 

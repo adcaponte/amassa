@@ -63,8 +63,8 @@ function paraAsAcoes(fornecedor: FichaDoFornecedor): FornecedorDaFicha {
     cidadeEntrega: fornecedor.cidadeEntrega ?? "",
     whatsapp: fornecedor.whatsapp ?? "",
     pessoaContato: fornecedor.pessoaContato ?? "",
-    email: fornecedor.email ?? "",
     site: fornecedor.site ?? "",
+    login: fornecedor.login ?? "",
     pagamentoPrazo: fornecedor.pagamentoPrazo ?? "",
     observacoes: fornecedor.observacoes ?? "",
   };

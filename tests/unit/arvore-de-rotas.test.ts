@@ -66,6 +66,12 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // fixas) e o monitor externo. O corpo é só `{ status }` (e um `motivo` fixo no erro): nunca
   // contagem de correções, valor ou nome de banco (T-06.5-27, `tests/e2e/polimento-banco.spec.ts`).
   "app/api/health/polimento/route.ts",
+  // Decidida na quick 261209-fxm (09/12/2026): pública de propósito, no molde de
+  // `/api/health/polimento` — é a conferência de fora do Roteiro 26 (prova que o app publicado
+  // enxerga a migração 0032: a coluna `fornecedores.login` e a tabela `logins_avulsos`) e o monitor
+  // externo. O corpo é só `{ status }` (e um `motivo` fixo no erro): nunca contagem de logins, site,
+  // login ou nome de banco.
+  "app/api/health/logins/route.ts",
   "app/api/auth/[...nextauth]/route.ts",
 ];
 

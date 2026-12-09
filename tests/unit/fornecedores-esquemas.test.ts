@@ -27,8 +27,8 @@ describe("esquemaFornecedor — o essencial", () => {
       cidadeEntrega: null,
       whatsapp: null,
       pessoaContato: null,
-      email: null,
       site: null,
+      login: null,
       pagamentoPrazo: null,
       observacoes: null,
     });
@@ -102,7 +102,7 @@ describe("esquemaFornecedor — tetos dos textos opcionais", () => {
     ["vende", 160, "O que vende pode ter até 160 caracteres."],
     ["cidadeEntrega", 160, "Cidade / entrega pode ter até 160 caracteres."],
     ["pessoaContato", 160, "Pessoa de contato pode ter até 160 caracteres."],
-    ["email", 160, "E-mail pode ter até 160 caracteres."],
+    ["login", 160, "Login pode ter até 160 caracteres."],
     ["pagamentoPrazo", 160, "Pagamento e prazo pode ter até 160 caracteres."],
   ] as const)("%s: %i aceito, um a mais recusado com a frase", (campo, teto, frase) => {
     const noTeto = esquemaFornecedor.safeParse({ nome: "Loja", area: "pecas", [campo]: "a".repeat(teto) });
@@ -113,6 +113,23 @@ describe("esquemaFornecedor — tetos dos textos opcionais", () => {
     expect(acima.success).toBe(false);
     expect(primeiraMensagem(acima)).toBe(frase);
     expect(acima.error?.issues[0]?.path).toEqual([campo]);
+  });
+
+  // Quick 261209-fxm (09/12/2026): o antigo "E-mail" virou "Login" — texto livre, só o teto. É o
+  // lembrete do que se digita para entrar no site do fornecedor ("cnpj", "email", um usuário).
+  it.each([["cnpj"], ["email"], ["loja.ceramica_01"], ["vendas@example.com"]])(
+    "login %j é texto livre: aceito exatamente como digitado depois de aparado",
+    (login) => {
+      const resultado = esquemaFornecedor.safeParse({ nome: "Loja", area: "pecas", login: `  ${login} ` });
+      expect(resultado.success).toBe(true);
+      expect(resultado.data?.login).toBe(login);
+    },
+  );
+
+  it("o login vem depois do site na ordem das chaves", () => {
+    const chaves = Object.keys(esquemaFornecedor.shape);
+    expect(chaves.indexOf("login")).toBe(chaves.indexOf("site") + 1);
+    expect(chaves).not.toContain("email");
   });
 
   it("os textos opcionais são aparados", () => {
@@ -133,8 +150,8 @@ describe("esquemaFornecedor — vazios viram null", () => {
     "cidadeEntrega",
     "whatsapp",
     "pessoaContato",
-    "email",
     "site",
+    "login",
     "pagamentoPrazo",
     "observacoes",
   ] as const;
@@ -216,8 +233,8 @@ describe("esquemaEditarFornecedor — os tetos do cadastrar, mais o id", () => {
       cidadeEntrega: null,
       whatsapp: null,
       pessoaContato: null,
-      email: null,
       site: null,
+      login: null,
       pagamentoPrazo: null,
       observacoes: null,
     });

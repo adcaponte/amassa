@@ -20,17 +20,16 @@ import {
   DICA_FOLHA,
   FRASE_FALHA_AO_SALVAR,
   PLACEHOLDER_CIDADE_ENTREGA,
-  PLACEHOLDER_EMAIL,
   PLACEHOLDER_NOME,
   PLACEHOLDER_OBSERVACOES,
   PLACEHOLDER_PAGAMENTO_PRAZO,
   PLACEHOLDER_PESSOA_CONTATO,
+  PLACEHOLDER_LOGIN,
   PLACEHOLDER_SITE,
   PLACEHOLDER_VENDE,
   PLACEHOLDER_WHATSAPP,
   ROTULO_AREA,
   ROTULO_CIDADE_ENTREGA,
-  ROTULO_EMAIL,
   ROTULO_FECHAR,
   ROTULO_NOME,
   ROTULO_OBSERVACOES,
@@ -38,6 +37,7 @@ import {
   ROTULO_PESSOA_CONTATO,
   ROTULO_SALVANDO,
   ROTULO_SALVAR_FORNECEDOR,
+  ROTULO_LOGIN,
   ROTULO_SITE,
   ROTULO_VENDE,
   ROTULO_VOLTAR,
@@ -66,8 +66,8 @@ const VALORES_VAZIOS: ValoresDeTexto = {
   cidadeEntrega: "",
   whatsapp: "",
   pessoaContato: "",
-  email: "",
   site: "",
+  login: "",
   pagamentoPrazo: "",
   observacoes: "",
 };
@@ -83,8 +83,8 @@ const ORDEM_DOS_CAMPOS: readonly CampoDoFornecedor[] = [
   "cidadeEntrega",
   "whatsapp",
   "pessoaContato",
-  "email",
   "site",
+  "login",
   "pagamentoPrazo",
   "observacoes",
 ];
@@ -95,7 +95,7 @@ type DescricaoDoCampo = {
   complemento?: string;
   placeholder: string;
   teto: number;
-  inputMode?: "tel" | "email" | "url";
+  inputMode?: "tel" | "url";
 };
 
 const CAMPO_NOME: DescricaoDoCampo = {
@@ -111,7 +111,9 @@ const CAMPO_VENDE: DescricaoDoCampo = {
   placeholder: PLACEHOLDER_VENDE,
   teto: TETO_DO_TEXTO_CURTO,
 };
-// Os cinco de texto da grade de duas colunas (a Área é a sexta, primeira da grade).
+// Os cinco de texto da grade de duas colunas (a Área é a sexta, primeira da grade). Desde a quick
+// 261209-fxm (09/12/2026): Site onde era o E-mail e Login (o antigo E-mail, agora texto livre, sem
+// teclado de e-mail) onde era o Site — "só pra ficar organizadinho", o Theo.
 const CAMPOS_DA_GRADE: readonly DescricaoDoCampo[] = [
   {
     campo: "cidadeEntrega",
@@ -132,14 +134,13 @@ const CAMPOS_DA_GRADE: readonly DescricaoDoCampo[] = [
     placeholder: PLACEHOLDER_PESSOA_CONTATO,
     teto: TETO_DO_TEXTO_CURTO,
   },
-  {
-    campo: "email",
-    rotulo: ROTULO_EMAIL,
-    placeholder: PLACEHOLDER_EMAIL,
-    teto: TETO_DO_TEXTO_CURTO,
-    inputMode: "email",
-  },
   { campo: "site", rotulo: ROTULO_SITE, placeholder: PLACEHOLDER_SITE, teto: TETO_DO_SITE, inputMode: "url" },
+  {
+    campo: "login",
+    rotulo: ROTULO_LOGIN,
+    placeholder: PLACEHOLDER_LOGIN,
+    teto: TETO_DO_TEXTO_CURTO,
+  },
 ];
 const CAMPO_PAGAMENTO: DescricaoDoCampo = {
   campo: "pagamentoPrazo",
@@ -181,8 +182,8 @@ export function FolhaFornecedor({ modo, inicial, nomeInicial, acao, aoFechar, ao
         cidadeEntrega: inicial.cidadeEntrega,
         whatsapp: inicial.whatsapp,
         pessoaContato: inicial.pessoaContato,
-        email: inicial.email,
         site: inicial.site,
+        login: inicial.login,
         pagamentoPrazo: inicial.pagamentoPrazo,
         observacoes: inicial.observacoes,
       };

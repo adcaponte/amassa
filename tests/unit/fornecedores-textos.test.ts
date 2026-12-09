@@ -6,10 +6,13 @@ import { describe, expect, it } from "vitest";
 import {
   ariaAbrirSite,
   ariaAbrirWhatsapp,
-  ariaCopiarEmail,
+  ariaCopiarLogin,
   ariaCopiarWhatsapp,
   fraseSemResultado,
   fraseSemResultadoDaArea,
+  PLACEHOLDER_LOGIN,
+  ROTULO_CARTAO_LOGIN,
+  ROTULO_LOGIN,
   rotuloDosAnexos,
   rotuloDosDesativados,
   textoDoRodape,
@@ -59,8 +62,15 @@ describe("frases dos contatos", () => {
   it("aria-label com o nome do fornecedor", () => {
     expect(ariaCopiarWhatsapp("Loja X")).toBe("Copiar o WhatsApp de Loja X");
     expect(ariaAbrirWhatsapp("Loja X")).toBe("Abrir o WhatsApp de Loja X numa aba nova");
-    expect(ariaCopiarEmail("Loja X")).toBe("Copiar o e-mail de Loja X");
+    expect(ariaCopiarLogin("Loja X")).toBe("Copiar o login de Loja X");
     expect(ariaAbrirSite("Loja X")).toBe("Abrir o site de Loja X numa aba nova");
+  });
+
+  // Quick 261209-fxm (09/12/2026): o campo "E-mail" virou "Login" (texto livre, vem depois do Site).
+  it("o Login no lugar do E-mail", () => {
+    expect(ROTULO_LOGIN).toBe("Login");
+    expect(ROTULO_CARTAO_LOGIN).toBe("Login");
+    expect(PLACEHOLDER_LOGIN).toBe("cnpj, email ou usuário");
   });
 
   it("toasts do copiar", () => {

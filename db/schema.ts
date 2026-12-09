@@ -2181,8 +2181,10 @@ export const fornecedores = pgTable(
     cidadeEntrega: text("cidade_entrega"),
     whatsapp: text("whatsapp"),
     pessoaContato: text("pessoa_contato"),
-    email: text("email"),
     site: text("site"),
+    // Quick 261209-fxm (09/12/2026; migração 0032_logins): era `email`, renomeada com o dado junto.
+    // Texto livre — o lembrete do que se digita para entrar no site do fornecedor; senha nunca.
+    login: text("login"),
     pagamentoPrazo: text("pagamento_prazo"),
     observacoes: text("observacoes"),
     ativo: boolean("ativo").notNull().default(true),
@@ -2214,12 +2216,12 @@ export const fornecedores = pgTable(
       sql`${tabela.pessoaContato} is null or length(trim(${tabela.pessoaContato})) between 1 and 160`,
     ),
     check(
-      "fornecedores_email_comprimento",
-      sql`${tabela.email} is null or length(trim(${tabela.email})) between 1 and 160`,
-    ),
-    check(
       "fornecedores_site_comprimento",
       sql`${tabela.site} is null or length(trim(${tabela.site})) between 1 and 300`,
+    ),
+    check(
+      "fornecedores_login_comprimento",
+      sql`${tabela.login} is null or length(trim(${tabela.login})) between 1 and 160`,
     ),
     check(
       "fornecedores_pagamento_prazo_comprimento",
@@ -2303,6 +2305,50 @@ export const fornecedorAnexos = pgTable(
     ),
     unique("fornecedor_anexos_arquivo_uk").on(tabela.arquivoCaminho),
     index("fornecedor_anexos_fornecedor_idx").on(tabela.fornecedorId),
+  ],
+);
+
+// Quick 261209-fxm (09/12/2026; migração 0032_logins) — os logins de sites que NÃO são fornecedores,
+// mostrados nos cartões da seção "Informações e logins" do Início, ao lado dos fornecedores ativos que
+// têm Site ou Login no cadastro. SEM SENHA, de propósito (decisão do Theo): o Login é só o lembrete do
+// que se digita ("cnpj", "email", o usuário) — a senha é uma que a casa sabe de cor. Nome obrigatório;
+// Site e Login opcionais, mas pelo menos um dos dois (`logins_avulsos_site_ou_login`).
+//
+// Se apaga de verdade, com confirmação na tela (como os lembretes): a 0032 dá o `delete` ao
+// `amassa_app` e `conferirLoginsAvulsos` (`test:migracoes`) afirma que apagar funciona.
+// `criado_por`/`atualizado_por` sem `on delete` — usuário não se apaga, desativa.
+//
+// Os tetos são os MESMOS de `lib/logins/esquemas.ts`: o Zod dá a frase; o check é a barreira se o
+// Zod for contornado. Mudar um é mudar os dois, no mesmo commit.
+export const loginsAvulsos = pgTable(
+  "logins_avulsos",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    nome: text("nome").notNull(),
+    site: text("site"),
+    login: text("login"),
+    criadoPor: uuid("criado_por")
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoPor: uuid("atualizado_por")
+      .notNull()
+      .references(() => usuarios.id),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    check("logins_avulsos_nome_comprimento", sql`length(trim(${tabela.nome})) between 1 and 120`),
+    check(
+      "logins_avulsos_site_comprimento",
+      sql`${tabela.site} is null or length(trim(${tabela.site})) between 1 and 300`,
+    ),
+    check(
+      "logins_avulsos_login_comprimento",
+      sql`${tabela.login} is null or length(trim(${tabela.login})) between 1 and 160`,
+    ),
+    check("logins_avulsos_site_ou_login", sql`${tabela.site} is not null or ${tabela.login} is not null`),
   ],
 );
 

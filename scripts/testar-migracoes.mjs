@@ -115,6 +115,10 @@ const TABELAS_ESPERADAS = [
   // TABELAS_DA_REMOCAO_ABERTURA. O vínculo do “Corrigir” (original → corrigido), à parte de
   // `documentos`; só cresce (`revoke update, delete`) — `conferirPolimento` prova.
   "correcoes_de_documento",
+  // Quick 261209-fxm (09/12/2026; migração 0032_logins). Permanente; não entra em
+  // TABELAS_DA_REMOCAO_ABERTURA. Os logins de sites que não são fornecedores (Início, "Informações e
+  // logins"), sem senha; `amassa_app` mantém o delete — `conferirLoginsAvulsos` prova.
+  "logins_avulsos",
 ];
 
 // A MESMA lista de tabelas acima, numa constante própria para a verificação da remoção
@@ -5995,6 +5999,9 @@ async function conferirFornecedores(conexao, url = process.env.DATABASE_URL_TEST
       ["um nome com 120 caracteres acentuados", "insert into fornecedores (nome, area, criado_por, atualizado_por) values ($1, 'pecas', $2, $2)", ["[mig]" + "é".repeat(115), usuarioId]],
       ["whatsapp com 40", inserirComCampo("whatsapp"), ["[mig] W40", usuarioId, "9".repeat(40)]],
       ["site com 300", inserirComCampo("site"), ["[mig] S300", usuarioId, "s".repeat(300)]],
+      // Quick 261209-fxm (0032): o antigo e-mail é `login`, texto livre com o mesmo teto.
+      ["login com 160", inserirComCampo("login"), ["[mig] L160", usuarioId, "l".repeat(160)]],
+      ["login 'cnpj'", inserirComCampo("login"), ["[mig] Lcnpj", usuarioId, "cnpj"]],
       ["vende com 160", inserirComCampo("vende"), ["[mig] V160", usuarioId, "v".repeat(160)]],
       ["observações com 4000", inserirComCampo("observacoes"), ["[mig] O4000", usuarioId, "o".repeat(4000)]],
     ];
@@ -6009,7 +6016,7 @@ async function conferirFornecedores(conexao, url = process.env.DATABASE_URL_TEST
       ["vende com 161", inserirComCampo("vende"), ["[mig] V161", usuarioId, "v".repeat(161)], "fornecedores_vende_comprimento"],
       ["cidade/entrega com 161", inserirComCampo("cidade_entrega"), ["[mig] C161", usuarioId, "c".repeat(161)], "fornecedores_cidade_entrega_comprimento"],
       ["pessoa de contato com 161", inserirComCampo("pessoa_contato"), ["[mig] P161", usuarioId, "p".repeat(161)], "fornecedores_pessoa_contato_comprimento"],
-      ["e-mail com 161", inserirComCampo("email"), ["[mig] E161", usuarioId, "e".repeat(161)], "fornecedores_email_comprimento"],
+      ["login com 161", inserirComCampo("login"), ["[mig] L161", usuarioId, "l".repeat(161)], "fornecedores_login_comprimento"],
       ["pagamento e prazo com 161", inserirComCampo("pagamento_prazo"), ["[mig] PP161", usuarioId, "p".repeat(161)], "fornecedores_pagamento_prazo_comprimento"],
       ["observações com 4001", inserirComCampo("observacoes"), ["[mig] O4001", usuarioId, "o".repeat(4001)], "fornecedores_observacoes_comprimento"],
       // Opcional vazio é `null`, nunca "" — o Zod troca; o banco recusa se o Zod for contornado.
@@ -6404,6 +6411,212 @@ async function conferirLembretes(conexao) {
   afirmar(
     sobras[0].quantos === 0,
     `Lembretes: a faxina deveria apagar todo o dado de prova, sobraram ${sobras[0].quantos}.`,
+  );
+}
+
+// Quick 261209-fxm (09/12/2026) — os logins da seção "Informações e logins" do Início (migração
+// 0032_logins): a tabela `logins_avulsos` e o rename `fornecedores.email` → `login`, no banco comum,
+// no molde de `conferirLembretes`. Toda linha de prova leva "[mig]" no nome e é criada pela conexão de
+// DONO; uma usuária de prova é criada e apagada aqui. Nenhum dado real.
+
+async function apagarDadosDeProvaDosLoginsAvulsos(conexao, usuarioId) {
+  try {
+    await conexao.query("begin");
+    await conexao.query(
+      "delete from logins_avulsos where nome ilike '%[mig]%' or criado_por = $1 or atualizado_por = $1",
+      [usuarioId],
+    );
+    if (usuarioId) {
+      await conexao.query("delete from usuarios where id = $1", [usuarioId]);
+    }
+    await conexao.query("commit");
+  } catch (erro) {
+    await conexao.query("rollback").catch(() => {});
+    // Nunca relançado — mesma razão da faxina dos Lembretes.
+    console.error(`Logins avulsos: a faxina não apagou o dado de prova — ${erro.message}`);
+  }
+}
+
+async function conferirLoginsAvulsos(conexao) {
+  console.log("  conferirLoginsAvulsos...");
+
+  async function umaLinha(sql, parametros = []) {
+    const { rows } = await conexao.query(sql, parametros);
+    return rows[0];
+  }
+  // Roda e desfaz: o código do erro (ou `null`) e o nome da restrição.
+  async function tentar(sql, parametros = []) {
+    await conexao.query("begin");
+    try {
+      return await erroDoBanco(() => conexao.query(sql, parametros));
+    } finally {
+      await conexao.query("rollback");
+    }
+  }
+  function esperar(resultado, codigoEsperado, restricoes, descricao) {
+    afirmar(
+      resultado.codigo === codigoEsperado &&
+        (restricoes === null || restricoes.includes(resultado.restricao)),
+      `Logins avulsos: ${descricao} deveria dar ${codigoEsperado ?? "certo"}` +
+        (restricoes ? ` (${restricoes.join(" ou ")})` : "") +
+        `, veio ${resultado.codigo} (${resultado.restricao}).`,
+    );
+  }
+
+  // ——— 1. Colunas e tipos ——————————————————————————————————————————————————————————————————————
+  const COLUNAS_ESPERADAS = {
+    id: ["uuid", "NO"],
+    nome: ["text", "NO"],
+    site: ["text", "YES"],
+    login: ["text", "YES"],
+    criado_por: ["uuid", "NO"],
+    criado_em: ["timestamp with time zone", "NO"],
+    atualizado_por: ["uuid", "NO"],
+    atualizado_em: ["timestamp with time zone", "NO"],
+  };
+  const { rows: colunas } = await conexao.query(
+    `select column_name, data_type, is_nullable from information_schema.columns
+      where table_schema = 'public' and table_name = 'logins_avulsos'`,
+  );
+  const colunasNoBanco = Object.fromEntries(
+    colunas.map((coluna) => [coluna.column_name, [coluna.data_type, coluna.is_nullable]]),
+  );
+  afirmar(
+    JSON.stringify(Object.keys(colunasNoBanco).sort()) ===
+      JSON.stringify(Object.keys(COLUNAS_ESPERADAS).sort()),
+    `Logins avulsos: as colunas deveriam ser ${Object.keys(COLUNAS_ESPERADAS).sort().join(", ")} (nenhuma de senha), ` +
+      `vieram ${Object.keys(colunasNoBanco).sort().join(", ")}.`,
+  );
+  for (const [nome, [tipo, anulavel]] of Object.entries(COLUNAS_ESPERADAS)) {
+    afirmar(
+      colunasNoBanco[nome][0] === tipo && colunasNoBanco[nome][1] === anulavel,
+      `Logins avulsos: a coluna ${nome} deveria ser ${tipo} ${anulavel === "YES" ? "anulável" : "not null"}, ` +
+        `veio ${colunasNoBanco[nome][0]} (is_nullable ${colunasNoBanco[nome][1]}).`,
+    );
+  }
+
+  // ——— 2. O rename em `fornecedores`: `login` existe, `email` não; o check acompanhou ——————————————
+  const { rows: colunasDoFornecedor } = await conexao.query(
+    `select column_name from information_schema.columns
+      where table_schema = 'public' and table_name = 'fornecedores' and column_name in ('email', 'login')`,
+  );
+  const nomesDoFornecedor = colunasDoFornecedor.map((linha) => linha.column_name).sort();
+  afirmar(
+    JSON.stringify(nomesDoFornecedor) === JSON.stringify(["login"]),
+    `Logins avulsos: fornecedores deveria ter a coluna login e não ter email (0032), veio [${nomesDoFornecedor.join(", ")}].`,
+  );
+  const { rows: checksDoFornecedor } = await conexao.query(
+    `select conname, pg_get_constraintdef(oid) as definicao from pg_constraint
+      where conrelid = 'public.fornecedores'::regclass
+        and conname in ('fornecedores_email_comprimento', 'fornecedores_login_comprimento')`,
+  );
+  afirmar(
+    checksDoFornecedor.length === 1 &&
+      checksDoFornecedor[0].conname === "fornecedores_login_comprimento" &&
+      checksDoFornecedor[0].definicao.includes("login") &&
+      !checksDoFornecedor[0].definicao.includes("email"),
+    "Logins avulsos: deveria existir só o check fornecedores_login_comprimento (sobre login), veio " +
+      JSON.stringify(checksDoFornecedor) + ".",
+  );
+
+  const { rows: usuarioInserido } = await conexao.query(
+    `insert into usuarios (nome, email, senha_hash)
+     values ('Usuária de Teste dos Logins [mig]', 'usuaria-logins@exemplo.test', 'hash-fake-de-teste')
+     returning id`,
+  );
+  const usuarioId = usuarioInserido[0].id;
+  const NINGUEM = "00000000-0000-4000-8000-000000000000";
+  const inserir =
+    "insert into logins_avulsos (nome, site, login, criado_por, atualizado_por) values ($1, $2, $3, $4, $4)";
+
+  try {
+    // ——— 3. Checks (23514) e as bordas aceitas ——————————————————————————————————————————————
+    const recusas = [
+      ["um nome com 121 caracteres", ["[mig]" + "x".repeat(116), "a.com", null, usuarioId], "logins_avulsos_nome_comprimento"],
+      ["um nome só com espaços", ["   ", "a.com", null, usuarioId], "logins_avulsos_nome_comprimento"],
+      ["um site com 301", ["[mig] S301", "s".repeat(301), null, usuarioId], "logins_avulsos_site_comprimento"],
+      ["um login com 161", ["[mig] L161", null, "l".repeat(161), usuarioId], "logins_avulsos_login_comprimento"],
+      ["um site vazio", ["[mig] Site vazio", "", "cnpj", usuarioId], "logins_avulsos_site_comprimento"],
+      ["site e login os dois nulos", ["[mig] Sem nada", null, null, usuarioId], "logins_avulsos_site_ou_login"],
+    ];
+    for (const [descricao, parametros, restricao] of recusas) {
+      esperar(await tentar(inserir, parametros), "23514", [restricao], descricao);
+    }
+    const aceitos = [
+      ["só o site", ["[mig] Só site", "example.com", null, usuarioId]],
+      ["só o login", ["[mig] Só login", null, "cnpj", usuarioId]],
+      ["site e login", ["[mig] Os dois", "https://example.com", "email", usuarioId]],
+      ["nome com 120, site com 300 e login com 160", ["[mig]" + "x".repeat(115), "s".repeat(300), "l".repeat(160), usuarioId]],
+    ];
+    for (const [descricao, parametros] of aceitos) {
+      esperar(await tentar(inserir, parametros), null, null, descricao);
+    }
+
+    // ——— 4. Chave estrangeira (23503) ———————————————————————————————————————————————————————
+    esperar(
+      await tentar(inserir, ["[mig] Criado por ninguém", "a.com", null, NINGUEM]),
+      "23503",
+      ["logins_avulsos_criado_por_usuarios_id_fk", "logins_avulsos_atualizado_por_usuarios_id_fk"],
+      "um login com criado_por inexistente",
+    );
+
+    // ——— 5. Gatilho: um update comitado muda atualizado_em ————————————————————————————————————
+    const tocado = (
+      await umaLinha(
+        `insert into logins_avulsos (nome, login, criado_por, atualizado_por, atualizado_em)
+         values ('[mig] login do gatilho', 'cnpj', $1, $1, $2) returning id`,
+        [usuarioId, CARIMBO_ANTIGO],
+      )
+    ).id;
+    await conexao.query("update logins_avulsos set login = 'email' where id = $1", [tocado]);
+    const { atualizado_em: depoisDoUpdate } = await umaLinha(
+      "select atualizado_em from logins_avulsos where id = $1",
+      [tocado],
+    );
+    afirmar(
+      new Date(depoisDoUpdate).getTime() > new Date(CARIMBO_ANTIGO).getTime(),
+      `Logins avulsos: o gatilho tocar_atualizado_em_logins_avulsos deveria trocar atualizado_em no update, ficou ${depoisDoUpdate}.`,
+    );
+
+    // ——— 6. Privilégio: o delete PERMITIDO (decisão do Theo, 09/12/2026) ———————————————————————
+    const { rows: privilegios } = await conexao.query(
+      "select has_table_privilege('amassa_app', 'logins_avulsos', 'DELETE') as apaga",
+    );
+    afirmar(
+      privilegios[0].apaga === true,
+      "Logins avulsos: o papel amassa_app DEVE poder apagar logins_avulsos (decisão do Theo, 09/12/2026) — " +
+        "alguém acrescentou uma retirada do privilégio de apagar? O erro é a retirada, não esta conferência.",
+    );
+    let apagadas = 0;
+    await conexao.query("begin");
+    let resultadoDoDelete;
+    try {
+      await conexao.query("set local role amassa_app");
+      resultadoDoDelete = await erroDoBanco(async () => {
+        const { rowCount } = await conexao.query("delete from logins_avulsos where id = $1", [tocado]);
+        apagadas = rowCount;
+      });
+      await conexao.query(resultadoDoDelete.codigo === null ? "commit" : "rollback");
+    } catch (erro) {
+      await conexao.query("rollback").catch(() => {});
+      throw erro;
+    }
+    esperar(resultadoDoDelete, null, null, "um delete em logins_avulsos como amassa_app");
+    const { quantos } = await umaLinha("select count(*)::int as quantos from logins_avulsos where id = $1", [tocado]);
+    afirmar(
+      apagadas === 1 && quantos === 0,
+      `Logins avulsos: o delete como amassa_app deveria apagar a linha de verdade — apagou ${apagadas}, sobraram ${quantos}.`,
+    );
+  } finally {
+    await apagarDadosDeProvaDosLoginsAvulsos(conexao, usuarioId);
+  }
+
+  const { rows: sobras } = await conexao.query(
+    "select count(*)::int as quantos from logins_avulsos where nome ilike '%[mig]%'",
+  );
+  afirmar(
+    sobras[0].quantos === 0,
+    `Logins avulsos: a faxina deveria apagar todo o dado de prova, sobraram ${sobras[0].quantos}.`,
   );
 }
 
@@ -7420,6 +7633,75 @@ async function provarJanelaDoPolimentoEmBancoProprio() {
   }
 }
 
+// Quick 261209-fxm (09/12/2026): o rename da 0032 sobre DADO — num banco próprio parado na 0031 (o
+// esquema da produção até o Roteiro 26), um fornecedor gravado com `email = 'cnpj'` e outro com `email`
+// nulo; aplicada a 0032 sozinha, o primeiro tem `login = 'cnpj'`, o segundo `login` nulo, a contagem
+// de fornecedores é a mesma e `logins_avulsos` existe, vazia. É a prova de que "os valores que já
+// existem no campo e-mail em produção continuam" (CONTEXT). O banco inteiro é apagado no fim.
+async function provarRenomeacaoDoLoginEmBancoProprio() {
+  const banco = await criarBancoProprio("logins");
+  try {
+    console.log(`Provando o rename email → login da 0032 sobre dado, em banco proprio ("${banco.nome}")...`);
+    const cliente = new Client({ connectionString: banco.url });
+    await cliente.connect();
+    try {
+      await aplicarMigracoesAte(cliente, 31);
+      const usuarioId = (
+        await cliente.query(
+          `insert into usuarios (nome, email, senha_hash)
+           values ('Usuária do Rename dos Logins [mig]', 'usuaria-rename-logins@exemplo.test', 'hash-fake-de-teste')
+           returning id`,
+        )
+      ).rows[0].id;
+      const comEmail = (
+        await cliente.query(
+          `insert into fornecedores (nome, area, email, criado_por, atualizado_por)
+           values ('[mig] Fornecedor com e-mail', 'pecas', 'cnpj', $1, $1) returning id`,
+          [usuarioId],
+        )
+      ).rows[0].id;
+      const semEmail = (
+        await cliente.query(
+          `insert into fornecedores (nome, area, criado_por, atualizado_por)
+           values ('[mig] Fornecedor sem e-mail', 'loja', $1, $1) returning id`,
+          [usuarioId],
+        )
+      ).rows[0].id;
+      const { quantos: antes } = (await cliente.query("select count(*)::int as quantos from fornecedores")).rows[0];
+
+      // A 0032 sozinha, sobre o dado da produção.
+      await aplicarMigracoesAte(cliente, 32, 32);
+
+      const { rows } = await cliente.query("select id, login from fornecedores where id = any($1::uuid[])", [
+        [comEmail, semEmail],
+      ]);
+      const loginDe = Object.fromEntries(rows.map((linha) => [linha.id, linha.login]));
+      afirmar(
+        loginDe[comEmail] === "cnpj",
+        `Logins (rename): o fornecedor que tinha email = 'cnpj' deveria ter login = 'cnpj' depois da 0032, veio ${JSON.stringify(loginDe[comEmail])}.`,
+      );
+      afirmar(
+        semEmail in loginDe && loginDe[semEmail] === null,
+        `Logins (rename): o fornecedor sem email deveria continuar com login nulo, veio ${JSON.stringify(loginDe[semEmail])}.`,
+      );
+      const { quantos: depois } = (await cliente.query("select count(*)::int as quantos from fornecedores")).rows[0];
+      afirmar(
+        depois === antes,
+        `Logins (rename): a 0032 não deveria mudar a contagem de fornecedores — antes ${antes}, depois ${depois}.`,
+      );
+      const { quantos: avulsos } = (
+        await cliente.query("select count(*)::int as quantos from logins_avulsos")
+      ).rows[0];
+      afirmar(avulsos === 0, `Logins (rename): logins_avulsos deveria nascer vazia, veio com ${avulsos}.`);
+      console.log("  provarRenomeacaoDoLoginEmBancoProprio: email → login com o dado junto, ok.");
+    } finally {
+      await cliente.end();
+    }
+  } finally {
+    await banco.apagar();
+  }
+}
+
 // As corridas da Agenda achadas na revisão de código da Fase 5 (05-REVIEW-A.md: CR-01, WR-01, WR-03),
 // provadas com o CÓDIGO DA APLICAÇÃO (`lib/agenda/gravacao.ts`, `gravarVenda`) e duas transações que se
 // sobrepõem de fato — a primeira trava e para numa barreira, a segunda espera a trava. Roda num processo
@@ -7489,6 +7771,7 @@ async function conferirBanco() {
     await conferirLembretes(cliente);
     await conferirQueimas(cliente);
     await conferirPolimento(cliente);
+    await conferirLoginsAvulsos(cliente);
     await conferirConcorrenciaDoEstoque();
     await conferirConcorrenciaDaProducao();
     provarCorridasDaAgenda();
@@ -7513,6 +7796,10 @@ async function conferirBanco() {
   // Idem — a janela da 0031 precisa de um banco parado na 0030 (ver o comentário de
   // `provarJanelaDoPolimentoEmBancoProprio`).
   await provarJanelaDoPolimentoEmBancoProprio();
+
+  // Idem — o rename `fornecedores.email` → `login` da 0032 sobre dado precisa de um banco parado na
+  // 0031 (ver o comentário de `provarRenomeacaoDoLoginEmBancoProprio`).
+  await provarRenomeacaoDoLoginEmBancoProprio();
 
   // Idem — a limpeza geral apaga quase tudo; banco próprio (ver `provarLimpezaGeral`).
   provarLimpezaGeral();

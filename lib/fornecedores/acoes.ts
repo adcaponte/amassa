@@ -50,8 +50,8 @@ const CAMPOS_DO_FORNECEDOR: readonly CampoDoFornecedor[] = [
   "cidadeEntrega",
   "whatsapp",
   "pessoaContato",
-  "email",
   "site",
+  "login",
   "pagamentoPrazo",
   "observacoes",
 ];
@@ -102,6 +102,8 @@ export async function criarFornecedor(entrada: unknown): Promise<ResultadoDoForn
       .returning({ id: fornecedores.id });
 
     revalidatePath(rotaDeGestao("/cadastros"));
+    // Os cartões de login do Início leem o cadastro (quick 261209-fxm).
+    revalidatePath(rotaDeGestao("/"));
     return { ok: true, dados: { id: criado.id } };
   } catch (erro) {
     if (ehNomeRepetido(erro)) {
@@ -121,11 +123,13 @@ export async function criarFornecedor(entrada: unknown): Promise<ResultadoDoForn
 // não conflita e continua serializando duas decisões sobre o MESMO fornecedor (molde
 // `lib/estoque/gravacao.ts`, Pitfall 2). `atualizado_em` é do gatilho `tocar_atualizado_em` (0028).
 
-// Depois de mexer num fornecedor: Cadastros (a lista e a ficha) e o Financeiro (o campo "Fornecedor"
-// da Despesa lista só os ativos — D-04).
+// Depois de mexer num fornecedor: Cadastros (a lista e a ficha), o Financeiro (o campo "Fornecedor"
+// da Despesa lista só os ativos — D-04) e, desde a quick 261209-fxm (09/12/2026), o Início (os
+// cartões de login mostram os fornecedores ATIVOS com site ou login).
 function revalidarTelasDoFornecedor() {
   revalidatePath(rotaDeGestao("/cadastros"));
   revalidatePath(rotaDeGestao("/financeiro"));
+  revalidatePath(rotaDeGestao("/"));
 }
 
 // Editar um fornecedor (FRN-02/FRN-03): os mesmos campos e tetos do cadastrar. Editar um desativado

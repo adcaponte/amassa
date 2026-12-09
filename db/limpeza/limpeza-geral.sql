@@ -21,7 +21,9 @@
 --   ZERA (2) — configuracao_financeira (só o saldo inicial vai a 0; taxa do cartão e data ficam,
 --              escolha L7) e contadores_orcamento (esvaziado no TRUNCATE: sem linha, o próximo
 --              orçamento do ano é o 1, pelo upsert de `lib/orcamentos/numero.ts`);
---   FICA (10) — intactas. A tabela de migrações do Drizzle (schema `drizzle`) também fica.
+--   FICA (11) — intactas. A tabela de migrações do Drizzle (schema `drizzle`) também fica.
+--   09/12/2026 (quick 261209-fxm): `logins_avulsos` entrou em FICA — são os logins de sites que a
+--   casa guarda no Início, configuração e não dado de uso. Desde então são 47 tabelas (eram 46).
 --
 -- Por que TRUNCATE e não DELETE: as restrições de soma do Financeiro são `constraint trigger`
 -- adiadas (0015: `conferir_soma_apos_linha`, `_apos_parcela`, `_apos_documento`) que um DELETE
@@ -47,7 +49,7 @@
 -- gravado se for diferente de 0).
 --
 -- Prova: `scripts/provar-limpeza-geral.mjs`, dentro de `npm run test:migracoes` (logo de
--- `npm run verificar` e do job `banco` da CI), num banco próprio com as 46 tabelas populadas.
+-- `npm run verificar` e do job `banco` da CI), num banco próprio com as 47 tabelas populadas.
 
 -- (a) Guarda: nada muda se o banco não for exatamente o que esta limpeza conhece.
 do $$
@@ -71,7 +73,8 @@ declare
     'abertura_itens', 'abertura_tarefas', 'abertura_configuracao',
     'cotacoes', 'cotacao_categorias',
     'categorias', 'parametros_precificacao',
-    'usuarios', 'execucoes_backup', 'verificacao_infraestrutura'
+    'usuarios', 'execucoes_backup', 'verificacao_infraestrutura',
+    'logins_avulsos'
   ];
   sequencias_conhecidas text[] := array[
     'documentos_numero_seq', 'movimentacoes_estoque_numero_seq', 'ordens_producao_numero_seq'
@@ -84,9 +87,9 @@ declare
 begin
   classificadas := apaga || semente || parcial || zera || fica;
 
-  if array_length(apaga, 1) <> 32 or array_length(classificadas, 1) <> 46 then
+  if array_length(apaga, 1) <> 32 or array_length(classificadas, 1) <> 47 then
     raise exception using message =
-      'Recusado: as listas desta limpeza não somam 32 tabelas a apagar e 46 ao todo — o arquivo foi '
+      'Recusado: as listas desta limpeza não somam 32 tabelas a apagar e 47 ao todo — o arquivo foi '
       || 'editado sem revisar a classificação. Nada foi apagado.';
   end if;
 

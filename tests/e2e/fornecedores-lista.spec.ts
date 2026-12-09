@@ -12,7 +12,7 @@ import { semearFornecedor } from "./apoio/semear-fornecedores";
 // Só o teste (a) afirma condição global do banco ("nenhum fornecedor") — com a tag de vazio global,
 // ele roda na cadeia `vazio-*` do `playwright.config.ts`, antes de qualquer spec criar fornecedor
 // (CLAUDE.md). Os outros usam nomes com prefixo `[e2e]` e sufixo único e nunca contam a lista inteira:
-// o "N" dos desativados e o total do rodapé são globais. Telefones com DDD 00, sites e e-mails no
+// o "N" dos desativados e o total do rodapé são globais. Telefones com DDD 00, sites e logins no
 // domínio reservado `example.com` — o repositório é público.
 
 async function fazerLogin(page: Page) {
@@ -143,7 +143,7 @@ test.describe("fornecedores lista", () => {
       whatsapp: "(00) 9 0000-0001",
       pessoaContato: "[e2e] Pessoa",
       site: "example.com",
-      email: "vendas@example.com",
+      login: "vendas@example.com",
       pagamentoPrazo: "Pix à vista",
       cidadeEntrega: "[e2e] Cidade",
       observacoes: "Primeira linha da observação.\nSegunda linha da observação.",
@@ -160,6 +160,9 @@ test.describe("fornecedores lista", () => {
     const cartoes = ficha.getByTestId("fornecedor-contatos").getByRole("listitem");
     await expect(cartoes).toHaveCount(6);
     await expect(cartoes.nth(0)).toHaveAttribute("data-testid", "fornecedor-contato-whatsapp");
+    // Quick 261209-fxm (09/12/2026): o antigo "E-mail" é o "Login" e vem DEPOIS do Site.
+    await expect(cartoes.nth(2)).toHaveAttribute("data-testid", "fornecedor-contato-site");
+    await expect(cartoes.nth(3)).toHaveAttribute("data-testid", "fornecedor-contato-login");
     await expect(cartoes.nth(5)).toHaveAttribute("data-testid", "fornecedor-contato-cidade");
 
     const whatsapp = ficha.getByTestId("fornecedor-contato-whatsapp");
@@ -172,7 +175,9 @@ test.describe("fornecedores lista", () => {
       .getByRole("link", { name: `Abrir o site de ${nome} numa aba nova` });
     await expect(abrirSite).toHaveAttribute("href", "https://example.com/");
     await expect(abrirSite).toHaveAttribute("target", "_blank");
-    await expect(ficha.getByTestId("fornecedor-contato-email")).toContainText("vendas@example.com");
+    const login = ficha.getByTestId("fornecedor-contato-login");
+    await expect(login).toContainText("vendas@example.com");
+    await expect(login.getByRole("button", { name: `Copiar o login de ${nome}` })).toBeVisible();
 
     await whatsapp.getByRole("button", { name: `Copiar o WhatsApp de ${nome}` }).click();
     await expect(
