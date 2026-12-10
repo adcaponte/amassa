@@ -84,12 +84,12 @@ test.describe("trocar senha", () => {
 
     await page.goto("/gestao/conta/senha");
     await page.getByLabel("Senha atual").fill(senha);
-    await page.getByLabel("Senha nova", { exact: true }).fill("a".repeat(11));
-    await page.getByLabel("Confirme a senha nova").fill("a".repeat(11));
+    await page.getByLabel("Senha nova", { exact: true }).fill("a".repeat(9));
+    await page.getByLabel("Confirme a senha nova").fill("a".repeat(9));
     await page.getByRole("button", { name: "Trocar senha" }).click();
 
     await expect(page.locator("form").getByRole("alert")).toHaveText(
-      "A senha nova precisa ter pelo menos 12 caracteres.",
+      "A senha nova precisa ter pelo menos 10 caracteres.",
     );
   });
 

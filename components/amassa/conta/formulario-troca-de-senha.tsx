@@ -56,7 +56,7 @@ export function FormularioTrocaDeSenha() {
         <label className="flex flex-col gap-1">
           <span className="text-apoio font-medium">Senha nova</span>
           {/* Dica FORA do <label>, ligada por `aria-describedby`: um <span> dentro do <label>
-              entraria no nome acessível do campo ("Senha nova Pelo menos 12 caracteres…"), o
+              entraria no nome acessível do campo ("Senha nova Pelo menos 10 caracteres…"), o
               que faz `getByLabel("Senha nova")` colidir por substring com "Confirme a senha
               nova" (as duas contêm "senha nova"). `aria-describedby` mantém a dica lida por
               leitor de tela sem inflar o nome acessível. */}
@@ -71,7 +71,7 @@ export function FormularioTrocaDeSenha() {
           />
         </label>
         <span id="dica-senha-nova" className="text-micro text-muted-foreground -mt-3">
-          Pelo menos 12 caracteres. Uma frase de quatro palavras funciona bem:
+          Pelo menos 10 caracteres. Uma frase de quatro palavras funciona bem:
           panela-barro-forno-quente.
         </span>
 
