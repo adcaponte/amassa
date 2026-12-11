@@ -31,3 +31,28 @@ registre qual esmalte vai em qual peça, gasto previsto × real, e um catálogo 
 - Argilas e códigos (Theo, 10/12/2026): **MA** Marfim · **LO** Londres · **BE** Branco everest.
 - Como medir o gasto real; pintura (engobe/óxido) como item próprio; foto por grupo ou por peça.
 - O artefato de planejamento das 73 peças que o Theo fez (pedido o link).
+
+## Desenho combinado (Theo, chat, 11/12/2026) — substitui a "Proposta" acima onde divergir
+
+- **Trabalhar primeiro no servidor local** (demo, `npm run dev`); publicar tudo junto depois, com o OK do Theo.
+- **Peças da ordem:** botão **"Planejar"** no canto de cima do card Peças abre o modo de edição:
+  por linha de peça, dividir/duplicar linha, escolher **argila** e **esmalte**, marcar **pintada**
+  (padrão Transparente T00) e as **peças de segurança** (o "fazer a mais" sai da vista normal e vai
+  para cá). **Salvar** volta à vista só de texto. Inspirado no artefato "Plano de esmaltação" do Theo
+  (linhas com quantidade, a primeira fica com o resto, "Dividir em outra linha").
+- **Argila é por linha do plano**, não por peça: metade das peças pode ser de uma argila e metade de outra.
+- **Pintura:** só marcar "pintada" (vai Transparente por padrão); corante não se controla.
+- **Material usado:** uma linha por argila e por esmalte escolhidos, cada uma com o total e
+  "faltam X do previsto" e os botões de baixa já no item certo. **Não listar as baixas feitas.**
+- **Baixa:** um campo só, **"quantidade medida"** (o Theo pesa e calcula os potes por fora).
+- **Reagente:** baixa pelo "Dar baixa de outro material" que já existe; na ficha, observação.
+- **Previsto de esmalte** para peça sem ficha (biscoito comprado): só o real, por enquanto.
+- **Foto por peça/linha**, vai para a ficha da combinação; a ficha nasce na primeira foto (nada pré-criado).
+- **Página "Combinações":** grade de todas as combinações com ficha; o card mostra a foto marcada
+  como **capa** (padrão: a mais recente); clicar abre a ficha. Sem contagem de peças nem estimativa.
+
+### Entregas
+1. Tipo (argila, esmalte, reagente, insumo) e código no item do estoque; caminho de ordem que
+   começa no biscoito (esmaltação → queima de esmalte → entrega).
+2. "Planejar" nas Peças + Material usado por argila/esmalte + "quantidade medida".
+3. Fotos por linha, ficha da combinação com capa, página Combinações.
