@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Flame,
   ListTodo,
+  Palette,
   Package,
   Plus,
   SlidersHorizontal,
@@ -24,6 +25,7 @@ const ICONES: Record<ChaveDeModulo, LucideIcon> = {
   agenda: CalendarDays,
   queimas: Flame,
   estoque: Archive,
+  combinacoes: Palette,
   lembretes: ListTodo,
   cadastros: SlidersHorizontal,
 };
@@ -37,6 +39,8 @@ const FRASE_DE_APOIO: Record<ChaveDeModulo, string> = {
   agenda: "Aulas, reservas e uso do espaço",
   queimas: "Fornadas e manutenção do forno",
   estoque: "Materiais, insumos e peças prontas",
+  // Quick 261211-1tx — não havia no protótipo de 2026.
+  combinacoes: "Fotos de cada argila com cada esmalte",
   // Fase 06.3 (06.3-UI-SPEC.md §Navegação) — o protótipo de 2026 não tinha Lembretes.
   lembretes: "O que falta fazer, com data e dono",
   cadastros: "Catálogo, pessoas, categorias, contas fixas, parâmetros",

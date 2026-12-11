@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Printer } from "lucide-react";
 
 import { exigirUsuario } from "@/lib/auth/exigir-usuario";
+import { fotosDaOrdem } from "@/lib/combinacoes/consultas";
 import { hojeEmBrasilia } from "@/lib/financeiro/formato";
 import { diasEntre, formatarDiaMes } from "@/lib/producao/calendario";
 import { derivarPeca } from "@/lib/producao/conclusao";
@@ -101,6 +102,16 @@ export default async function PaginaOrdem({ params }: { params: Promise<{ id: st
   // Quick 261211-0zn: "Planejar" só com a ordem aguardando ou ativa — a lista de materiais do plano só
   // é lida então.
   const opcoesDoPlano = emAberto ? await listarOpcoesDoPlano() : [];
+  // Quick 261211-1tx: as fotos já guardadas de cada linha do plano e a ficha de cada par argila + esmalte
+  // (o "Fotos" de cada linha). Cancelada não mostra o botão, mas as fotos continuam nas fichas.
+  const fotosDasLinhas = await fotosDaOrdem(
+    ordem.id,
+    ordem.pecas.flatMap((peca) =>
+      peca.linhas.flatMap((linha) =>
+        linha.argila && linha.esmalte ? [{ argilaId: linha.argila.id, esmalteId: linha.esmalte.id }] : [],
+      ),
+    ),
+  );
 
   const blocoMaterial = (
     <BlocoMaterial
@@ -332,6 +343,8 @@ export default async function PaginaOrdem({ params }: { params: Promise<{ id: st
             pecas={ordem.pecas}
             fotos={ordem.fotos}
             origem={ordem.origem}
+            statusDaOrdem={ordem.status}
+            fotosDasLinhas={fotosDasLinhas}
           />
 
           {emAberto ? (

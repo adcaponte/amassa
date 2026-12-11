@@ -32,6 +32,11 @@ export function codigoDaCombinacao(
     : `${parteDoCodigo(argila)} + ${parteDoCodigo(esmalte)}`;
 }
 
+// A chave de um par argila + esmalte num mapa ("argilaId|esmalteId").
+export function chaveDoPar(argilaId: string, esmalteId: string): string {
+  return `${argilaId}|${esmalteId}`;
+}
+
 // "Marfim · Verde lago" — a linha de apoio do card e da ficha.
 export function nomesDaCombinacao(argila: { nome: string }, esmalte: { nome: string }): string {
   return `${argila.nome.trim()} · ${esmalte.nome.trim()}`;

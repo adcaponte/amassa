@@ -10,6 +10,7 @@ import { combinacaoFotos, combinacoes, itensCatalogo, ordensProducao } from "@/d
 
 import {
   capaDaCombinacao,
+  chaveDoPar,
   codigoDaCombinacao,
   combinacoesIrmas,
   fotosDaMaisNova,
@@ -185,10 +186,6 @@ export type FotosDaOrdem = {
   // "Abrir a ficha" da folha.
   fichaPorPar: Record<string, string>;
 };
-
-export function chaveDoPar(argilaId: string, esmalteId: string): string {
-  return `${argilaId}|${esmalteId}`;
-}
 
 // As fotos das linhas de uma ordem, por linha, da mais nova para a mais antiga; e as fichas dos pares que
 // as linhas usam hoje. Foto cuja linha saiu do plano (`set null`) não aparece aqui — continua na ficha.

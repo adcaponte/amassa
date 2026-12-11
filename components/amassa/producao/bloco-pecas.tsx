@@ -1,3 +1,5 @@
+import type { FotosDaOrdem } from "@/lib/combinacoes/consultas";
+import { chaveDoPar, codigoDaCombinacao, podeFotografarALinha } from "@/lib/combinacoes/regras";
 import { hrefDoCaixa, hrefDoOrcamento } from "@/lib/financeiro/navegacao";
 import type { OpcaoDoPlano, OrigemDaOrdem, PecaDaOrdem } from "@/lib/producao/consultas";
 import { horasDaOrdem, horasDaPeca } from "@/lib/producao/horas";
@@ -16,6 +18,7 @@ import {
   textoVendaDaOrigem,
 } from "@/lib/producao/textos";
 import { rotaDeGestao } from "@/lib/rotas/gestao";
+import { FotosDaLinha } from "@/components/amassa/combinacoes/fotos-da-linha";
 import { CabecalhoPecasPlanejavel } from "./cabecalho-pecas-planejavel";
 
 export type BlocoPecasProps = {
@@ -32,6 +35,10 @@ export type BlocoPecasProps = {
   // Ids de `orcamento_fotos` — a foto sai pela rota autenticada que já existe; nada é copiado.
   fotos: string[];
   origem: OrigemDaOrdem | null;
+  // Quick 261211-1tx: o status decide se a linha aceita foto (nunca cancelada) e as fotos já guardadas
+  // de cada linha, com a ficha de cada par.
+  statusDaOrdem: "aguardando_sinal" | "ativa" | "concluida" | "cancelada";
+  fotosDasLinhas: FotosDaOrdem;
 };
 
 const CLASSE_LINK = "text-acento font-semibold underline underline-offset-2";
@@ -53,6 +60,8 @@ export function BlocoPecas({
   pecas,
   fotos,
   origem,
+  statusDaOrdem,
+  fotosDasLinhas,
 }: BlocoPecasProps) {
   // Horas da ficha × (pedido + a mais) — as a mais dão o mesmo trabalho (`lib/producao/horas.ts`).
   const horasPorPeca = pecas.map(horasDaPeca);
@@ -122,9 +131,21 @@ export function BlocoPecas({
                     <li
                       key={linha.id}
                       data-testid="ordem-peca-plano-linha"
-                      className="text-corpo text-tinta tabular-nums [overflow-wrap:anywhere]"
+                      className="text-corpo text-tinta flex min-h-[44px] items-center justify-between gap-2 tabular-nums [overflow-wrap:anywhere]"
                     >
-                      {textoDaLinhaDoPlano(linha)}
+                      <span className="min-w-0">{textoDaLinhaDoPlano(linha)}</span>
+                      {/* Quick 261211-1tx: linha com argila e esmalte (e ordem não cancelada) ganha "Fotos" —
+                          a foto vai para a ficha da combinação, que nasce na primeira. */}
+                      {linha.argila && linha.esmalte && podeFotografarALinha(linha, statusDaOrdem) ? (
+                        <FotosDaLinha
+                          ordemId={ordemId}
+                          linhaId={linha.id}
+                          codigo={codigoDaCombinacao(linha.argila, linha.esmalte)}
+                          descricao={`${peca.descricao} · ${textoDaLinhaDoPlano(linha)}`}
+                          fotos={fotosDasLinhas.porLinha[linha.id] ?? []}
+                          fichaId={fotosDasLinhas.fichaPorPar[chaveDoPar(linha.argila.id, linha.esmalte.id)] ?? null}
+                        />
+                      ) : null}
                     </li>
                   ))}
                 </ul>

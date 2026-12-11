@@ -105,12 +105,13 @@ describe("ITENS_NAVEGACAO_CELULAR (D-11/GES-12)", () => {
 
 describe("ITENS_NAVEGACAO_LATERAL (D-11)", () => {
   // Caso (b) do plano.
-  it("tem exatamente 8 itens, nesta ordem — Início mais todos os módulos, Cadastros (04.6) e Lembretes (06.3, entre Estoque e Cadastros)", () => {
-    expect(ITENS_NAVEGACAO_LATERAL).toHaveLength(8);
+  it("tem exatamente 9 itens, nesta ordem — Início mais todos os módulos, Cadastros (04.6), Lembretes (06.3, entre Estoque e Cadastros) e Combinações (quick 261211-1tx, depois de Produção)", () => {
+    expect(ITENS_NAVEGACAO_LATERAL).toHaveLength(9);
     expect(ITENS_NAVEGACAO_LATERAL.map((item) => item.rotulo)).toEqual([
       "Início",
       "Financeiro",
       "Produção",
+      "Combinações",
       "Agenda",
       "Queimas",
       "Estoque",
@@ -203,12 +204,13 @@ describe("ChaveDeIcone — os dois mapas ICONES cobrem toda a união (D-11)", ()
     .map((parte) => parte.trim().replace(/^"|"$/g, ""))
     .filter(Boolean);
 
-  it("a união ChaveDeIcone tem exatamente as oito chaves esperadas", () => {
-    expect(chavesDaUniao).toHaveLength(8);
+  it("a união ChaveDeIcone tem exatamente as nove chaves esperadas", () => {
+    expect(chavesDaUniao).toHaveLength(9);
     expect(chavesDaUniao.sort()).toEqual(
       [
         "agenda",
         "cadastros",
+        "combinacoes",
         "encomendas",
         "estoque",
         "financeiro",

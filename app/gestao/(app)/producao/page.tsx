@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { Printer } from "lucide-react";
+import { Palette, Printer } from "lucide-react";
 
 import { exigirUsuario } from "@/lib/auth/exigir-usuario";
 import { hojeEmBrasilia } from "@/lib/financeiro/formato";
@@ -27,6 +27,8 @@ import {
 } from "@/lib/producao/textos";
 import { rotaDeGestao } from "@/lib/rotas/gestao";
 import { Button } from "@/components/ui/button";
+import { TITULO_COMBINACOES } from "@/lib/combinacoes/textos";
+import { hrefDasCombinacoes } from "@/lib/combinacoes/urls";
 import { CabecalhoPagina } from "@/components/amassa/cabecalho-pagina";
 import { EstadoVazio } from "@/components/amassa/estado-vazio";
 import { BotaoNovaOrdem } from "@/components/amassa/producao/botao-nova-ordem";
@@ -142,6 +144,18 @@ export default async function PaginaProducao() {
             >
               <Printer aria-hidden="true" className="size-4" />
               {ROTULO_IMPRIMIR_FOLHA_GERAL}
+            </Link>
+          </Button>
+          {/* Quick 261211-1tx: as fichas argila + esmalte nascem das fotos das ordens — no celular, a
+              Combinações não está na barra de baixo (D-11), então o caminho mais curto é daqui. */}
+          <Button
+            asChild
+            variant="outline"
+            className="text-corpo h-auto min-h-[44px] px-4 font-semibold"
+          >
+            <Link href={hrefDasCombinacoes()} data-testid="producao-combinacoes">
+              <Palette aria-hidden="true" className="size-4" />
+              {TITULO_COMBINACOES}
             </Link>
           </Button>
           <BotaoNovaOrdem />

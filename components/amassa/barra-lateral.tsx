@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Archive,
+  Palette,
   CalendarDays,
   Flame,
   Home,
@@ -41,6 +42,7 @@ const ICONES: Record<ChaveDeIcone, LucideIcon> = {
   agenda: CalendarDays,
   queimas: Flame,
   estoque: Archive,
+  combinacoes: Palette,
   lembretes: ListTodo,
   cadastros: SlidersHorizontal,
 };
