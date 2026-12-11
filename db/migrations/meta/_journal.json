@@ -274,6 +274,13 @@
       "when": 1797002785523,
       "tag": "0038_eventos-pela-ficha",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797009273899,
+      "tag": "0039_baixa-de-eventos",
+      "breakpoints": true
     }
   ]
 }

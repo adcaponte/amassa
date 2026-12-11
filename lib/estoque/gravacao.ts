@@ -248,6 +248,7 @@ export async function gravarMovimentacoes(
         encomendaId: pedido.encomendaId ?? null,
         // D-06: o vínculo ao uso livre (só no destino `uso_livre`, posto por `pedidoDeSaidaManual`).
         usoLivreId: pedido.usoLivreId ?? null,
+        eventoId: pedido.eventoId ?? null,
         materialDaOrdem: pedido.materialDaOrdem ?? null,
         nota: pedido.nota ?? null,
         estornoDeId: pedido.estornoDeId ?? null,

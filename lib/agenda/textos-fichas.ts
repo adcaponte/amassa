@@ -370,3 +370,74 @@ export const DICA_TIPO_CONTRATADO =
 export function toastContratadoLancado(numero: number): string {
   return `Evento lançado. A venda nº ${numero} está no Financeiro com as parcelas em aberto.`;
 }
+
+// ——— "Aconteceu: dar baixa" (quick 261211-jgz, entrega 3 de 4) ———
+
+export const ROTULO_ABRIR_BAIXA = "Aconteceu: dar baixa";
+export function tituloDaBaixa(titulo: string, diaMes: string): string {
+  return `Aconteceu: ${titulo} · ${diaMes}`;
+}
+export const ROTULO_PESSOAS_QUE_VIERAM = "Quantas pessoas vieram";
+export const DICA_PESSOAS_DA_AULA = "Começa nas presenças marcadas “Veio”. Corrija se alguém veio sem marcar.";
+export const DICA_PESSOAS_DO_CONTRATADO = "Começa nos convidados. Corrija se vieram mais ou menos.";
+export const ROTULO_MATERIAL_DA_BAIXA = "Material que saiu do Estoque";
+export const ROTULO_ACRESCENTAR_ITEM_DO_ESTOQUE = "Acrescentar item do Estoque";
+export const ROTULO_ACRESCENTAR = "Acrescentar";
+export const ROTULO_ESCOLHA_UM_ITEM = "Escolha um item…";
+export const FRASE_SEM_MATERIAL_NA_BAIXA = "A ficha não tem material — acrescente se usou algum.";
+export function textoDuraveisDaBaixa(nomes: readonly string[], parte: string): string {
+  return `Duráveis (não saem do Estoque): ${nomes.join(", ")} — parte deste evento ≈ ${parte}`;
+}
+export const ROTULO_OUTROS_CUSTOS_DA_BAIXA = "Outros custos";
+export const ROTULO_CUSTO_AVULSO = "Custo avulso";
+export const ROTULO_ACRESCENTAR_CUSTO_AVULSO = "Acrescentar custo avulso";
+export const FRASE_SEM_CUSTO_NA_BAIXA = "A ficha não tem outros custos — acrescente um custo avulso se teve algum.";
+export const FRASE_CONTAS_A_PAGAR_DA_BAIXA =
+  "Entram no Caixa como contas a pagar, vencendo hoje — marque “Paguei” lá quando pagar.";
+export const FRASE_LINHAS_ZERADAS_NAO_VAO =
+  "Linhas com quantidade ou valor vazio ou zero ficam de fora: não saem do Estoque nem viram conta.";
+export const ROTULO_DAR_BAIXA = "Dar baixa";
+export const ROTULO_CONFIRMAR_BAIXA = "Confirmar baixa";
+export const ROTULO_DANDO_BAIXA = "Dando baixa…";
+export const ROTULO_VOLTAR_DA_CONFIRMACAO = "Voltar e corrigir";
+export function ariaRemoverDaBaixa(nome: string): string {
+  return `Remover ${nome}`;
+}
+export function ariaQuantidadeDaBaixa(nome: string, unidade: string): string {
+  return `Quantidade de ${nome} (${unidade})`;
+}
+export function ariaValorDoCustoDaBaixa(descricao: string): string {
+  return `Valor de ${descricao} (R$)`;
+}
+// DP-07: dito ANTES de confirmar — a baixa não se desfaz aqui, e onde corrigir.
+export const FRASE_BAIXA_NAO_SE_DESFAZ =
+  "Dar baixa é uma vez só e não se desfaz aqui. O material sai do Estoque agora e as contas entram no Caixa a pagar. Errou um material? Corrija no Estoque pela contagem. Errou uma conta? Corrija ou cancele no Caixa.";
+export function resumoDaBaixa(materiais: number, contas: number, total: string): string {
+  const linhaMateriais = materiais === 1 ? "1 material" : `${materiais} materiais`;
+  const linhaContas = contas === 1 ? "1 conta a pagar" : `${contas} contas a pagar`;
+  return `Sai do Estoque: ${linhaMateriais}. Entram no Caixa: ${linhaContas}, ${total}, vencendo hoje.`;
+}
+export function toastBaixaFeita(materiais: number, contas: number): string {
+  const linhaMateriais = materiais === 1 ? "1 material" : `${materiais} materiais`;
+  const linhaContas = contas === 1 ? "1 conta" : `${contas} contas`;
+  return `Baixa feita: ${linhaMateriais} no Estoque e ${linhaContas} no Caixa`;
+}
+export function textoBaixaFeita(diaMes: string, pessoas: number): string {
+  return `Baixa feita em ${diaMes} · ${textoPessoas(pessoas)}`;
+}
+export const FRASE_BAIXA_JA_FEITA =
+  "Este evento já teve baixa — nada foi lançado de novo. Recarregue a página para ver o resultado.";
+export const FRASE_BAIXA_ANTES_DA_DATA = "Este evento ainda não aconteceu — a baixa abre no dia do evento.";
+export const FRASE_BAIXA_EVENTO_CANCELADO = "Esta data foi cancelada — não há baixa para dar.";
+export const FRASE_BAIXA_NAO_ACEITA =
+  "Só aulas e oficinas lançadas pela ficha e eventos contratados têm baixa.";
+export const FRASE_BAIXA_EVENTO_SUMIU = "Este evento não existe mais — recarregue a agenda.";
+export const FRASE_CATEGORIA_CUSTOS_DE_EVENTOS_AUSENTE =
+  "A categoria “Custos de eventos” não está no banco — a migração 0039 foi aplicada?";
+export const FRASE_FALHA_AO_DAR_BAIXA = "Não deu para dar baixa agora. Nada foi gravado — tente de novo.";
+export const FRASE_NAO_CANCELA_DEPOIS_DA_BAIXA = "Este evento já teve baixa — não dá para cancelar a data.";
+export const FRASE_PESSOAS_DA_BAIXA = `Quantas pessoas vieram: um número inteiro de 0 a ${LIMITE_DE_PESSOAS}.`;
+export const FRASE_QUANTIDADE_DA_BAIXA = "Escreva a quantidade que saiu, maior que zero (ex.: 3 ou 0,5).";
+export const FRASE_MATERIAIS_DEMAIS_NA_BAIXA = "No máximo 40 materiais numa baixa.";
+export const FRASE_CUSTOS_DEMAIS_NA_BAIXA = "No máximo 30 custos numa baixa.";
+export const FRASE_ESCOLHA_ITEM_DA_BAIXA = "Escolha o item do Estoque antes de acrescentar.";

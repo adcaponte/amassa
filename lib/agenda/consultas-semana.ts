@@ -16,7 +16,12 @@ import {
   turmas,
   usosLivres,
 } from "@/db/schema";
+import { listarSaldosDaRequisicao } from "@/lib/estoque/consultas";
+import { hojeEmBrasilia } from "@/lib/financeiro/formato";
 import { somarDias } from "@/lib/producao/calendario";
+
+import { eventoAceitaBaixa, pessoasSugeridas } from "./baixa-do-evento";
+import type { CopiaDaFicha } from "./evento-pela-ficha";
 
 import {
   contarPerdasAoCancelar,
@@ -237,7 +242,71 @@ export type EventoCarregado = EventoDaSemana & {
   sugestaoDaAula: SugestaoDaAula | null;
   // Quick 261211-guo (D-09): só no evento contratado — o cliente, onde, a venda e as parcelas.
   contratado: DetalheDoContratado | null;
+  // Quick 261211-jgz (D-01): a baixa do evento — `null` quando o evento não aceita baixa ou a data não chegou.
+  baixa: BaixaDoEvento | null;
 };
+
+// Um item do Estoque que a folha da baixa oferece em "Acrescentar item do Estoque" (ativo, com estoque próprio).
+export type ItemParaBaixa = { id: string; nome: string; unidade: string; saldoMilesimos: number };
+
+export type BaixaDoEvento =
+  | {
+      estado: "aberta";
+      pessoasSugeridas: number;
+      // A cópia da ficha como congelada no lançamento — `null` no contratado sem ficha (DP-13).
+      copia: CopiaDaFicha | null;
+      itensDoEstoque: ItemParaBaixa[];
+    }
+  | {
+      estado: "feita";
+      // O dia civil (em Brasília) em que a baixa foi dada.
+      baixaDia: string;
+      pessoasVieram: number;
+    };
+
+// D-01/D-02: aberta (com a sugestão de pessoas, a cópia e os itens do Estoque) quando a data chegou e o evento aceita
+// baixa; feita quando já teve baixa; `null` nos outros casos (turma, fechado, avulsa sem ficha, data futura,
+// cancelado). Os itens só são lidos no estado aberto.
+async function lerBaixaDoEvento(
+  evento: {
+    tipo: TipoEvento;
+    data: string;
+    vagas: number | null;
+    fichaEventoId: string | null;
+    copiaDaFicha: CopiaDaFicha | null;
+    canceladoEm: Date | null;
+    baixaEm: Date | null;
+    pessoasVieram: number | null;
+  },
+  presencas: readonly (Presenca | null)[],
+  hoje: string,
+): Promise<BaixaDoEvento | null> {
+  if (evento.baixaEm !== null) {
+    return { estado: "feita", baixaDia: hojeEmBrasilia(evento.baixaEm), pessoasVieram: evento.pessoasVieram ?? 0 };
+  }
+  const aberta = eventoAceitaBaixa(
+    {
+      tipo: evento.tipo,
+      data: evento.data,
+      fichaEventoId: evento.fichaEventoId,
+      cancelado: evento.canceladoEm !== null,
+      baixaFeita: false,
+    },
+    hoje,
+  );
+  if (!aberta) {
+    return null;
+  }
+  const saldos = await listarSaldosDaRequisicao();
+  return {
+    estado: "aberta",
+    pessoasSugeridas: pessoasSugeridas({ tipo: evento.tipo, vagas: evento.vagas, presencas }),
+    copia: evento.copiaDaFicha,
+    itensDoEstoque: saldos
+      .filter((item) => item.ativo)
+      .map((item) => ({ id: item.id, nome: item.nome, unidade: item.unidade, saldoMilesimos: item.saldoMilesimos })),
+  };
+}
 
 export type ParcelaDoContratadoNaFolha = {
   numero: number;
@@ -341,6 +410,10 @@ export async function obterEvento(id: string, hoje: string): Promise<EventoCarre
       tema: eventos.tema,
       fichaNome: NOME_DA_FICHA_COPIADA,
       local: eventos.local,
+      fichaEventoId: eventos.fichaEventoId,
+      copiaDaFicha: eventos.copiaDaFicha,
+      baixaEm: eventos.baixaEm,
+      pessoasVieram: eventos.pessoasVieram,
     })
     .from(eventos)
     .leftJoin(turmas, eq(turmas.id, eventos.turmaId))
@@ -374,12 +447,17 @@ export async function obterEvento(id: string, hoje: string): Promise<EventoCarre
       : Promise.resolve(null),
     evento.tipo === "contratado" ? lerDetalheDoContratado(evento.id) : Promise.resolve(null),
   ]);
-  const [saldos, dasInscricoes, dasMensalidades] = await Promise.all([
+  const [saldos, dasInscricoes, dasMensalidades, baixa] = await Promise.all([
     saldosDeReposicao(linhas.map((linha) => linha.clienteId)),
     situacoesDasInscricoes(id),
     evento.tipo === "turma" && evento.turmaId !== null
       ? situacaoDaMensalidadeDoMes(evento.turmaId, `${mesDaData(evento.data)}-01`)
       : Promise.resolve({} as Record<string, SituacaoDePagamento>),
+    lerBaixaDoEvento(
+      evento,
+      linhas.map((linha) => linha.presenca),
+      hoje,
+    ),
   ]);
   const cancelado = evento.canceladoEm !== null;
   const inscritos = linhas.map(({ vendaNumero, vendaCanceladaEm, ...linha }) => {
@@ -431,6 +509,7 @@ export async function obterEvento(id: string, hoje: string): Promise<EventoCarre
     perdasAoCancelar: perdas,
     sugestaoDaAula,
     contratado,
+    baixa,
     tema: evento.tema,
     fichaNome: evento.fichaNome,
     local: evento.local,

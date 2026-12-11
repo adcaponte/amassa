@@ -611,7 +611,9 @@ export const unidadeEstoque = pgEnum("unidade_estoque", ["un", "g", "kg", "ml", 
 // (D-01/D-02/D-14): "diferenca" é a categoria "Juros, multas e descontos" da semente 0016; desde a 0036
 // (quick 261211-cj7, Theo no chat em 11/12/2026) "argila", "esmalte" e "insumo_pecas" são as três
 // categorias de compra da produção ("Argila", "Esmalte" e "Insumo", custo · peças) — a Produção lista a
-// argila e o esmalte de cada linha de peça pela categoria de compra do item.
+// argila e o esmalte de cada linha de peça pela categoria de compra do item. Desde a 0039 (quick 261211-jgz)
+// "custos_evento" é "Custos de eventos" (custo · espaço): as contas a pagar que a baixa de um evento lança
+// (os "outros custos" da ficha e os custos avulsos). A lista do check só cresce.
 export const categorias = pgTable(
   "categorias",
   {
@@ -631,7 +633,7 @@ export const categorias = pgTable(
     unique("categorias_chave_do_sistema_uk").on(tabela.chaveDoSistema),
     check(
       "categorias_chave_do_sistema_valida",
-      sql`${tabela.chaveDoSistema} is null or ${tabela.chaveDoSistema} in ('diferenca','argila','esmalte','insumo_pecas')`,
+      sql`${tabela.chaveDoSistema} is null or ${tabela.chaveDoSistema} in ('diferenca','argila','esmalte','insumo_pecas','custos_evento')`,
     ),
     // Equivalência (não um "OU" solto): grupo em (geral, fora) SE E SOMENTE SE área = geral.
     check(
@@ -1759,6 +1761,10 @@ export const movimentacoesEstoque = pgTable(
     // Texto livre curto: a turma da saída "Consumo em aula" (continua em texto livre — o uso livre é
     // que tem vínculo real), "o que aconteceu?", motivo do ajuste.
     nota: text("nota"),
+    // Quick 261211-jgz (migração 0039): o evento da Agenda cuja baixa ("Aconteceu: dar baixa") consumiu este
+    // material — só na saída manual de destino `aula` (o check abaixo). Sem `on delete`: evento não se apaga.
+    // `eventos` é declarado depois: referência preguiçosa.
+    eventoId: uuid("evento_id").references((): AnyPgColumn => eventos.id),
     // Um estorno por original (restrição única abaixo).
     estornoDeId: uuid("estorno_de_id").references((): AnyPgColumn => movimentacoesEstoque.id),
     registradoPor: uuid("registrado_por")
@@ -1859,6 +1865,12 @@ export const movimentacoesEstoque = pgTable(
     index("movimentacoes_estoque_uso_livre_idx").on(tabela.usoLivreId),
     // Fase 06.5 (D-26, migração 0031): o consumo e a peça pronta de uma ordem, lidos por ordem.
     index("movimentacoes_estoque_encomenda_idx").on(tabela.encomendaId),
+    // Quick 261211-jgz (0039): `aula` é valor antigo do enum — literal seguro, sem `::text`.
+    check(
+      "movimentacoes_estoque_evento_so_no_destino_aula",
+      sql`${tabela.eventoId} is null or ${tabela.destino} = 'aula'`,
+    ),
+    index("movimentacoes_estoque_evento_idx").on(tabela.eventoId),
   ],
 );
 
@@ -2033,6 +2045,11 @@ export const eventos = pgTable(
     documentoId: uuid("documento_id").references(() => documentos.id),
     canceladoEm: timestamp("cancelado_em", { withTimezone: true }),
     canceladoPor: uuid("cancelado_por").references(() => usuarios.id),
+    // 0039 (quick 261211-jgz): a baixa do evento ("Aconteceu: dar baixa") — quando, quem e quantas pessoas
+    // vieram. As três juntas; uma vez só (`update … where baixa_em is null` sob a trava do evento).
+    baixaEm: timestamp("baixa_em", { withTimezone: true }),
+    baixaPor: uuid("baixa_por").references(() => usuarios.id),
+    pessoasVieram: integer("pessoas_vieram"),
     criadoPor: uuid("criado_por").references(() => usuarios.id, { onDelete: "set null" }),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
     atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
@@ -2106,6 +2123,24 @@ export const eventos = pgTable(
     unique("eventos_documento_uk").on(tabela.documentoId),
     index("eventos_cliente_idx").on(tabela.clienteId),
     index("eventos_ficha_idx").on(tabela.fichaEventoId),
+    // ——— 0039 (quick 261211-jgz): a baixa. `contratado` comparado COMO TEXTO (o banco do e2e aplica a 0038 e a
+    // 0039 numa transação só, e o valor novo do enum não pode ser usado como literal nela).
+    check(
+      "eventos_baixa_completa",
+      sql`(${tabela.baixaEm} is null) = (${tabela.baixaPor} is null) and (${tabela.baixaEm} is null) = (${tabela.pessoasVieram} is null)`,
+    ),
+    check(
+      "eventos_baixa_so_pela_ficha_ou_contratado",
+      sql`${tabela.baixaEm} is null or ${tabela.tipo}::text = 'contratado' or (${tabela.tipo}::text = 'avulsa' and ${tabela.fichaEventoId} is not null)`,
+    ),
+    check(
+      "eventos_baixa_nao_cancelada",
+      sql`${tabela.baixaEm} is null or ${tabela.canceladoEm} is null`,
+    ),
+    check(
+      "eventos_pessoas_vieram_faixa",
+      sql`${tabela.pessoasVieram} is null or ${tabela.pessoasVieram} between 0 and 999`,
+    ),
   ],
 );
 
@@ -2830,6 +2865,25 @@ export const queimaVendas = pgTable(
     ),
     index("queima_vendas_queima_idx").on(tabela.queimaId),
   ],
+);
+
+// Quick 261211-jgz (migração 0039) — as contas a pagar que a baixa de um evento lançou no Financeiro (molde
+// `queima_vendas`). Uma linha por conta lançada pela baixa ("outros custos" da ficha e custos avulsos); a PK no
+// `documento_id` faz cada conta pertencer a UM evento só. A correção no Caixa ("Corrigir") herda o vínculo: a
+// conta corrigida ganha a sua linha com o mesmo evento, na transação da correção (DP-08). Só cresce: a 0039
+// revoga `update` e `delete` de `amassa_app`. Sem `on delete`: nem conta nem evento se apagam.
+export const despesasDoEvento = pgTable(
+  "despesas_do_evento",
+  {
+    documentoId: uuid("documento_id")
+      .primaryKey()
+      .references(() => documentos.id),
+    eventoId: uuid("evento_id")
+      .notNull()
+      .references(() => eventos.id),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [index("despesas_do_evento_evento_idx").on(tabela.eventoId)],
 );
 
 // Fase 06.5 — Polimento (D-18 / UI-D9, migração 0031): o vínculo entre um lançamento e a correção

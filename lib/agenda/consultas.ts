@@ -34,6 +34,8 @@ export type {
   InscritoCarregado,
   VendaDaInscricao,
   EventoCarregado,
+  BaixaDoEvento,
+  ItemParaBaixa,
   SugestaoDaAula,
   PerdasAoCancelar,
   DiaParaLancar,

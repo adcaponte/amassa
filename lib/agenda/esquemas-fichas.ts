@@ -3,6 +3,10 @@
 // conveniência; o que chega é conferido de novo. As faixas espelham os checks da migração 0037.
 import { z } from "zod";
 
+import { textoParaMilesimos } from "@/lib/estoque/esquemas";
+import { FRASE_MATERIAL_NAO_EXISTE_MAIS } from "@/lib/estoque/textos";
+import { converterReaisParaCentavos } from "@/lib/financeiro/dinheiro";
+
 import {
   BASES_DE_CUSTO,
   LIMITE_DE_PESSOAS,
@@ -10,8 +14,14 @@ import {
   TIPOS_DE_FICHA_EVENTO,
 } from "./ficha-evento";
 import {
+  FRASE_BAIXA_EVENTO_SUMIU,
   FRASE_BASE_DO_CUSTO,
   FRASE_CUSTOS_DEMAIS,
+  FRASE_CUSTOS_DEMAIS_NA_BAIXA,
+  FRASE_FALHA_AO_DAR_BAIXA,
+  FRASE_MATERIAIS_DEMAIS_NA_BAIXA,
+  FRASE_PESSOAS_DA_BAIXA,
+  FRASE_QUANTIDADE_DA_BAIXA,
   FRASE_DESCRICAO_DO_CUSTO,
   FRASE_EXTRA_POR_PESSOA,
   FRASE_FALHA_AO_SALVAR_FICHA,
@@ -136,6 +146,81 @@ export type SalvarFichaEventoValidado = z.infer<typeof esquemaSalvarFichaEvento>
 export const esquemaIdDaFichaEvento = z.object({
   id: z.uuid({ error: FRASE_FICHA_NAO_EXISTE }),
 });
+
+// Quick 261211-jgz (D-02..D-04, DP-12): "Aconteceu: dar baixa". Do navegador chegam o evento, quantas pessoas
+// vieram, os itens com a quantidade em TEXTO (o parser do Estoque, `textoParaMilesimos`) e os custos com o valor
+// em TEXTO (a conversão única do Financeiro). Nunca área, categoria, destino, data nem vencimento — o servidor
+// decide. Linhas vazias/zeradas não deveriam chegar (a folha as descarta); se chegarem, são recusadas.
+export const MATERIAIS_DA_BAIXA_MAXIMOS = 40;
+export const CUSTOS_DA_BAIXA_MAXIMOS = 30;
+
+const pessoasDaBaixa = z
+  .union([z.string(), z.number()], { error: FRASE_PESSOAS_DA_BAIXA })
+  .transform((valor, contexto) => {
+    const texto = String(valor).trim();
+    if (!/^\d{1,4}$/.test(texto) || Number(texto) > LIMITE_DE_PESSOAS) {
+      contexto.addIssue({ code: "custom", message: FRASE_PESSOAS_DA_BAIXA });
+      return z.NEVER;
+    }
+    return Number(texto);
+  });
+
+const quantidadeDaBaixa = z.string({ error: FRASE_QUANTIDADE_DA_BAIXA }).transform((texto, contexto) => {
+  const resultado = textoParaMilesimos(texto);
+  if (!resultado.ok) {
+    contexto.addIssue({ code: "custom", message: resultado.erro });
+    return z.NEVER;
+  }
+  return resultado.milesimos;
+});
+
+const valorDoCustoDaBaixa = z.string({ error: FRASE_VALOR_DO_CUSTO }).transform((texto, contexto) => {
+  const convertido = converterReaisParaCentavos(texto);
+  if (
+    !convertido.ok ||
+    convertido.centavos === null ||
+    convertido.centavos <= 0 ||
+    convertido.centavos > DINHEIRO_MAXIMO_CENTAVOS
+  ) {
+    contexto.addIssue({ code: "custom", message: FRASE_VALOR_DO_CUSTO });
+    return z.NEVER;
+  }
+  return convertido.centavos;
+});
+
+export const esquemaDarBaixa = z
+  .object({
+    eventoId: z.uuid({ error: FRASE_BAIXA_EVENTO_SUMIU }),
+    pessoas: pessoasDaBaixa,
+    materiais: z
+      .array(
+        z.object({
+          itemId: z.uuid({ error: FRASE_MATERIAL_NAO_EXISTE_MAIS }),
+          quantidade: quantidadeDaBaixa,
+        }),
+        { error: FRASE_FALHA_AO_DAR_BAIXA },
+      )
+      .max(MATERIAIS_DA_BAIXA_MAXIMOS, { error: FRASE_MATERIAIS_DEMAIS_NA_BAIXA }),
+    custos: z
+      .array(
+        z.object({
+          descricao: textoAparado(120, FRASE_DESCRICAO_DO_CUSTO),
+          valor: valorDoCustoDaBaixa,
+        }),
+        { error: FRASE_FALHA_AO_DAR_BAIXA },
+      )
+      .max(CUSTOS_DA_BAIXA_MAXIMOS, { error: FRASE_CUSTOS_DEMAIS_NA_BAIXA }),
+    chaveDeEnvio: z.uuid().optional(),
+  })
+  .transform(({ eventoId, pessoas, materiais, custos }) => ({
+    eventoId,
+    pessoas,
+    materiais: materiais.map((linha) => ({ itemId: linha.itemId, quantidadeMilesimos: linha.quantidade })),
+    custos: custos.map((linha) => ({ descricao: linha.descricao, valorCentavos: linha.valor })),
+  }));
+
+export type EntradaDarBaixa = z.input<typeof esquemaDarBaixa>;
+export type DarBaixaValidado = z.infer<typeof esquemaDarBaixa>;
 
 // O caminho do problema como chave de campo do editor: "nome", "preco.minimoPessoas",
 // "materiais.2.usos". A primeira frase de cada campo.

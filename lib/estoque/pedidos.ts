@@ -37,6 +37,8 @@ export type PedidoDeMovimentacao = {
   encomendaId?: string;
   // Fase 5 (D-06): o uso livre da Agenda que gerou a saída — só no destino `uso_livre`.
   usoLivreId?: string;
+  // Quick 261211-jgz (0039): o evento da Agenda cuja baixa consumiu o material — só no destino `aula`.
+  eventoId?: string;
   materialDaOrdem?: MaterialDaOrdemNaBaixa;
   nota?: string;
   estornoDeId?: string;
@@ -114,6 +116,12 @@ export function pedidoDeEntradaDaProducao(dados: {
 // OBRIGATÓRIO no destino `uso_livre` — sem ele, `RangeError` aqui, antes do `check`
 // `movimentacoes_estoque_destino_uso_livre_com_vinculo` da 0026 (os dois comparam
 // `destino::text = 'uso_livre'`).
+//
+// `eventoId` (quick 261211-jgz, 0039): a baixa de um evento da Agenda ("Aconteceu: dar baixa") sai no destino
+// `aula` ("Consumo em aula", área Espaço) com o vínculo ao evento. Ao contrário do `encomendaId`, um `eventoId`
+// com outro destino é ERRO de quem chama (`RangeError`), não descarte silencioso — o check
+// `movimentacoes_estoque_evento_so_no_destino_aula` recusaria de qualquer jeito. Opcional no destino `aula`
+// (a saída manual "Consumo em aula" do Estoque continua sem vínculo).
 export function pedidoDeSaidaManual(dados: {
   itemId: string;
   milesimos: number;
@@ -121,8 +129,13 @@ export function pedidoDeSaidaManual(dados: {
   nota?: string | null;
   encomendaId?: string | null;
   usoLivreId?: string | null;
+  eventoId?: string | null;
   materialDaOrdem?: MaterialDaOrdemNaBaixa | null;
 }): PedidoDeMovimentacao {
+  if (dados.eventoId && dados.destino !== "aula") {
+    throw new RangeError("pedidoDeSaidaManual: só a saída de destino aula se liga a um evento da Agenda.");
+  }
+  const eventoId = dados.destino === "aula" ? (dados.eventoId ?? null) : null;
   const encomendaId = dados.destino === "encomenda" ? (dados.encomendaId ?? null) : null;
   const usoLivreId = dados.destino === "uso_livre" ? (dados.usoLivreId ?? null) : null;
   if (dados.destino === "uso_livre" && !usoLivreId) {
@@ -139,6 +152,7 @@ export function pedidoDeSaidaManual(dados: {
     area: areaDoDestino(dados.destino),
     ...(encomendaId ? { encomendaId } : {}),
     ...(usoLivreId ? { usoLivreId } : {}),
+    ...(eventoId ? { eventoId } : {}),
     ...(dados.nota ? { nota: dados.nota } : {}),
     ...(encomendaId && dados.materialDaOrdem ? { materialDaOrdem: dados.materialDaOrdem } : {}),
   };

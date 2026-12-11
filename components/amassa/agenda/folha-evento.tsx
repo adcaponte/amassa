@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, X } from "lucide-react";
 
@@ -25,7 +26,12 @@ import {
   tituloQuemVem,
 } from "@/lib/agenda/textos";
 import { PRECO_GRATUITO } from "@/lib/agenda/publico/agenda";
-import { ROTULO_FICHA_NA_FOLHA, ROTULO_TEMA_NA_FOLHA } from "@/lib/agenda/textos-fichas";
+import {
+  ROTULO_ABRIR_BAIXA,
+  ROTULO_FICHA_NA_FOLHA,
+  ROTULO_TEMA_NA_FOLHA,
+  textoBaixaFeita,
+} from "@/lib/agenda/textos-fichas";
 import { diaDaSemanaDe, NOMES_CURTOS_DOS_DIAS } from "@/lib/agenda/turma";
 import { formatarReais } from "@/lib/financeiro/formato";
 import { formatarDiaMes } from "@/lib/producao/calendario";
@@ -42,6 +48,7 @@ import { Folha, FolhaCorpo, FolhaRodape } from "@/components/amassa/folha";
 
 import { ColocarAlguem } from "./colocar-alguem";
 import { DetalheContratado } from "./detalhe-contratado";
+import { FolhaBaixaDoEvento } from "./folha-baixa-do-evento";
 import { CancelarEstaData } from "./confirmar-cancelar-data";
 import { LinhaInscrito } from "./linha-inscrito";
 import { naoFecharComOSeletorAberto } from "./seletor-pessoa";
@@ -143,6 +150,11 @@ export function FolhaEvento({
 }: FolhaEventoProps) {
   const router = useRouter();
   const evento = carregado ?? cabecalho;
+  // Quick 261211-jgz: a folha "Aconteceu: dar baixa" abre por cima desta.
+  const [baixaAberta, setBaixaAberta] = useState(false);
+  const baixa = carregado?.baixa ?? null;
+  // DP-07: depois da baixa a data não se cancela — o rodapé esconde "Cancelar esta data" (o servidor também recusa).
+  const baixaFeita = baixa?.estado === "feita";
   // D-13: data de turma (não cancelada) num dia fechado — o "Cancelar esta data" sobe para a caixa
   // do topo, visível sem rolar, e o rodapé fica só com "Pronto" (o botão existe uma vez só).
   const cancelarNaCaixa =
@@ -263,6 +275,22 @@ export function FolhaEvento({
                 </div>
               ) : null}
               <FichaETema evento={carregado} />
+              {/* Quick 261211-jgz (D-01): a data chegou e o evento aceita baixa → o botão; já baixado → a linha. */}
+              {baixa?.estado === "aberta" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="abrir-baixa"
+                  onClick={() => setBaixaAberta(true)}
+                  className="text-corpo h-auto min-h-[44px] self-start px-4 font-semibold"
+                >
+                  {ROTULO_ABRIR_BAIXA}
+                </Button>
+              ) : baixa?.estado === "feita" ? (
+                <p data-testid="baixa-feita" className="text-apoio text-tinta-media font-semibold">
+                  {textoBaixaFeita(formatarDiaMes(baixa.baixaDia), baixa.pessoasVieram)}
+                </p>
+              ) : null}
               {/* Quick 261211-guo (D-09): o contratado não tem lista de inscritos nem "Colocar alguém" — no lugar,
                   o cliente, os convidados, onde, o valor e as parcelas da venda. */}
               {carregado.tipo === "contratado" ? (
@@ -334,7 +362,7 @@ export function FolhaEvento({
             (só depois de a folha saber o que se perderia), "Pronto" à direita. `flex-wrap`: a 320px
             os dois quebram em duas linhas, cada um com 44px, nunca rolagem lateral. */}
         <FolhaRodape className="flex-row flex-wrap items-start justify-between gap-2">
-          {carregado !== null && !cancelarNaCaixa ? (
+          {carregado !== null && !cancelarNaCaixa && !baixaFeita ? (
             <CancelarEstaData key={carregado.id} evento={carregado} />
           ) : (
             <span />
@@ -350,6 +378,13 @@ export function FolhaEvento({
           </Button>
         </FolhaRodape>
       </Folha>
+      {baixaAberta && carregado !== null && baixa?.estado === "aberta" ? (
+        <FolhaBaixaDoEvento
+          evento={{ id: carregado.id, tipo: carregado.tipo, data: carregado.data, titulo: carregado.titulo }}
+          baixa={baixa}
+          aoFechar={() => setBaixaAberta(false)}
+        />
+      ) : null}
     </Dialog>
   );
 }

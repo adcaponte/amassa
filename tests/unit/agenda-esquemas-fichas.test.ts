@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   errosDaFichaPorCampo,
+  esquemaDarBaixa,
   esquemaIdDaFichaEvento,
   esquemaSalvarFichaEvento,
 } from "@/lib/agenda/esquemas-fichas";
 import {
   FRASE_CUSTOS_DEMAIS,
+  FRASE_CUSTOS_DEMAIS_NA_BAIXA,
   FRASE_ITEM_REPETIDO,
+  FRASE_MATERIAIS_DEMAIS_NA_BAIXA,
+  FRASE_PESSOAS_DA_BAIXA,
   FRASE_MATERIAIS_DEMAIS,
   FRASE_MINIMO_PASSA_DAS_VAGAS,
   FRASE_NOME_DA_FICHA,
@@ -186,5 +190,72 @@ describe("esquemaIdDaFichaEvento", () => {
   it("só uuid", () => {
     expect(esquemaIdDaFichaEvento.safeParse({ id: ITEM_A }).success).toBe(true);
     expect(esquemaIdDaFichaEvento.safeParse({ id: "abc" }).success).toBe(false);
+  });
+});
+
+// Quick 261211-jgz (entrega 3): "Aconteceu: dar baixa". Quantidade em texto pelo parser do Estoque; valor em texto
+// pela conversão única do Financeiro.
+describe("esquemaDarBaixa", () => {
+  const EVENTO = "0b0b0b0b-0000-4000-8000-0000000000e1";
+  const baixa = (extra: Record<string, unknown> = {}) => ({
+    eventoId: EVENTO,
+    pessoas: 6,
+    materiais: [{ itemId: ITEM_A, quantidade: "3" }],
+    custos: [{ descricao: "  Monitora  ", valor: "80,00" }],
+    ...extra,
+  });
+
+  it("válida: milésimos e centavos convertidos, descrição aparada", () => {
+    const lido = esquemaDarBaixa.safeParse(baixa());
+    expect(lido.success).toBe(true);
+    expect(lido.data).toEqual({
+      eventoId: EVENTO,
+      pessoas: 6,
+      materiais: [{ itemId: ITEM_A, quantidadeMilesimos: 3000 }],
+      custos: [{ descricao: "Monitora", valorCentavos: 8000 }],
+    });
+  });
+
+  it("pessoas inteiro de 0 a 999 (texto do campo também)", () => {
+    expect(esquemaDarBaixa.safeParse(baixa({ pessoas: 0 })).success).toBe(true);
+    expect(esquemaDarBaixa.safeParse(baixa({ pessoas: "12" })).success).toBe(true);
+    const mil = esquemaDarBaixa.safeParse(baixa({ pessoas: 1000 }));
+    expect(mil.success).toBe(false);
+    expect(errosDaFichaPorCampo(mil.error?.issues ?? []).pessoas).toBe(FRASE_PESSOAS_DA_BAIXA);
+    expect(esquemaDarBaixa.safeParse(baixa({ pessoas: 2.5 })).success).toBe(false);
+  });
+
+  it("listas vazias aceitas (evento sem material nem custo)", () => {
+    expect(esquemaDarBaixa.safeParse(baixa({ materiais: [], custos: [] })).success).toBe(true);
+  });
+
+  it("quantidade \"0\" recusada com frase na linha", () => {
+    const lido = esquemaDarBaixa.safeParse(baixa({ materiais: [{ itemId: ITEM_A, quantidade: "0" }] }));
+    expect(lido.success).toBe(false);
+    expect(errosDaFichaPorCampo(lido.error?.issues ?? [])["materiais.0.quantidade"]).toBeTruthy();
+  });
+
+  it("valor vazio ou zero recusado; descrição em branco recusada", () => {
+    expect(esquemaDarBaixa.safeParse(baixa({ custos: [{ descricao: "Monitora", valor: "" }] })).success).toBe(false);
+    expect(esquemaDarBaixa.safeParse(baixa({ custos: [{ descricao: "Monitora", valor: "0,00" }] })).success).toBe(false);
+    expect(esquemaDarBaixa.safeParse(baixa({ custos: [{ descricao: "  ", valor: "10" }] })).success).toBe(false);
+  });
+
+  it("até 40 materiais e 30 custos", () => {
+    const materiais = Array.from({ length: 41 }, () => ({ itemId: ITEM_B, quantidade: "1" }));
+    const muitos = esquemaDarBaixa.safeParse(baixa({ materiais }));
+    expect(muitos.success).toBe(false);
+    expect(muitos.error?.issues.map((p) => p.message)).toContain(FRASE_MATERIAIS_DEMAIS_NA_BAIXA);
+    expect(esquemaDarBaixa.safeParse(baixa({ materiais: materiais.slice(0, 40) })).success).toBe(true);
+    const custos = Array.from({ length: 31 }, () => ({ descricao: "Custo", valor: "1" }));
+    const muitosCustos = esquemaDarBaixa.safeParse(baixa({ custos }));
+    expect(muitosCustos.error?.issues.map((p) => p.message)).toContain(FRASE_CUSTOS_DEMAIS_NA_BAIXA);
+  });
+
+  it("evento e item só uuid; chave de envio opcional, uuid", () => {
+    expect(esquemaDarBaixa.safeParse(baixa({ eventoId: "x" })).success).toBe(false);
+    expect(esquemaDarBaixa.safeParse(baixa({ materiais: [{ itemId: "x", quantidade: "1" }] })).success).toBe(false);
+    expect(esquemaDarBaixa.safeParse(baixa({ chaveDeEnvio: ITEM_B })).success).toBe(true);
+    expect(esquemaDarBaixa.safeParse(baixa({ chaveDeEnvio: "x" })).success).toBe(false);
   });
 });

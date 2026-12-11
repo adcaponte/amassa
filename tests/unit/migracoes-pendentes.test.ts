@@ -256,6 +256,15 @@ describe("fotografia do histórico de db/migrations", () => {
       motivos: [],
     });
   });
+  // Quick 261211-jgz: ADD COLUMN (quatro, todas anuláveis), CREATE TABLE (`despesas_do_evento`), CREATE INDEX,
+  // ADD/DROP do check de chaves que só cresce, ADD CONSTRAINT (chaves sem `on delete` e os checks da baixa),
+  // REVOKE e INSERT/UPDATE que preenche a categoria — nada apaga linha, coluna ou tabela.
+  it("a 0039_baixa-de-eventos.sql é automática", () => {
+    expect(classificarSql(readFileSync(join(pasta, "0039_baixa-de-eventos.sql"), "utf8"))).toEqual({
+      destrutiva: false,
+      motivos: [],
+    });
+  });
 
 });
 

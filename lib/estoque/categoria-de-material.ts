@@ -7,7 +7,9 @@
 // reagente é esmalte. As três são achadas pela `chave_do_sistema` da categoria de compra do item, nunca
 // pelo nome (o dono pode renomear). A lista abaixo é REDECLARADA à mão, espelhando o `check
 // categorias_chave_do_sistema_valida` da 0036; `tests/unit/estoque-categoria-de-material.test.ts` a
-// confere contra o `db/schema.ts`.
+// confere contra o `db/schema.ts`. Desde a 0039 (quick 261211-jgz) o check tem também `custos_evento`
+// ("Custos de eventos", custo · espaço — as contas da baixa de um evento): NÃO é categoria de material e
+// não entra aqui; a chave mora em `lib/agenda/baixa-do-evento.ts` (`CHAVE_CUSTOS_DE_EVENTOS`).
 //
 // Códigos (Theo, chat, 10–11/12/2026, `.planning/ideias/esmaltacao-e-catalogo.md`): argilas MA, LO, BE;
 // esmaltes com a letra do acabamento (B brilhante, A acetinado, T transparente) e reagentes com R — B07,

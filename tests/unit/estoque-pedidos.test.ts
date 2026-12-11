@@ -531,6 +531,39 @@ describe("pedidoDeSaidaManual — os vínculos (EST-11)", () => {
   });
 });
 
+describe("pedidoDeSaidaManual — a baixa de um evento da Agenda (quick 261211-jgz)", () => {
+  it("destino aula com o evento: área Espaço, o vínculo ao evento e a nota", () => {
+    expect(
+      pedidoDeSaidaManual({
+        itemId: "argila",
+        milesimos: 3000,
+        destino: "aula",
+        eventoId: "evento-1",
+        nota: "[e2e] Aquarela · 10/12",
+      }),
+    ).toEqual({
+      itemId: "argila",
+      origem: "manual",
+      tipo: "saida",
+      movimento: { tipo: "saida", milesimos: 3000 },
+      destino: "aula",
+      area: "espaco",
+      eventoId: "evento-1",
+      nota: "[e2e] Aquarela · 10/12",
+    });
+  });
+
+  it("destino aula sem evento continua valendo (a saída manual do Estoque)", () => {
+    expect(pedidoDeSaidaManual({ itemId: "argila", milesimos: 500, destino: "aula" })).not.toHaveProperty("eventoId");
+  });
+
+  it("o evento com outro destino é recusado aqui (o check `evento_so_no_destino_aula` também recusaria)", () => {
+    expect(() =>
+      pedidoDeSaidaManual({ itemId: "argila", milesimos: 500, destino: "cafeteria", eventoId: "evento-1" }),
+    ).toThrow(RangeError);
+  });
+});
+
 describe("pedidoDeSaidaManual — o uso livre da Agenda (D-06)", () => {
   it("destino uso_livre: área Espaço (de areaDoDestino), origem manual, o vínculo ao uso", () => {
     expect(

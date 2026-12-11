@@ -29,8 +29,11 @@ function lerDoRepositorio(...partes: string[]): string {
 describe("paridade com o banco", () => {
   it("as três chaves estão no check de db/schema.ts e da 0036, junto da `diferenca`", () => {
     const lista = "in ('diferenca','argila','esmalte','insumo_pecas')";
-    expect(lerDoRepositorio("db", "schema.ts")).toContain(lista);
     expect(lerDoRepositorio("db", "migrations", "0036_categorias-de-material.sql")).toContain(lista);
+    // A 0039 (quick 261211-jgz) só acrescenta `custos_evento` no fim — "Custos de eventos", não é material.
+    const listaDa0039 = "in ('diferenca','argila','esmalte','insumo_pecas','custos_evento')";
+    expect(lerDoRepositorio("db", "schema.ts")).toContain(listaDa0039);
+    expect(lerDoRepositorio("db", "migrations", "0039_baixa-de-eventos.sql")).toContain(listaDa0039);
     expect(CATEGORIAS_DE_MATERIAL).toEqual(["argila", "esmalte", "insumo_pecas"]);
   });
 

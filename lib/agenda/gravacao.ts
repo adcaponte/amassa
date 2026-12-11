@@ -60,6 +60,7 @@ import {
 } from "./receber";
 import type { EstadoUsoLivre, Presenca, TipoEvento, TipoInscricao } from "./tipos";
 import { valorDoMaterial } from "./uso-livre";
+import { notaDaBaixa } from "./baixa-do-evento";
 
 export type { TransacaoDoBanco };
 
@@ -125,6 +126,12 @@ export type EventoTravado = {
   // A turma da data (só no tipo `turma`): a experimental confere se a pessoa já é aluna dela (D-07).
   turmaId: string | null;
   cancelado: boolean;
+  // Quick 261211-jgz (aditivo): o que a baixa decide sob a trava — se veio da ficha, o título da nota e se a baixa
+  // já foi feita (`baixaEm` preenchida). Também os convidados (`vagas`) e a data já lidos acima.
+  fichaEventoId: string | null;
+  titulo: string | null;
+  vagas: number | null;
+  baixaEm: Date | null;
 };
 
 // Trava a linha do EVENTO até o fim da transação (`for no key update` — não conflita com o
@@ -141,6 +148,10 @@ export async function travarEvento(tx: TransacaoDoBanco, eventoId: string): Prom
       precoCentavos: eventos.precoCentavos,
       turmaId: eventos.turmaId,
       canceladoEm: eventos.canceladoEm,
+      fichaEventoId: eventos.fichaEventoId,
+      titulo: eventos.titulo,
+      vagas: eventos.vagas,
+      baixaEm: eventos.baixaEm,
     })
     .from(eventos)
     .where(eq(eventos.id, eventoId))
@@ -836,6 +847,54 @@ export async function baixarMaterialDoUso(
       valorCentavos: preco === null ? null : valorDoMaterial(material.quantidadeMilesimos, preco),
     };
   });
+}
+
+// ── A baixa do material de um EVENTO (quick 261211-jgz, D-03, DP-02, DP-12) ──────────────────────────────────
+
+export type MaterialDaBaixaDoEvento = { itemId: string; quantidadeMilesimos: number };
+
+// A baixa do material ao dar "Aconteceu: dar baixa", dentro da transação de `darBaixaNoEvento`, DEPOIS de travar o
+// evento (ordem EVENTO → ITENS — a mesma "registro → itens" do uso livre). Molde `baixarMaterialDoUso`, sem preço de
+// venda (nada é cobrado aqui). UMA saída por linha pela porta única do livro — `pedidoDeSaidaManual` (destino
+// `aula`, área Espaço por `areaDoDestino`, o vínculo `eventoId`, a nota "{título} · dd/mm") e `gravarMovimentacoes`
+// (custo médio do momento, sob a trava dos ITENS). Saldo que fica negativo segue a regra da saída manual da Fase 6.
+//
+// Recusa (RecusaDaAgenda, nada gravado): item que sumiu ou perdeu o estoque próprio, item desativado. O mesmo item
+// em duas linhas vira duas saídas. Sem material, nada é gravado. Devolve quantas saídas gravou.
+export async function baixarMaterialDoEvento(
+  tx: TransacaoDoBanco,
+  evento: { id: string; data: string; titulo: string },
+  materiais: readonly MaterialDaBaixaDoEvento[],
+  registradoPor: string,
+): Promise<number> {
+  if (materiais.length === 0) {
+    return 0;
+  }
+  const travados = await travarItens(
+    tx,
+    materiais.map((material) => material.itemId),
+  );
+  for (const material of materiais) {
+    const item = travados.get(material.itemId);
+    if (!item || !item.controlaEstoque || item.unidade === null) {
+      throw new RecusaDaAgenda(FRASE_MATERIAL_NAO_EXISTE_MAIS);
+    }
+    if (!item.ativo) {
+      throw new RecusaDaAgenda(fraseMaterialDesativadoNoUso(item.nome));
+    }
+  }
+  const nota = notaDaBaixa(evento.titulo, evento.data);
+  const pedidos = materiais.map((material) =>
+    pedidoDeSaidaManual({
+      itemId: material.itemId,
+      milesimos: material.quantidadeMilesimos,
+      destino: "aula",
+      eventoId: evento.id,
+      nota,
+    }),
+  );
+  const gravadas = await gravarMovimentacoes(tx, pedidos, { registradoPor });
+  return gravadas.length;
 }
 
 // ── A cobrança da Agenda e a venda dela (plano 11 — AGE-15, D-01, D-08) ────────────────────────────────

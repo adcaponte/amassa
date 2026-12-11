@@ -5,7 +5,8 @@
 // `provarRemocaoEmBancoProprio`), nem o de produção (recusa o nome `amassa`).
 //
 // O que ela prova, na ordem:
-//   - as 53 tabelas do schema public populadas (medido, não confiado; 50 até a quick 261211-fa2, que pôs
+//   - as 54 tabelas do schema public populadas (medido, não confiado; 53 até a quick 261211-jgz, que pôs
+//     `despesas_do_evento` em APAGA; 50 até a quick 261211-fa2, que pôs
 //     `fichas_evento`, `ficha_evento_materiais` e `ficha_evento_custos` em APAGA; 48 até a quick 261211-1tx, que pôs
 //     `combinacoes` e `combinacao_fotos` em APAGA; 47 até a quick 261211-0zn, que pôs
 //     `ordem_peca_linhas` em APAGA; 46 até a quick 261209-fxm,
@@ -43,6 +44,8 @@ const APAGA = [
   "turmas", "turma_alunos", "inscricoes", "mensalidades", "eventos", "usos_livres", "usos_livres_material",
   // Quick 261211-fa2 (0037): as fichas de evento da Agenda — as linhas apontam para itens do catálogo, que saem.
   "fichas_evento", "ficha_evento_materiais", "ficha_evento_custos",
+  // Quick 261211-jgz (0039): as contas a pagar da baixa de um evento — apontam para eventos e documentos, que saem.
+  "despesas_do_evento",
   "clientes", "fornecedores", "fornecedor_anexos",
   "lembretes",
 ];
@@ -225,7 +228,7 @@ async function categoria(cliente, nome) {
   return umId(cliente, "select id from categorias where nome = $1", [nome]);
 }
 
-// Pelo menos uma linha válida em cada uma das 53 tabelas, com os casos de borda: a cadeia queima →
+// Pelo menos uma linha válida em cada uma das 54 tabelas, com os casos de borda: a cadeia queima →
 // contagem → venda; uma correção entre duas vendas; um orçamento aprovado com linha, projeto, foto
 // e revisão, ligado a venda e a ordem; ordem com etapas e peças; turma, aluno, evento, inscrição,
 // mensalidade, uso livre com material e a movimentação ligada a ele; um estorno (o vínculo do livro
@@ -552,6 +555,10 @@ async function semear(cliente) {
     publico: true,
     criado_por: usuarioId,
   });
+  // Quick 261211-jgz: uma conta ligada ao evento (o vínculo de `despesas_do_evento`) — a despesa do fornecedor, já
+  // semeada (as contagens de documentos do (e) não mudam). O vínculo não confere o tipo do evento (a baixa é que
+  // confere); só aponta para evento e documento, que saem juntos.
+  await inserir(cliente, "despesas_do_evento", { documento_id: despesaDoFornecedor.documentoId, evento_id: evento.id });
   await inserir(cliente, "inscricoes", {
     evento_id: evento.id,
     cliente_id: clienteId,
@@ -708,7 +715,7 @@ async function provar(url, bancoDaProva) {
       `A semeadura deixou tabela vazia (a prova não cobriria): ${vaziasNoInicio.join(", ")}`,
     );
     const totalDeTabelas = (await tabelasDoPublic(cliente)).length;
-    afirmar(totalDeTabelas === 53, `O schema public deveria ter 53 tabelas, tem ${totalDeTabelas}.`);
+    afirmar(totalDeTabelas === 54, `O schema public deveria ter 54 tabelas, tem ${totalDeTabelas}.`);
 
     // (a)
     let conteudo = await impressao(cliente);
@@ -739,7 +746,7 @@ async function provar(url, bancoDaProva) {
     afirmarIgual(conteudo, await impressao(cliente), "(c) recusa do --banco, o banco");
     caso("(c) --confirmar sem --banco e com --banco de outro banco recusa e não grava:");
 
-    // Agora sim, as 53 com linha.
+    // Agora sim, as 54 com linha.
     const vaziasAntes = await tabelasVazias(cliente);
     afirmar(vaziasAntes.length === 0, `Tabela vazia antes da limpeza: ${vaziasAntes.join(", ")}`);
 
@@ -826,7 +833,7 @@ async function provar(url, bancoDaProva) {
       afirmar(rows[0].is_called === false, `(f) a numeração ${sequencia} deveria voltar a 1.`);
     }
     afirmarIgual(estrutura, await impressaoDaEstrutura(cliente), "(f) a limpeza, a estrutura");
-    caso("(f) --confirmar apaga as 38 + contador, folha à semente, 6 itens idênticos, FICA idêntica, saldo 0, estrutura igual:");
+    caso("(f) --confirmar apaga as 39 + contador, folha à semente, 6 itens idênticos, FICA idêntica, saldo 0, estrutura igual:");
 
     // (g) as consultas das rotas de saúde
     const consultasDeSaude = {
@@ -853,6 +860,10 @@ async function provar(url, bancoDaProva) {
         "select (select modelo_preco from fichas_evento limit 1), (select arquivada_em from fichas_evento limit 1), " +
         "(select usos from ficha_evento_materiais limit 1), (select base from ficha_evento_custos limit 1)",
       "/api/health/eventos-ficha": "select id, copia_da_ficha, local, documento_id, tema from eventos limit 1",
+      "/api/health/baixa-eventos":
+        "select (select baixa_em from eventos limit 1), (select pessoas_vieram from eventos limit 1), " +
+        "(select evento_id from movimentacoes_estoque limit 1), (select documento_id from despesas_do_evento limit 1), " +
+        "(select count(*) from categorias where chave_do_sistema = 'custos_evento')",
       "/api/health/esmaltacao":
         "select (select codigo from itens_catalogo limit 1), 'comeca_no_biscoito'::caminho_ordem, " +
         "(select count(*) from categorias where chave_do_sistema in ('argila', 'esmalte', 'insumo_pecas'))",
@@ -997,7 +1008,7 @@ async function main() {
     }
   }
 
-  console.log(`Limpeza geral provada: 53 tabelas, ${casos} casos.`);
+  console.log(`Limpeza geral provada: 54 tabelas, ${casos} casos.`);
 }
 
 main().catch((erro) => {

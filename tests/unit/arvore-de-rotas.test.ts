@@ -97,6 +97,11 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // novas de `eventos`). O corpo é só `{ status }` (e um `motivo` fixo no erro): nunca cliente, tema,
   // endereço, valor ou nome de banco.
   "app/api/health/eventos-ficha/route.ts",
+  // Decidida na quick 261211-jgz (11/12/2026): pública de propósito, no molde de `/api/health/eventos-ficha` —
+  // prova de fora que o app publicado enxerga a migração 0039 (a baixa em `eventos`, `evento_id` no Estoque,
+  // `despesas_do_evento` e a categoria de chave `custos_evento`). O corpo é só `{ status }` (e um `motivo` fixo
+  // no erro): nunca evento, valor, conta ou nome de banco.
+  "app/api/health/baixa-eventos/route.ts",
   "app/api/auth/[...nextauth]/route.ts",
 ];
 
