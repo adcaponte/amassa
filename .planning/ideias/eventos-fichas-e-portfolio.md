@@ -1,0 +1,42 @@
+# Ideia: fichas de evento, evento lançado pela ficha e portfólio
+
+Estado (11/12/2026): **proposta aceita no essencial, nada construído.** Começa pela entrega 1 (fichas),
+só no `main` local — nada vai ao ar sem o "pode" do Theo. Proposta visual: artefato privado do Theo
+"Fichas de evento e Portfólio" (claude.ai). Protótipos do Theo: "Eventos e custos AMULETO" (fichas,
+eventos, mês) e "Portfólio Amuleto" (a tira com o fio e as folhas A5).
+
+## Decisões do Theo (chat, 11/12/2026)
+
+- **As fichas moram na Agenda** (nova aba "Fichas").
+- **Aniversário pode ser no ateliê ou no local do cliente.** O Amuleto não organiza a festa (decoração
+  etc. é do cliente). Comida e bebida saem pela venda da cafeteria, como consumo de clientes, fora da
+  ficha. **Todo evento aparece na Agenda**: ela é também a agenda de compromissos.
+- **Etapas do portfólio:** sempre "Adicionar etapa" → nome da etapa (livre), imagens (uma ou mais — ex.:
+  "Desenvolvimento do desenho" com 3–4 desenhos até o final) e descrição opcional.
+- **Portfólio não é só de evento:** pode ser o processo de um desenho (ex.: desenho emoldurado e vendido).
+- **Evento → no máximo 1 portfólio**, mesmo com vários desenhos (entram nas imagens). Desenho de
+  aniversário é personalizado por cliente; quase nunca repete.
+- **Foto com pessoas pode** (ex.: etapa "A aula": a mesa preparada, pessoas desenhando). Criança só com
+  autorização dos responsáveis, e evitar.
+- **Ordem: começar pelas fichas.**
+
+## Desenho proposto (do chat de 11/12/2026)
+
+- **Entrega 1 — Fichas (só lê Estoque e Financeiro, não grava neles).** Aba "Fichas" na Agenda. Ficha:
+  nome, tipo (aula avulsa, oficina, aniversário, evento contratado), vagas, preço por pessoa (com mínimo)
+  ou pacote até N pessoas + valor por pessoa a mais; material por pessoa escolhido do Estoque, valorado
+  pelo custo médio atual (`lib/estoque/custo.ts`), durável dividido pelos usos; outros custos por evento
+  ou por pessoa. Resultado ao vivo: sobra, por pessoa, margem, a partir de quantas pessoas se paga,
+  tabela por nº de pessoas. Taxa estimada pela taxa do cartão de `configuracao_financeira` (Pix = 0).
+  Regra de cálculo em módulo puro e testado.
+- **Entrega 2 — Lançar pela ficha.** O evento guarda a ficha usada, a cópia do dia e o tema. Aula e
+  oficina seguem com inscrições como hoje. Aniversário e evento contratado: cliente, convidados, total
+  integral ou parcelado até a véspera (venda parcelada do Financeiro), nunca no calendário do site, com
+  "no ateliê / no local do cliente". Nome "evento contratado" (a Agenda já tem "dia fechado").
+- **Entrega 3 — Aconteceu.** Baixa de material no Estoque (por pessoa × presentes, editável), custos
+  viram contas a pagar no Caixa, custo avulso, previsto × realizado. O resultado do mês por tipo de evento
+  vai para a aba Números da Agenda; o Mês do Financeiro já recebe as receitas e despesas reais.
+- **Entrega 4 — Portfólio.** Portfólio com etapas (nome, imagens, descrição), ligado a um evento ou
+  solto (processo de um desenho). Montar → prévia no modelo do protótipo → Publicar / Tirar do site.
+  Página pública em `/previa/portfolio` até o site completo voltar à raiz (~10/12). Segunda exceção da
+  cerca `tests/unit/site-isolamento.test.ts`, que só lê o publicado.
