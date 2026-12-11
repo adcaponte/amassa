@@ -9,7 +9,7 @@ import type { AreaFinanceira } from "@/lib/financeiro/textos";
 import type { SaldoDoItem } from "@/lib/estoque/consultas";
 import { textoParaMilesimos } from "@/lib/estoque/esquemas";
 import { textoDeMilesimos } from "@/lib/estoque/saldo";
-import { tiposPreferidosDoMaterial } from "@/lib/estoque/tipo-material";
+import { categoriasPreferidasDoMaterial } from "@/lib/estoque/categoria-de-material";
 import {
   FRASE_MATERIAL_NAO_EXISTE_MAIS,
   FRASE_QUANTIDADE_INVALIDA,
@@ -273,7 +273,7 @@ export function FolhaBaixa({
         }}
         aoFechar={() => setSeletorAberto(false)}
         // Quick 261211-0fm: argila → as argilas primeiro; esmalte → esmaltes e reagentes.
-        tiposPreferidos={tiposPreferidosDoMaterial(pedido.material)}
+        categoriasPreferidas={categoriasPreferidasDoMaterial(pedido.material)}
       />
     );
   }

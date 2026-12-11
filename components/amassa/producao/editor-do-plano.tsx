@@ -25,9 +25,8 @@ import {
   DICA_PLANEJAR,
   FRASE_A_MAIS_INVALIDO,
   FRASE_FALHA_AO_SALVAR_PLANO,
-  GRUPO_ARGILAS,
-  GRUPO_ESMALTES,
-  GRUPO_OUTROS_MATERIAIS,
+  DICA_SEM_ARGILA_NO_ESTOQUE,
+  DICA_SEM_ESMALTE_NO_ESTOQUE,
   OPCAO_SEM_ARGILA,
   OPCAO_SEM_ESMALTE,
   ROTULO_ARGILA_DA_LINHA,
@@ -143,13 +142,12 @@ export function EditorDoPlano({
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const emVoo = useRef(false);
 
-  const argilasTipadas = opcoes.filter((item) => item.tipo === "argila");
-  const opcoesDeArgila = (argilasTipadas.length > 0 ? argilasTipadas : opcoes).map(opcao);
-  const esmaltes = opcoes.filter((item) => item.tipo === "esmalte").map(opcao);
-  const outrosParaEsmalte = opcoes
-    .filter((item) => item.tipo !== "esmalte" && (argilasTipadas.length === 0 || item.tipo !== "argila"))
-    .map(opcao);
-  const transparenteId = opcoes.find((item) => item.codigo === CODIGO_DO_TRANSPARENTE)?.id ?? null;
+  // Quick 261211-cj7: argila só da categoria Argila, esmalte só da categoria Esmalte (a consulta já não
+  // traz mais nada); o T00 do "Pintada" é procurado entre os esmaltes.
+  const argilas = opcoes.filter((item) => item.categoria === "argila").map(opcao);
+  const esmaltes = opcoes.filter((item) => item.categoria === "esmalte").map(opcao);
+  const transparenteId =
+    opcoes.find((item) => item.categoria === "esmalte" && item.codigo === CODIGO_DO_TRANSPARENTE)?.id ?? null;
 
   // O item gravado que não está mais na lista (desativado) continua aparecendo no seletor dele.
   function opcaoExtra(lista: readonly Opcao[], item: (ItemDoPlano & { id: string }) | null, id: string | null): Opcao | null {
@@ -260,6 +258,16 @@ export function EditorDoPlano({
   return (
     <div data-testid="ordem-plano-editor" className="flex flex-col gap-4">
       <p className="text-apoio text-tinta-fraca">{DICA_PLANEJAR}</p>
+      {argilas.length === 0 ? (
+        <p data-testid="ordem-plano-sem-argila" className="text-apoio text-tinta-media">
+          {DICA_SEM_ARGILA_NO_ESTOQUE}
+        </p>
+      ) : null}
+      {esmaltes.length === 0 ? (
+        <p data-testid="ordem-plano-sem-esmalte" className="text-apoio text-tinta-media">
+          {DICA_SEM_ESMALTE_NO_ESTOQUE}
+        </p>
+      ) : null}
 
       <ul className="flex flex-col gap-4">
         {pecas.map((peca) => {
@@ -329,12 +337,8 @@ export function EditorDoPlano({
                 {atual.linhas.map((linha, indice) => {
                   const numero = indice + 1;
                   const gravada = peca.linhas.find((l) => l.id !== null && l.id === linha.id);
-                  const extraArgila = opcaoExtra(opcoesDeArgila, gravada?.argila ?? null, linha.argilaItemId);
-                  const extraEsmalte = opcaoExtra(
-                    [...esmaltes, ...outrosParaEsmalte],
-                    gravada?.esmalte ?? null,
-                    linha.esmalteItemId,
-                  );
+                  const extraArgila = opcaoExtra(argilas, gravada?.argila ?? null, linha.argilaItemId);
+                  const extraEsmalte = opcaoExtra(esmaltes, gravada?.esmalte ?? null, linha.esmalteItemId);
                   return (
                     <li
                       key={indice}
@@ -412,21 +416,11 @@ export function EditorDoPlano({
                           >
                             <option value="">{OPCAO_SEM_ARGILA}</option>
                             {extraArgila ? <option value={extraArgila.id}>{extraArgila.rotulo}</option> : null}
-                            {argilasTipadas.length > 0 ? (
-                              <optgroup label={GRUPO_ARGILAS}>
-                                {opcoesDeArgila.map((o) => (
-                                  <option key={o.id} value={o.id}>
-                                    {o.rotulo}
-                                  </option>
-                                ))}
-                              </optgroup>
-                            ) : (
-                              opcoesDeArgila.map((o) => (
-                                <option key={o.id} value={o.id}>
-                                  {o.rotulo}
-                                </option>
-                              ))
-                            )}
+                            {argilas.map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.rotulo}
+                              </option>
+                            ))}
                           </select>
                         </label>
                         <label className="text-apoio text-tinta-media flex min-w-0 flex-col gap-1">
@@ -445,32 +439,11 @@ export function EditorDoPlano({
                           >
                             <option value="">{OPCAO_SEM_ESMALTE}</option>
                             {extraEsmalte ? <option value={extraEsmalte.id}>{extraEsmalte.rotulo}</option> : null}
-                            {esmaltes.length > 0 ? (
-                              <>
-                                <optgroup label={GRUPO_ESMALTES}>
-                                  {esmaltes.map((o) => (
-                                    <option key={o.id} value={o.id}>
-                                      {o.rotulo}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                                {outrosParaEsmalte.length > 0 ? (
-                                  <optgroup label={GRUPO_OUTROS_MATERIAIS}>
-                                    {outrosParaEsmalte.map((o) => (
-                                      <option key={o.id} value={o.id}>
-                                        {o.rotulo}
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                ) : null}
-                              </>
-                            ) : (
-                              outrosParaEsmalte.map((o) => (
-                                <option key={o.id} value={o.id}>
-                                  {o.rotulo}
-                                </option>
-                              ))
-                            )}
+                            {esmaltes.map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.rotulo}
+                              </option>
+                            ))}
                           </select>
                         </label>
                       </div>

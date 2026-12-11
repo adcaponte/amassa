@@ -600,16 +600,16 @@ export const tipoDocumento = pgEnum("tipo_documento", ["venda", "despesa"]);
 // A lista de unidades do protótipo do Estoque (`.planning/phases/06-estoque/prototipo.html`) —
 // exibida com "L" maiúsculo só na tela, nunca no banco.
 export const unidadeEstoque = pgEnum("unidade_estoque", ["un", "g", "kg", "ml", "l", "m"]);
-// Quick 261211-0fm (0033, esmaltação — entrega 1): o tipo do material do Estoque. Anulável na coluna —
-// a maioria dos itens não tem tipo; argila e esmalte são os que a Produção escolhe por linha de peça.
-export const tipoMaterial = pgEnum("tipo_material", ["argila", "esmalte", "reagente", "insumo"]);
 
 // Uma categoria de venda/despesa: pertence a um grupo e a uma área (D-14/04.4-CONTEXT.md). O
 // gestor nunca escolhe a área ao lançar — ela vem sempre da categoria (BRIEFING §2). O grupo
 // `geral`/`fora` SEMPRE anda com área `geral`; o grupo `receita`/`custo` SEMPRE anda com uma das
 // quatro áreas de verdade — a restrição de coerência abaixo prova isso no banco, não só no Zod.
-// `chaveDoSistema` marca a única categoria achada por código, nunca por nome editável pelo dono
-// (D-01/D-02/D-14): "diferenca" é a categoria "Juros, multas e descontos" da semente 0016.
+// `chaveDoSistema` marca a categoria achada por código, nunca por nome editável pelo dono
+// (D-01/D-02/D-14): "diferenca" é a categoria "Juros, multas e descontos" da semente 0016; desde a 0036
+// (quick 261211-cj7, Theo no chat em 11/12/2026) "argila", "esmalte" e "insumo_pecas" são as três
+// categorias de compra da produção ("Argila", "Esmalte" e "Insumo", custo · peças) — a Produção lista a
+// argila e o esmalte de cada linha de peça pela categoria de compra do item.
 export const categorias = pgTable(
   "categorias",
   {
@@ -629,7 +629,7 @@ export const categorias = pgTable(
     unique("categorias_chave_do_sistema_uk").on(tabela.chaveDoSistema),
     check(
       "categorias_chave_do_sistema_valida",
-      sql`${tabela.chaveDoSistema} is null or ${tabela.chaveDoSistema} = 'diferenca'`,
+      sql`${tabela.chaveDoSistema} is null or ${tabela.chaveDoSistema} in ('diferenca','argila','esmalte','insumo_pecas')`,
     ),
     // Equivalência (não um "OU" solto): grupo em (geral, fora) SE E SOMENTE SE área = geral.
     check(
@@ -675,12 +675,12 @@ export const itensCatalogo = pgTable(
     // (AGE-17). O gatilho `travar_item_do_sistema` (0026) recusa desativar, tirar da venda, trocar
     // a chave ou apagar um item com chave; nome, preço e categoria continuam editáveis.
     chaveDoSistema: text("chave_do_sistema"),
-    // Quick 261211-0fm (0033, esmaltação — entrega 1): o tipo do material e o código curto da casa
-    // (argilas MA, LO, BE; esmaltes B07, A25, R40, T00). O código é gravado aparado e em MAIÚSCULAS
-    // pelo servidor; o `check` de formato só aceita maiúscula e dígito, então o `unique` já é sem
-    // caixa. Nulo nos dois = item comum. A combinação argila + esmalte (MAB07) das entregas 2 e 3
-    // nasce destes dois códigos.
-    tipoMaterial: tipoMaterial("tipo_material"),
+    // Quick 261211-0fm (0033, esmaltação — entrega 1): o código curto da casa (argilas MA, LO, BE;
+    // esmaltes B07, A25, R40, T00), opcional. Gravado aparado e em MAIÚSCULAS pelo servidor; o `check`
+    // de formato só aceita maiúscula e dígito, então o `unique` já é sem caixa. Nulo = item comum. A
+    // combinação argila + esmalte (MAB07) nasce de dois códigos. Se o item é argila ou esmalte quem diz
+    // é a CATEGORIA de compra (chaves `argila`/`esmalte`, 0036) — o "tipo" separado da primeira versão
+    // da 0033 saiu antes de publicar (quick 261211-cj7).
     codigo: text("codigo"),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
     atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),

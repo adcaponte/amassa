@@ -37,15 +37,16 @@ import {
   type SaidaParaOndeFoi,
 } from "./historico";
 import { areaDoItemNoEstoque } from "./saldo";
-import type { TipoMaterial } from "./tipo-material";
+import { categoriaDeMaterialDaChave, type CategoriaDeMaterial } from "./categoria-de-material";
 
 export type SaldoDoItem = {
   id: string;
   nome: string;
-  // Quick 261211-0fm (0033): o tipo (argila, esmalte, reagente, insumo) e o código curto (MA, B07) —
-  // nulos no item comum.
-  tipoMaterial: TipoMaterial | null;
+  // Quick 261211-0fm (0033): o código curto (MA, B07) — nulo no item comum. Quick 261211-cj7 (0036): a
+  // categoria de compra como categoria de material (Argila, Esmalte, Insumo — pela `chave_do_sistema`,
+  // nunca pelo nome), nula nas outras categorias.
   codigo: string | null;
+  categoriaDeMaterial: CategoriaDeMaterial | null;
   unidade: Unidade;
   ativo: boolean;
   estoqueMinimoMilesimos: number;
@@ -91,13 +92,13 @@ async function lerSaldos(filtroExtra: SQL | undefined): Promise<SaldoDoItem[]> {
     .select({
       id: itensCatalogo.id,
       nome: itensCatalogo.nome,
-      tipoMaterial: itensCatalogo.tipoMaterial,
       codigo: itensCatalogo.codigo,
       unidade: itensCatalogo.unidade,
       ativo: itensCatalogo.ativo,
       estoqueMinimoMilesimos: itensCatalogo.estoqueMinimoMilesimos,
       categoriaCompraNome: categoriaCompra.nome,
       categoriaCompraArea: categoriaCompra.area,
+      categoriaCompraChave: categoriaCompra.chaveDoSistema,
       categoriaVendaArea: categoriaVenda.area,
     })
     .from(itensCatalogo)
@@ -182,8 +183,8 @@ async function lerSaldos(filtroExtra: SQL | undefined): Promise<SaldoDoItem[]> {
       {
         id: item.id,
         nome: item.nome,
-        tipoMaterial: item.tipoMaterial,
         codigo: item.codigo,
+        categoriaDeMaterial: categoriaDeMaterialDaChave(item.categoriaCompraChave),
         unidade: item.unidade,
         ativo: item.ativo,
         estoqueMinimoMilesimos: item.estoqueMinimoMilesimos,

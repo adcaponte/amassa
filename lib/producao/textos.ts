@@ -887,9 +887,12 @@ export const ROTULO_ARGILA_DA_LINHA = "Argila";
 export const ROTULO_ESMALTE_DA_LINHA = "Esmalte";
 export const OPCAO_SEM_ARGILA = "Sem argila escolhida";
 export const OPCAO_SEM_ESMALTE = "Sem esmalte escolhido";
-export const GRUPO_ARGILAS = "Argilas";
-export const GRUPO_ESMALTES = "Esmaltes";
-export const GRUPO_OUTROS_MATERIAIS = "Outros materiais";
+// Quick 261211-cj7: as listas do plano vêm só das categorias Argila e Esmalte (0036). Lista vazia → a
+// dica de onde cadastrar (uma vez, no topo do editor).
+export const DICA_SEM_ARGILA_NO_ESTOQUE =
+  "Nenhuma argila no Estoque ainda — cadastre em Estoque → Novo material, na categoria Argila.";
+export const DICA_SEM_ESMALTE_NO_ESTOQUE =
+  "Nenhum esmalte no Estoque ainda — cadastre em Estoque → Novo material, na categoria Esmalte.";
 export const ROTULO_PINTADA = "Pintada";
 export const DICA_PINTADA = "vai Transparente por cima";
 export const ROTULO_DIVIDIR_LINHA = "+ Dividir em outra linha";

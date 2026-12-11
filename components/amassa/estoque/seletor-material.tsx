@@ -9,10 +9,10 @@ import { ROTULO_AREA, type AreaFinanceira } from "@/lib/financeiro/textos";
 import type { SaldoDoItem } from "@/lib/estoque/consultas";
 import { alertaDoItem, areasComMaterial } from "@/lib/estoque/saldo";
 import {
-  ROTULO_DO_TIPO_NO_PLURAL,
-  separarPorTipoPreferido,
-  type TipoMaterial,
-} from "@/lib/estoque/tipo-material";
+  ROTULO_DA_CATEGORIA_NO_PLURAL,
+  separarPorCategoriaPreferida,
+  type CategoriaDeMaterial,
+} from "@/lib/estoque/categoria-de-material";
 import {
   CORPO_SELETOR_SEM_ATIVOS,
   CORPO_SELETOR_SEM_RESULTADO,
@@ -48,11 +48,14 @@ export type SeletorMaterialProps = {
   aoMudarArea: (area: AreaFinanceira | null) => void;
   aoEscolher: (itemId: string) => void;
   aoFechar: () => void;
-  // Quick 261211-0fm: numa baixa da ordem, os tipos que vêm PRIMEIRO (argila → argilas; esmalte →
-  // esmaltes e reagentes), numa seção no topo. Ausente, vazio ou sem nenhum material desses tipos:
-  // o seletor de sempre.
-  tiposPreferidos?: readonly TipoMaterial[];
+  // Quick 261211-0fm/cj7: numa baixa da ordem, as categorias de material que vêm PRIMEIRO (argila →
+  // Argila; esmalte → Esmalte), numa seção no topo. Ausente, vazio ou sem nenhum material delas: o
+  // seletor de sempre.
+  categoriasPreferidas?: readonly CategoriaDeMaterial[];
 };
+
+// Uma referência estável para o padrão (um `[]` novo a cada render refaria o `useMemo` abaixo).
+const SEM_PREFERENCIA: readonly CategoriaDeMaterial[] = [];
 
 function compararPorNome(a: SaldoDoItem, b: SaldoDoItem): number {
   return a.nome.localeCompare(b.nome, "pt-BR") || a.id.localeCompare(b.id);
@@ -181,7 +184,7 @@ export function SeletorMaterial({
   aoMudarArea,
   aoEscolher,
   aoFechar,
-  tiposPreferidos = [],
+  categoriasPreferidas = SEM_PREFERENCIA,
 }: SeletorMaterialProps) {
   const idBase = useId();
   const [busca, setBusca] = useState("");
@@ -197,8 +200,8 @@ export function SeletorMaterial({
   );
   const areas = useMemo(() => areasComMaterial(ativos), [ativos]);
   const { preferidos } = useMemo(
-    () => separarPorTipoPreferido(ativos, tiposPreferidos),
-    [ativos, tiposPreferidos],
+    () => separarPorCategoriaPreferida(ativos, categoriasPreferidas),
+    [ativos, categoriasPreferidas],
   );
   // Uma área lembrada que ficou sem material ativo volta a "Tudo".
   const areaValida = area !== null && areas.includes(area) ? area : null;
@@ -311,8 +314,8 @@ export function SeletorMaterial({
       const casados = ativos.filter((saldo) =>
         casaComBusca(`${saldo.codigo ?? ""} ${saldo.nome} ${saldo.categoriaCompraNome ?? ""}`, busca),
       );
-      // Os do tipo preferido primeiro, cada grupo na ordem alfabética de sempre.
-      const separados = separarPorTipoPreferido(casados, tiposPreferidos);
+      // Os da categoria preferida primeiro, cada grupo na ordem alfabética de sempre.
+      const separados = separarPorCategoriaPreferida(casados, categoriasPreferidas);
       const achados = [...separados.preferidos, ...separados.resto];
       if (achados.length === 0) {
         return (
@@ -346,7 +349,7 @@ export function SeletorMaterial({
     }
 
     // "Tudo": nível 1 = a categoria da compra (06.5, UI-D15); o nível de área (52px) saiu daqui.
-    // Numa baixa da ordem com materiais do tipo preferido (quick 261211-0fm), eles vêm antes, numa
+    // Numa baixa da ordem com materiais da categoria preferida (quick 261211-0fm/cj7), eles vêm antes, numa
     // lista aberta — um toque até a argila ou o esmalte; o resto continua na sanfona embaixo.
     if (preferidos.length > 0) {
       return (
@@ -357,8 +360,8 @@ export function SeletorMaterial({
               className="text-apoio text-tinta-fraca mb-1 px-3 font-semibold tracking-[0.06em] uppercase"
             >
               {tituloDosPreferidos(
-                [...new Set(preferidos.map((saldo) => saldo.tipoMaterial))].flatMap((tipo) =>
-                  tipo ? [ROTULO_DO_TIPO_NO_PLURAL[tipo]] : [],
+                [...new Set(preferidos.map((saldo) => saldo.categoriaDeMaterial))].flatMap((categoria) =>
+                  categoria ? [ROTULO_DA_CATEGORIA_NO_PLURAL[categoria]] : [],
                 ),
               )}
             </h3>

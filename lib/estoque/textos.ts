@@ -493,8 +493,12 @@ export const ROTULO_NOME_DO_MATERIAL = "Nome";
 export const ROTULO_UNIDADE_DO_MATERIAL = "Unidade";
 export const DICA_UNIDADE_DO_MATERIAL = "em que você conta este material";
 export const ROTULO_CATEGORIA_DA_COMPRA = "Categoria da compra";
+// Quick 261211-cj7: sem categoria escolhida, a dica lembra que Argila e Esmalte são as que entram no plano
+// das peças da Produção (o "Tipo" de antes).
 export function dicaCategoriaDaCompra(area: string | null): string {
-  return area === null ? "diz a área do material" : `diz a área — ${area}`;
+  return area === null
+    ? "diz a área do material — argila e esmalte vão em Argila e Esmalte, para aparecer no plano das peças"
+    : `diz a área — ${area}`;
 }
 export const OPCAO_ESCOLHA = "Escolha…";
 export function opcaoCategoriaDaCompra(categoria: string, area: string): string {
@@ -510,19 +514,17 @@ export const DICA_OBSERVACOES = "opcional — o que a próxima pessoa precisa sa
 // O `check itens_catalogo_observacoes_comprimento` do banco é o mesmo limite, em caracteres.
 export const LIMITE_DAS_OBSERVACOES = 500;
 
-// Quick 261211-0fm (esmaltação — entrega 1): o tipo e o código do material.
-export const ROTULO_TIPO_DO_MATERIAL = "Tipo";
-export const DICA_TIPO_DO_MATERIAL =
-  "opcional — argilas e esmaltes aparecem primeiro na baixa de material da Produção";
-export const ROTULO_SEM_TIPO = "Sem tipo";
+// Quick 261211-0fm (esmaltação — entrega 1): o código do material. O "Tipo" que vinha ao lado saiu na
+// quick 261211-cj7 (Theo, chat, 11/12/2026): argila e esmalte são as CATEGORIAS de compra "Argila" e
+// "Esmalte" (0036) — é a categoria que põe o material nas listas do plano das peças.
 export const ROTULO_CODIGO_DO_MATERIAL = "Código";
 export const DICA_CODIGO_DO_MATERIAL = "opcional — até 6 letras ou números, como MA, B07 ou R40";
-export const ROTULO_FILTRAR_POR_TIPO = "Filtrar materiais por tipo";
-export const ROTULO_PILULA_TODOS_OS_TIPOS = "Todos os tipos";
-// O título da seção do topo do seletor "Qual material?" numa baixa da ordem: "Argilas", "Esmaltes e
-// reagentes" — o primeiro como veio, os outros em minúscula.
-export function tituloDosPreferidos(tipos: readonly string[]): string {
-  return tipos.map((tipo, indice) => (indice === 0 ? tipo : tipo.toLowerCase())).join(" e ");
+// O título da seção do topo do seletor "Qual material?" numa baixa da ordem: "Argilas", "Esmaltes" —
+// o primeiro como veio, os outros em minúscula.
+export function tituloDosPreferidos(categorias: readonly string[]): string {
+  return categorias
+    .map((categoria, indice) => (indice === 0 ? categoria : categoria.toLowerCase()))
+    .join(" e ");
 }
 
 // §Notas de rodapé — "Novo material" (D-17), em partes para o negrito em "contagem".
@@ -548,7 +550,6 @@ export const ROTULO_CAMPOS_DO_CATALOGO =
 // §Erros.
 export const FRASE_MINIMO_INVALIDO = "O mínimo precisa ser zero ou mais.";
 export const FRASE_OBSERVACOES_LONGAS = "As observações cabem em até 500 letras.";
-export const FRASE_TIPO_INVALIDO = "Escolha um tipo da lista, ou “Sem tipo”.";
 export const FRASE_CODIGO_INVALIDO =
   "O código tem de 1 a 6 letras sem acento ou números, como MA ou B07.";
 // Código repetido: diz QUAL material já o usa (lido antes de gravar).

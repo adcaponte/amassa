@@ -239,7 +239,8 @@ async function semear(cliente) {
 
   const pecasProntas = await categoria(cliente, "Peças prontas");
   const queimaExterna = await categoria(cliente, "Queima externa");
-  const insumos = await categoria(cliente, "Argila, esmalte e insumos");
+  // "Insumo" — a "Argila, esmalte e insumos" da 0016, renomeada pela 0036 (quick 261211-cj7).
+  const insumos = await categoria(cliente, "Insumo");
   const aluguel = await categoria(cliente, "Aluguel");
 
   // FICA — uma linha nova em cada.
@@ -821,8 +822,8 @@ async function provar(url, bancoDaProva) {
         "select (select capa_foto_id from combinacoes limit 1), " +
         "(select ordem_peca_linha_id from combinacao_fotos limit 1), (select descricao_peca from combinacao_fotos limit 1)",
       "/api/health/esmaltacao":
-        "select (select codigo from itens_catalogo limit 1), (select tipo_material from itens_catalogo limit 1), " +
-        "'comeca_no_biscoito'::caminho_ordem",
+        "select (select codigo from itens_catalogo limit 1), 'comeca_no_biscoito'::caminho_ordem, " +
+        "(select count(*) from categorias where chave_do_sistema in ('argila', 'esmalte', 'insumo_pecas'))",
       "/api/health/polimento":
         "select (select id from correcoes_de_documento limit 1), " +
         "(select 1 from pg_indexes where schemaname = 'public' and indexname = 'documentos_conta_fixa_mes_ativo_uk')",

@@ -43,7 +43,8 @@ if (existsSync(".env.local")) {
   process.loadEnvFile(".env.local");
 }
 
-const CATEGORIA_MATERIAL_PADRAO = "Argila, esmalte e insumos";
+// Era "Argila, esmalte e insumos" (semente 0016) até a 0036 renomeá-la para "Insumo" (quick 261211-cj7).
+const CATEGORIA_MATERIAL_PADRAO = "Insumo";
 const CATEGORIA_DEMAIS_PADRAO = "Equipamento e obra";
 
 const ROTULO_CATEGORIA_ABERTURA: Record<CategoriaDaAbertura, string> = {

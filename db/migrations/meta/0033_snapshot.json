@@ -3103,13 +3103,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "tipo_material": {
-          "name": "tipo_material",
-          "type": "tipo_material",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
         "codigo": {
           "name": "codigo",
           "type": "text",
@@ -7400,16 +7393,6 @@
         "reposicao",
         "experimental",
         "oficina"
-      ]
-    },
-    "public.tipo_material": {
-      "name": "tipo_material",
-      "schema": "public",
-      "values": [
-        "argila",
-        "esmalte",
-        "reagente",
-        "insumo"
       ]
     },
     "public.tipo_movimentacao": {

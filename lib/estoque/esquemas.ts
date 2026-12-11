@@ -20,7 +20,7 @@ import {
   PASSO_DO_HISTORICO,
 } from "./abas";
 import { DESTINOS_DE_SAIDA, ehDestinoDaFolha, type DestinoDeSaida } from "./destinos";
-import { codigoValido, normalizarCodigo, TIPOS_DE_MATERIAL, type TipoMaterial } from "./tipo-material";
+import { codigoValido, normalizarCodigo } from "./categoria-de-material";
 import {
   FRASE_CONTADO_VAZIO,
   FRASE_CONTAGEM_DESATUALIZADA,
@@ -34,7 +34,6 @@ import {
   FRASE_QUANTIDADE_ZERO,
   FRASE_MATERIAL_NAO_EXISTE_MAIS,
   FRASE_TEXTO_INVALIDO,
-  FRASE_TIPO_INVALIDO,
   FRASE_VINCULO_LONGO,
   LIMITE_DAS_OBSERVACOES,
   LIMITE_DO_VINCULO,
@@ -324,15 +323,6 @@ const esquemaObservacoes = z
     return normalizado;
   });
 
-// Quick 261211-0fm (0033): o tipo do material — um dos quatro, ou vazio/nulo = "Sem tipo". Ausente
-// (cliente antigo, sem o campo) = não mexe na coluna.
-const esquemaTipoMaterial = z
-  .union([z.enum(TIPOS_DE_MATERIAL as [TipoMaterial, ...TipoMaterial[]]), z.literal(""), z.null()], {
-    error: FRASE_TIPO_INVALIDO,
-  })
-  .transform((valor): TipoMaterial | null => (valor === "" ? null : valor))
-  .optional();
-
 // O código curto (MA, B07, R40): sem espaço e em maiúsculas (`normalizarCodigo`), de 1 a 6 letras sem
 // acento ou dígitos — o `check itens_catalogo_codigo_formato` da 0033 é a última camada. Vazio = sem
 // código (nulo). Ausente = não mexe na coluna. O "já é de outro material" é da ação (precisa do banco).
@@ -362,7 +352,6 @@ export const esquemaNovoMaterial = z.object({
   categoriaCompraId: z.string({ error: FRASE_ESTOQUE_SEM_CATEGORIA_COMPRA }).nullable(),
   minimoTexto: esquemaMinimo,
   observacoesTexto: esquemaObservacoes,
-  tipoMaterial: esquemaTipoMaterial,
   codigoTexto: esquemaCodigo,
 });
 
@@ -372,7 +361,6 @@ export const esquemaSalvarMaterial = z.object({
   itemId: esquemaItemId,
   minimoTexto: esquemaMinimo,
   observacoesTexto: esquemaObservacoes,
-  tipoMaterial: esquemaTipoMaterial,
   codigoTexto: esquemaCodigo,
 });
 
@@ -417,7 +405,6 @@ export type CampoDoMaterial =
   | "categoria"
   | "minimo"
   | "observacoes"
-  | "tipo"
   | "codigo"
   | "geral";
 
@@ -427,7 +414,6 @@ const CAMPO_DO_CAMINHO: Record<string, CampoDoMaterial> = {
   categoriaCompraId: "categoria",
   minimoTexto: "minimo",
   observacoesTexto: "observacoes",
-  tipoMaterial: "tipo",
   codigoTexto: "codigo",
 };
 

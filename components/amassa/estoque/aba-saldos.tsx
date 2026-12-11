@@ -27,7 +27,6 @@ import {
   TITULO_NADA_COM_FILTRO,
   TITULO_NENHUM_DESATIVADO,
 } from "@/lib/estoque/textos";
-import { TIPOS_DE_MATERIAL, type TipoMaterial } from "@/lib/estoque/tipo-material";
 import { Button } from "@/components/ui/button";
 import { EstadoVazio } from "@/components/amassa/estado-vazio";
 import { TabelaResponsiva } from "@/components/amassa/tabela-responsiva";
@@ -72,20 +71,14 @@ export function AbaSaldos({ saldos, acabandoInicial }: AbaSaldosProps) {
   const [area, setArea] = useState<AreaFinanceira | null>(null);
   const [acabando, setAcabando] = useState(acabandoInicial);
   const [situacao, setSituacao] = useState<FiltroDeSituacao>("ativos");
-  const [tipo, setTipo] = useState<TipoMaterial | null>(null);
   const { abrirFolha, abrirFolhaDoMaterial, registrarVerSoAcabando } = useEstoque();
 
   // Ordena UMA vez: filtrar depois nunca reordena (EST-03 · ordering).
   const ordenados = useMemo(() => ordenarSaldos(saldos), [saldos]);
   const areas = useMemo(() => areasComMaterial(saldos), [saldos]);
-  // Quick 261211-0fm: as pílulas de tipo só aparecem quando algum material tem tipo.
-  const tipos = useMemo(
-    () => (saldos.some((saldo) => saldo.tipoMaterial !== null) ? TIPOS_DE_MATERIAL : []),
-    [saldos],
-  );
 
   const daSituacao = filtrarSaldos(ordenados, { busca: "", area: null, acabando: false, situacao });
-  const visiveis = filtrarSaldos(ordenados, { busca, area, acabando, situacao, tipo });
+  const visiveis = filtrarSaldos(ordenados, { busca, area, acabando, situacao });
   const contador = contadorDaLista(visiveis.length, daSituacao, formatarReais);
 
   function darBaixa(saldo: SaldoDoItem) {
@@ -120,7 +113,6 @@ export function AbaSaldos({ saldos, acabandoInicial }: AbaSaldosProps) {
   function limparFiltros() {
     setBusca("");
     setArea(null);
-    setTipo(null);
     mudarAcabando(false);
     // Com nenhum material ativo, "Ativos" continuaria vazio: limpa para "Todos".
     setSituacao(saldos.some((saldo) => saldo.ativo) ? "ativos" : "todos");
@@ -129,7 +121,7 @@ export function AbaSaldos({ saldos, acabandoInicial }: AbaSaldosProps) {
   // Qual dos vazios nomeados mostrar (UI-SPEC §Estados vazios): busca/área primeiro — é o filtro
   // mais recente do gesto; depois "Acabando"; depois "Desativados".
   const tipoDeVazio: TipoDeVazio =
-    normalizarBusca(busca) !== "" || area !== null || tipo !== null
+    normalizarBusca(busca) !== "" || area !== null
       ? "filtro"
       : acabando
         ? "acabando"
@@ -148,9 +140,6 @@ export function AbaSaldos({ saldos, acabandoInicial }: AbaSaldosProps) {
           aoMudarArea={setArea}
           acabando={acabando}
           aoMudarAcabando={mudarAcabando}
-          tipos={tipos}
-          tipo={tipo}
-          aoMudarTipo={setTipo}
           contador={contador}
         />
 

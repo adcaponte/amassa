@@ -73,8 +73,9 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // login ou nome de banco.
   "app/api/health/logins/route.ts",
   // Decidida na quick 261211-0fm (11/12/2026): pública de propósito, no molde de
-  // `/api/health/logins` — prova de fora que o app publicado enxerga a migração 0033 (as colunas
-  // `itens_catalogo.codigo`/`tipo_material` e o caminho `comeca_no_biscoito`). O corpo é só
+  // `/api/health/logins` — prova de fora que o app publicado enxerga a migração 0033 (a coluna
+  // `itens_catalogo.codigo` e o caminho `comeca_no_biscoito`) e a 0036 (as três categorias de material,
+  // quick 261211-cj7). O corpo é só
   // `{ status }` (e um `motivo` fixo no erro): nunca código, material ou nome de banco.
   "app/api/health/esmaltacao/route.ts",
   // Decidida na quick 261211-0zn (11/12/2026): pública de propósito, no molde de

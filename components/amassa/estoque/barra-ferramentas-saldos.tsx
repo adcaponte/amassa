@@ -7,12 +7,9 @@ import {
   PLACEHOLDER_BUSCA,
   ROTULO_BUSCA,
   ROTULO_FILTRAR_POR_AREA,
-  ROTULO_FILTRAR_POR_TIPO,
   ROTULO_PILULA_ACABANDO,
-  ROTULO_PILULA_TODOS_OS_TIPOS,
   ROTULO_PILULA_TUDO,
 } from "@/lib/estoque/textos";
-import { ROTULO_DO_TIPO, type TipoMaterial } from "@/lib/estoque/tipo-material";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 
@@ -27,10 +24,6 @@ export type BarraFerramentasSaldosProps = {
   aoMudarArea: (valor: AreaFinanceira | null) => void;
   acabando: boolean;
   aoMudarAcabando: (valor: boolean) => void;
-  // Quick 261211-0fm: as pílulas de tipo. Vazio = nenhum material tem tipo — o grupo some.
-  tipos: readonly TipoMaterial[];
-  tipo: TipoMaterial | null;
-  aoMudarTipo: (valor: TipoMaterial | null) => void;
   // "{n} de {total} · {R$} em estoque" — já montado por `contadorDaLista`.
   contador: string;
 };
@@ -59,9 +52,6 @@ export function BarraFerramentasSaldos({
   aoMudarArea,
   acabando,
   aoMudarAcabando,
-  tipos,
-  tipo,
-  aoMudarTipo,
   contador,
 }: BarraFerramentasSaldosProps) {
   return (
@@ -118,40 +108,7 @@ export function BarraFerramentasSaldos({
         </button>
       </div>
 
-      {/* O tipo do material (quick 261211-0fm) numa linha própria, para "Todos os tipos" nunca se
-          confundir com o "Tudo" das áreas. Só aparece quando algum material tem tipo. */}
-      {tipos.length > 0 ? (
-        <div
-          role="group"
-          aria-label={ROTULO_FILTRAR_POR_TIPO}
-          className="flex flex-wrap gap-2 min-[980px]:basis-full"
-          data-testid="estoque-filtro-tipo"
-        >
-          <button
-            type="button"
-            aria-pressed={tipo === null}
-            onClick={() => aoMudarTipo(null)}
-            data-testid="estoque-pilula-tipo-todos"
-            className={classeDaPilula(tipo === null)}
-          >
-            {ROTULO_PILULA_TODOS_OS_TIPOS}
-          </button>
-          {tipos.map((umTipo) => (
-            <button
-              key={umTipo}
-              type="button"
-              aria-pressed={tipo === umTipo}
-              onClick={() => aoMudarTipo(tipo === umTipo ? null : umTipo)}
-              data-testid={`estoque-pilula-tipo-${umTipo}`}
-              className={classeDaPilula(tipo === umTipo)}
-            >
-              {ROTULO_DO_TIPO[umTipo]}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      <p
+            <p
         data-testid="estoque-contador"
         aria-live="polite"
         className="text-apoio text-tinta-fraca tabular-nums min-[980px]:ml-auto"

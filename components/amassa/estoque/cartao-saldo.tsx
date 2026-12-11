@@ -5,7 +5,6 @@ import { formatarQuantidade, formatarReais } from "@/lib/financeiro/formato";
 import { ROTULO_AREA, type AreaFinanceira } from "@/lib/financeiro/textos";
 import type { SaldoDoItem } from "@/lib/estoque/consultas";
 import { alertaDoItem, custoMedioParaExibir, type SituacaoDoSaldo } from "@/lib/estoque/saldo";
-import { ROTULO_DO_TIPO } from "@/lib/estoque/tipo-material";
 import {
   CHIP_ACABANDO,
   CHIP_DESATIVADO,
@@ -153,7 +152,6 @@ export function CartaoSaldo({ saldo, aoDarBaixa, aoVerHistorico }: CartaoSaldoPr
   const unidade = ROTULO_UNIDADE[saldo.unidade];
   const meta = [
     ROTULO_AREA[saldo.area],
-    saldo.tipoMaterial ? ROTULO_DO_TIPO[saldo.tipoMaterial] : null,
     saldo.categoriaCompraNome,
     textoDoMinimo(saldo),
     saldo.ehPecaPronta ? META_PECA_PRONTA : null,

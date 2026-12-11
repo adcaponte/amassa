@@ -107,7 +107,7 @@ function saldoDoMaterialNovo(material: MaterialCadastrado): SaldoDoItem {
   return {
     id: material.id,
     nome: material.nome,
-    tipoMaterial: material.tipoMaterial,
+    categoriaDeMaterial: material.categoriaDeMaterial,
     codigo: material.codigo,
     unidade: material.unidade,
     ativo: true,

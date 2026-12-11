@@ -16,7 +16,6 @@ import { ROTULO_UNIDADE, type Unidade } from "@/lib/cadastros/catalogo";
 import { formatarQuantidade, formatarReais } from "@/lib/financeiro/formato";
 
 import { custoMedioCentavosPorUnidade, valorarMovimento, type EntradaComPreco } from "./custo";
-import type { TipoMaterial } from "./tipo-material";
 import {
   PREFIXO_LINHA_NEGATIVOS,
   PREVIA_NEGATIVO,
@@ -49,9 +48,8 @@ export type SaldoParaLista = {
   readonly ultimaEntradaComPreco: EntradaComPreco | null;
   // Houve alguma entrada (não estorno), de qualquer valor — inclusive R$ 0 (quick 261008-pmi).
   readonly teveEntrada: boolean;
-  // Quick 261211-0fm (0033) — opcionais aqui para os testes antigos continuarem valendo; o
-  // `SaldoDoItem` da consulta sempre os traz (nulos no item comum).
-  readonly tipoMaterial?: TipoMaterial | null;
+  // Quick 261211-0fm (0033) — opcional aqui para os testes antigos continuarem valendo; o
+  // `SaldoDoItem` da consulta sempre o traz (nulo no item comum).
   readonly codigo?: string | null;
 };
 
@@ -143,8 +141,6 @@ export type FiltroDaLista = {
   // "Acabando" traz os abaixo do mínimo E os de saldo negativo, cada um com o seu chip (UI-D7).
   acabando: boolean;
   situacao: FiltroDeSituacao;
-  // Quick 261211-0fm: `null`/ausente = "Todos os tipos".
-  tipo?: TipoMaterial | null;
 };
 
 // Roda no cliente, sobre a lista já carregada (dezenas de itens — UI-SPEC, Assunção 8). Só
@@ -165,9 +161,6 @@ export function filtrarSaldos<T extends SaldoParaLista>(
       return false;
     }
     if (filtro.acabando && alertaDoItem(item) === "ok") {
-      return false;
-    }
-    if (filtro.tipo && item.tipoMaterial !== filtro.tipo) {
       return false;
     }
     if (termo !== "") {

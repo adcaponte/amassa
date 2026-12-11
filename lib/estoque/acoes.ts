@@ -49,7 +49,7 @@ import type { ModoDaContagem } from "./contagem";
 import type { ProdutoQueGasta } from "./historico";
 import { areaDoItemNoEstoque } from "./saldo";
 import { pedidoDeEntradaManual, pedidoDeSaidaManual, type PedidoDeMovimentacao } from "./pedidos";
-import type { TipoMaterial } from "./tipo-material";
+import { categoriaDeMaterialDaChave, type CategoriaDeMaterial } from "./categoria-de-material";
 import {
   FRASE_CODIGO_JA_USADO,
   FRASE_CUSTO_OBRIGATORIO,
@@ -373,9 +373,9 @@ function falhaDeValidacao(resultado: {
 export type MaterialCadastrado = {
   id: string;
   nome: string;
-  // Quick 261211-0fm (0033).
-  tipoMaterial: TipoMaterial | null;
+  // Quick 261211-0fm (0033) e 261211-cj7 (0036, a categoria de material pela chave da categoria).
   codigo: string | null;
+  categoriaDeMaterial: CategoriaDeMaterial | null;
   unidade: Unidade;
   estoqueMinimoMilesimos: number;
   // A área do material no Estoque (a da categoria de compra) e o nome da categoria — para a folha de
@@ -406,7 +406,6 @@ export async function criarMaterial(
   }
   const { nome, unidade, categoriaCompraId } = item.data;
   const { minimoTexto, observacoesTexto } = doEstoque.data;
-  const tipoMaterial = doEstoque.data.tipoMaterial ?? null;
   const codigo = doEstoque.data.codigoTexto ?? null;
   if (unidade === null || categoriaCompraId === null) {
     // `validarItem` já recusou os dois casos com a frase do Cadastros — isto só estreita o tipo.
@@ -421,6 +420,7 @@ export async function criarMaterial(
         ativa: categorias.ativa,
         nome: categorias.nome,
         area: categorias.area,
+        chaveDoSistema: categorias.chaveDoSistema,
       })
       .from(categorias)
       .where(eq(categorias.id, categoriaCompraId));
@@ -446,7 +446,6 @@ export async function criarMaterial(
         categoriaCompraId,
         estoqueMinimoMilesimos: minimoTexto,
         observacoes: observacoesTexto,
-        tipoMaterial,
         codigo,
       })
       .returning({ id: itensCatalogo.id });
@@ -454,8 +453,8 @@ export async function criarMaterial(
     cadastrado = {
       id: linha.id,
       nome,
-      tipoMaterial,
       codigo,
+      categoriaDeMaterial: categoriaDeMaterialDaChave(categoria.chaveDoSistema),
       unidade,
       estoqueMinimoMilesimos: minimoTexto,
       area: areaDoItemNoEstoque({ compra: categoria.area, venda: null }),
@@ -503,9 +502,9 @@ async function codigoJaUsado(
 }
 
 // "Editar material" (EST-02, D-01): `exigirUsuario()` é a PRIMEIRA instrução (T-06-39). Atualiza
-// SÓ o mínimo, as observações e — desde a quick 261211-0fm — o tipo e o código de um item que existe e
-// tem estoque próprio; nome, unidade e categoria nunca (T-06-41; o gatilho P0001 da 0023 guarda a
-// unidade de qualquer forma). Tipo ou código AUSENTES na entrada (cliente antigo) não mexem na coluna.
+// SÓ o mínimo, as observações e — desde a quick 261211-0fm — o código de um item que existe e tem
+// estoque próprio; nome, unidade e categoria nunca (T-06-41; o gatilho P0001 da 0023 guarda a unidade de
+// qualquer forma). Código AUSENTE na entrada (cliente antigo) não mexe na coluna.
 export async function salvarMaterial(entradaBruta: unknown): Promise<ResultadoDoMaterial<{ id: string }>> {
   await exigirUsuario();
 
@@ -513,7 +512,7 @@ export async function salvarMaterial(entradaBruta: unknown): Promise<ResultadoDo
   if (!resultado.success) {
     return falhaDeValidacao(resultado);
   }
-  const { itemId, minimoTexto, observacoesTexto, tipoMaterial, codigoTexto } = resultado.data;
+  const { itemId, minimoTexto, observacoesTexto, codigoTexto } = resultado.data;
 
   let atualizados: { id: string }[];
   try {
@@ -528,7 +527,6 @@ export async function salvarMaterial(entradaBruta: unknown): Promise<ResultadoDo
       .set({
         estoqueMinimoMilesimos: minimoTexto,
         observacoes: observacoesTexto,
-        ...(tipoMaterial !== undefined ? { tipoMaterial } : {}),
         ...(codigoTexto !== undefined ? { codigo: codigoTexto } : {}),
       })
       .where(and(eq(itensCatalogo.id, itemId), eq(itensCatalogo.controlaEstoque, true)))

@@ -50,7 +50,7 @@ import {
   type MaterialPrevisto,
   type PecaComPlanoParaPrevisto,
 } from "./material";
-import type { TipoMaterial } from "@/lib/estoque/tipo-material";
+import { categoriaDeMaterialDaChave } from "@/lib/estoque/categoria-de-material";
 import type { ConclusaoParaAPerda } from "./perda";
 
 export type PecaDaOrdem = {
@@ -328,13 +328,16 @@ export async function lerLinhasDoPlano(
   return porPeca;
 }
 
-// Um material que se pode escolher numa linha do plano: os itens ATIVOS com estoque próprio, com o tipo
-// e o código da entrega 1 (quick 261211-0fm). A tela separa argilas e esmaltes pelo tipo.
+// Um material que se pode escolher numa linha do plano: os itens ATIVOS com estoque próprio cuja
+// categoria de compra é "Argila" ou "Esmalte" — achadas pela `chave_do_sistema` (0036), nunca pelo nome.
+// Quick 261211-cj7 (Theo, chat, 11/12/2026): o seletor de argila lista só Argila e o de esmalte só
+// Esmalte; peça pronta, insumo e o resto do Estoque nunca entram (antes vinha o Estoque inteiro, e o
+// "Tipo" só ordenava).
 export type OpcaoDoPlano = {
   id: string;
   nome: string;
   codigo: string | null;
-  tipo: TipoMaterial | null;
+  categoria: "argila" | "esmalte";
 };
 
 export async function listarOpcoesDoPlano(): Promise<OpcaoDoPlano[]> {
@@ -343,12 +346,23 @@ export async function listarOpcoesDoPlano(): Promise<OpcaoDoPlano[]> {
       id: itensCatalogo.id,
       nome: itensCatalogo.nome,
       codigo: itensCatalogo.codigo,
-      tipo: itensCatalogo.tipoMaterial,
+      chave: categorias.chaveDoSistema,
     })
     .from(itensCatalogo)
-    .where(and(eq(itensCatalogo.ativo, true), eq(itensCatalogo.controlaEstoque, true), isNotNull(itensCatalogo.unidade)))
+    .innerJoin(categorias, eq(categorias.id, itensCatalogo.categoriaCompraId))
+    .where(
+      and(
+        eq(itensCatalogo.ativo, true),
+        eq(itensCatalogo.controlaEstoque, true),
+        isNotNull(itensCatalogo.unidade),
+        inArray(categorias.chaveDoSistema, ["argila", "esmalte"]),
+      ),
+    )
     .orderBy(sql`${itensCatalogo.codigo} nulls last`, asc(itensCatalogo.nome));
-  return linhas;
+  return linhas.flatMap(({ chave, ...item }) => {
+    const categoria = categoriaDeMaterialDaChave(chave);
+    return categoria === "argila" || categoria === "esmalte" ? [{ ...item, categoria }] : [];
+  });
 }
 
 export async function obterOrdem(id: string): Promise<OrdemCarregada | null> {

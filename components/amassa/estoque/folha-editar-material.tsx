@@ -13,7 +13,6 @@ import { rotaDeGestao } from "@/lib/rotas/gestao";
 import { salvarMaterial } from "@/lib/estoque/acoes";
 import type { ResumoDoMaterial } from "@/lib/estoque/consultas";
 import type { CampoDoMaterial } from "@/lib/estoque/esquemas";
-import type { TipoMaterial } from "@/lib/estoque/tipo-material";
 import {
   DICA_OBSERVACOES,
   FRASE_FALHA_AO_SALVAR_MATERIAL,
@@ -38,7 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmarDesativacao } from "@/components/amassa/cadastros/confirmar-desativacao";
 import { Folha, FolhaCabecalho, FolhaCorpo, FolhaRodape } from "@/components/amassa/folha";
 
-import { CamposTipoECodigo } from "./campos-tipo-e-codigo";
+import { CampoCodigoDoMaterial } from "./campo-codigo-do-material";
 import { formatarMilesimos } from "./cartao-saldo";
 import { milesimosParaCampo } from "./folha-movimentacao";
 
@@ -64,7 +63,6 @@ export function FolhaEditarMaterial({ resumo, aoFechar }: FolhaEditarMaterialPro
   const router = useRouter();
   const [minimoTexto, setMinimoTexto] = useState(milesimosParaCampo(resumo.estoqueMinimoMilesimos));
   const [observacoesTexto, setObservacoesTexto] = useState(resumo.observacoes ?? "");
-  const [tipo, setTipo] = useState<TipoMaterial | "">(resumo.tipoMaterial ?? "");
   const [codigo, setCodigo] = useState(resumo.codigo ?? "");
   const [erro, setErro] = useState<ErroDoMaterial | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -97,7 +95,6 @@ export function FolhaEditarMaterial({ resumo, aoFechar }: FolhaEditarMaterialPro
         itemId: resumo.id,
         minimoTexto,
         observacoesTexto,
-        tipoMaterial: tipo,
         codigoTexto: codigo,
       });
       if (!resposta.ok) {
@@ -225,13 +222,8 @@ export function FolhaEditarMaterial({ resumo, aoFechar }: FolhaEditarMaterialPro
                 </Link>
               </div>
 
-              <CamposTipoECodigo
+              <CampoCodigoDoMaterial
                 prefixo="editar-material"
-                tipo={tipo}
-                aoMudarTipo={(valor) => {
-                  setTipo(valor);
-                  limparErroDe("tipo");
-                }}
                 codigo={codigo}
                 aoMudarCodigo={(valor) => {
                   setCodigo(valor);

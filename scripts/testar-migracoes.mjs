@@ -1030,7 +1030,11 @@ async function conferirFinanceiro(cliente) {
       ["Materiais e papelaria", ["receita", "loja"]],
       ["Insumos da cafeteria", ["custo", "cafeteria"]],
       ["Material de aula", ["custo", "espaco"]],
-      ["Argila, esmalte e insumos", ["custo", "pecas"]],
+      // A 0036 (quick 261211-cj7) renomeou "Argila, esmalte e insumos" para "Insumo" e criou "Argila" e
+      // "Esmalte" — as três de custo · peças, com chave.
+      ["Insumo", ["custo", "pecas"]],
+      ["Argila", ["custo", "pecas"]],
+      ["Esmalte", ["custo", "pecas"]],
       ["Mercadoria para revenda", ["custo", "loja"]],
       ["Aluguel", ["geral", "geral"]],
       ["Água e luz", ["geral", "geral"]],
@@ -1051,8 +1055,8 @@ async function conferirFinanceiro(cliente) {
       "select nome, grupo, area, chave_do_sistema from categorias",
     );
     afirmar(
-      categoriasSemeadas.length === 25,
-      `Deveriam existir exatamente 25 categorias semeadas (24 pela migração 0016, 1 pela 0023), vieram ${categoriasSemeadas.length}.`,
+      categoriasSemeadas.length === 27,
+      `Deveriam existir exatamente 27 categorias semeadas (24 pela migração 0016, 1 pela 0023, 2 pela 0036), vieram ${categoriasSemeadas.length}.`,
     );
     for (const [nome, [grupoEsperado, areaEsperada]] of GRUPO_E_AREA_ESPERADOS) {
       const linha = categoriasSemeadas.find((atual) => atual.nome === nome);
@@ -1062,15 +1066,14 @@ async function conferirFinanceiro(cliente) {
         `A categoria "${nome}" deveria ter grupo "${grupoEsperado}" e área "${areaEsperada}", veio grupo "${linha.grupo}" e área "${linha.area}".`,
       );
     }
-    const comChaveDoSistema = categoriasSemeadas.filter((linha) => linha.chave_do_sistema !== null);
+    const comChaveDoSistema = categoriasSemeadas
+      .filter((linha) => linha.chave_do_sistema !== null)
+      .map((linha) => `${linha.chave_do_sistema}=${linha.nome}`)
+      .sort();
     afirmar(
-      comChaveDoSistema.length === 1,
-      `Deveria existir exatamente 1 categoria com chave_do_sistema, vieram ${comChaveDoSistema.length}.`,
-    );
-    afirmar(
-      comChaveDoSistema[0].nome === "Juros, multas e descontos" &&
-        comChaveDoSistema[0].chave_do_sistema === "diferenca",
-      `A categoria de chave_do_sistema deveria ser "Juros, multas e descontos"/"diferenca", veio "${comChaveDoSistema[0]?.nome}"/"${comChaveDoSistema[0]?.chave_do_sistema}".`,
+      JSON.stringify(comChaveDoSistema) ===
+        JSON.stringify(["argila=Argila", "diferenca=Juros, multas e descontos", "esmalte=Esmalte", "insumo_pecas=Insumo"]),
+      `As categorias com chave_do_sistema deveriam ser diferenca (0016) e argila, esmalte e insumo_pecas (0036), vieram ${JSON.stringify(comChaveDoSistema)}.`,
     );
 
     // Rodar o SQL da semente de novo não duplica nenhuma categoria (o `on conflict do nothing`
@@ -1089,11 +1092,15 @@ async function conferirFinanceiro(cliente) {
     for (const instrucao of instrucoesDaSemente) {
       await cliente.query(instrucao);
     }
+    // A única que volta é "Argila, esmalte e insumos", porque a 0036 a renomeou para "Insumo" (o nome
+    // antigo ficou livre) — nenhuma outra se duplica. A linha recriada é tirada logo depois, para o resto
+    // do teste ver o banco como a cadeia de migrações o deixa.
     const { rows: categoriasAposReaplicar } = await cliente.query("select count(*)::int as total from categorias");
     afirmar(
-      categoriasAposReaplicar[0].total === 25,
-      `Reaplicar a semente de categorias (0016) não deveria duplicar nada — esperado 25, veio ${categoriasAposReaplicar[0].total}.`,
+      categoriasAposReaplicar[0].total === 28,
+      `Reaplicar a semente de categorias (0016) só deveria recriar "Argila, esmalte e insumos" (renomeada pela 0036) — esperado 28, veio ${categoriasAposReaplicar[0].total}.`,
     );
+    await cliente.query("delete from categorias where nome = 'Argila, esmalte e insumos' and chave_do_sistema is null");
 
     // A semente de "Produção da casa" (fim da 0023, D-29): existe UMA vez depois de migrar, e
     // continua uma só quando a instrução roda de novo (o `where not exists` sobre o nome
@@ -2176,7 +2183,7 @@ async function conferirEstoque(conexao) {
   );
   const usuarioId = usuarioInserido[0].id;
   const categoriaCompraId = (
-    await conexao.query("select id from categorias where nome = 'Argila, esmalte e insumos'")
+    await conexao.query("select id from categorias where chave_do_sistema = 'insumo_pecas'")
   ).rows[0].id;
   const categoriaVendaId = (await conexao.query("select id from categorias where nome = 'Peças prontas'"))
     .rows[0].id;
@@ -2579,7 +2586,7 @@ async function conferirConcorrenciaDoEstoque(url = process.env.DATABASE_URL_TEST
     );
     usuarioId = usuarioInserido[0].id;
     const categoriaCompraId = (
-      await observador.query("select id from categorias where nome = 'Argila, esmalte e insumos'")
+      await observador.query("select id from categorias where chave_do_sistema = 'insumo_pecas'")
     ).rows[0].id;
     const categoriaVendaId = (
       await observador.query("select id from categorias where nome = 'Peças prontas'")
@@ -2815,8 +2822,8 @@ function rodarScriptDaVirada(argumentos, opcoes = {}) {
 // antes da virada (entram as parcelas 7 a 10), material a prazo em 3x começando um mês antes
 // (entram as parcelas 2 e 3), um equipamento à vista já quitado antes da virada (deveria ser
 // ignorado) e uma obra à vista depois da virada (documento de uma parcela só, sem rótulo). Usa as
-// categorias "Argila, esmalte e insumos" (grupo custo) e "Equipamento e obra" (grupo fora) já
-// semeadas pela migração 0016 — os padrões do próprio script — sem precisar de
+// categorias "Insumo" (grupo custo — a "Argila, esmalte e insumos" da 0016, renomeada pela 0036) e
+// "Equipamento e obra" (grupo fora) — os padrões do próprio script — sem precisar de
 // `--categoria-material`/`--categoria-demais`.
 async function conferirImportacaoDaVirada(cliente, url) {
   console.log("  conferirImportacaoDaVirada...");
@@ -3526,7 +3533,7 @@ async function conferirProducao(conexao) {
 
     // (d) Os checks novos do livro (0024). Um material de prova próprio.
     const categoriaCompraId = (
-      await conexao.query("select id from categorias where nome = 'Argila, esmalte e insumos'")
+      await conexao.query("select id from categorias where chave_do_sistema = 'insumo_pecas'")
     ).rows[0].id;
     const categoriaVendaId = (await conexao.query("select id from categorias where nome = 'Peças prontas'"))
       .rows[0].id;
@@ -3766,7 +3773,7 @@ async function conferirConcorrenciaDaProducao(url = process.env.DATABASE_URL_TES
     );
     usuarioId = usuarioInserido[0].id;
     const categoriaCompraId = (
-      await observador.query("select id from categorias where nome = 'Argila, esmalte e insumos'")
+      await observador.query("select id from categorias where chave_do_sistema = 'insumo_pecas'")
     ).rows[0].id;
     const categoriaVendaId = (
       await observador.query("select id from categorias where nome = 'Peças prontas'")
@@ -5187,7 +5194,7 @@ async function conferirAgenda(conexao) {
       )
     ).id;
     const categoriaCompraId = (
-      await umaLinha("select id from categorias where nome = 'Argila, esmalte e insumos'")
+      await umaLinha("select id from categorias where chave_do_sistema = 'insumo_pecas'")
     ).id;
     const itemId = (
       await umaLinha(
@@ -7778,19 +7785,19 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate31.situacao === "automatica" &&
           JSON.stringify(ate31.pendentes) ===
-            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql"]),
-        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql e a 0035_combinacoes.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
+            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql"]),
+        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql e a 0036_categorias-de-material.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
       );
 
-      // (c2) Parado na 0032 — quick 261211-0fm: a 0033 (CREATE TYPE, ADD VALUE, ADD COLUMN, ADD
-      // CONSTRAINT) só acrescenta, e o pipeline a aplica sozinho depois do backup.
+      // (c2) Parado na 0032 — quick 261211-0fm: a 0033 (ADD VALUE, ADD COLUMN, ADD CONSTRAINT; o CREATE
+      // TYPE do tipo saiu na quick 261211-cj7) só acrescenta, e o pipeline a aplica sozinho depois do backup.
       await semearAte(32);
       const ate32 = rodarDetector();
       afirmar(
         ate32.situacao === "automatica" &&
           JSON.stringify(ate32.pendentes) ===
-            JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql"]),
-        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql e a 0035_combinacoes.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
+            JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql"]),
+        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql e a 0036_categorias-de-material.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
       );
 
       // (c3) Parado na 0033 — quick 261211-0zn: a 0034 (CREATE TABLE, ADD CONSTRAINT, CREATE INDEX,
@@ -7799,8 +7806,9 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate33 = rodarDetector();
       afirmar(
         ate33.situacao === "automatica" &&
-          JSON.stringify(ate33.pendentes) === JSON.stringify(["0034_plano-das-pecas.sql", "0035_combinacoes.sql"]),
-        `Detector (até 0033): deveria ser "automatica" com a 0034_plano-das-pecas.sql e a 0035_combinacoes.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
+          JSON.stringify(ate33.pendentes) ===
+            JSON.stringify(["0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql"]),
+        `Detector (até 0033): deveria ser "automatica" com a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql e a 0036_categorias-de-material.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
       );
 
       // (c4) Parado na 0034 — quick 261211-1tx: a 0035 (CREATE TABLE, ADD CONSTRAINT com `on delete set
@@ -7808,18 +7816,29 @@ async function provarDetectorDePendentesEmBancoProprio() {
       await semearAte(34);
       const ate34 = rodarDetector();
       afirmar(
-        ate34.situacao === "automatica" && JSON.stringify(ate34.pendentes) === JSON.stringify(["0035_combinacoes.sql"]),
-        `Detector (até 0034): deveria ser "automatica" com só a 0035_combinacoes.sql, veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
+        ate34.situacao === "automatica" &&
+          JSON.stringify(ate34.pendentes) === JSON.stringify(["0035_combinacoes.sql", "0036_categorias-de-material.sql"]),
+        `Detector (até 0034): deveria ser "automatica" com a 0035_combinacoes.sql e a 0036_categorias-de-material.sql, veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
       );
 
-      // (d) Em dia.
+      // (c5) Parado na 0035 — quick 261211-cj7: a 0036 (DROP/ADD CONSTRAINT do check, UPDATE que preenche
+      // nome e chave — nunca `= null` — e INSERT) só acrescenta ou renomeia, e o pipeline a aplica sozinho.
       await semearAte(35);
       const ate35 = rodarDetector();
       afirmar(
-        ate35.situacao === "nenhuma" && ate35.pendentes.length === 0,
-        `Detector (até 0035): deveria ser "nenhuma", veio "${ate35.situacao}" com ${JSON.stringify(ate35.pendentes)}.`,
+        ate35.situacao === "automatica" &&
+          JSON.stringify(ate35.pendentes) === JSON.stringify(["0036_categorias-de-material.sql"]),
+        `Detector (até 0035): deveria ser "automatica" com só a 0036_categorias-de-material.sql, veio "${ate35.situacao}" com ${JSON.stringify(ate35.pendentes)}.`,
       );
-      console.log("  provarDetectorDePendentesEmBancoProprio: 36 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032…0035 automática; 0032 → 0033…0035 automática; 0033 → 0034+0035 automática; 0034 → 0035 automática; 0035 → nenhuma, ok.");
+
+      // (d) Em dia.
+      await semearAte(36);
+      const ate36 = rodarDetector();
+      afirmar(
+        ate36.situacao === "nenhuma" && ate36.pendentes.length === 0,
+        `Detector (até 0036): deveria ser "nenhuma", veio "${ate36.situacao}" com ${JSON.stringify(ate36.pendentes)}.`,
+      );
+      console.log("  provarDetectorDePendentesEmBancoProprio: 37 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032…0036 automática; 0032 → 0033…0036 automática; 0033 → 0034…0036 automática; 0034 → 0035+0036 automática; 0035 → 0036 automática; 0036 → nenhuma, ok.");
     } finally {
       await cliente.end();
     }
@@ -7873,21 +7892,19 @@ function provarLimpezaGeral() {
   });
 }
 
-// Quick 261211-0fm (0033, esmaltação — entrega 1): o tipo `tipo_material`, as colunas anuláveis
-// `itens_catalogo.tipo_material`/`codigo` com o `check` de formato e o `unique`, e o valor
-// `comeca_no_biscoito` do `caminho_ordem` — uma ordem nesse caminho grava, com as três etapas dele.
+// Quick 261211-0fm (0033, esmaltação — entrega 1): a coluna anulável `itens_catalogo.codigo` com o
+// `check` de formato e o `unique`, e o valor `comeca_no_biscoito` do `caminho_ordem` — uma ordem nesse
+// caminho grava, com as três etapas dele. Quick 261211-cj7: o tipo `tipo_material` (e a coluna) saíram da
+// 0033 antes de publicar — o teste prova que não existem; e a 0036 (as categorias Argila, Esmalte e Insumo,
+// custo · peças, com chave; o check maior; a trava de grupo/área do gatilho da 0015 nelas).
 // Tudo dentro de `begin … rollback`: nenhuma linha de prova fica no banco.
 async function conferirEsmaltacao(conexao) {
   console.log("  conferirEsmaltacao...");
 
-  const { rows: valoresDoTipo } = await conexao.query(
-    "select unnest(enum_range(null::tipo_material))::text as valor",
+  const { rows: tipoAntigo } = await conexao.query(
+    "select 1 from pg_type where typname = 'tipo_material' and typnamespace = 'public'::regnamespace",
   );
-  afirmar(
-    JSON.stringify(valoresDoTipo.map((linha) => linha.valor)) ===
-      JSON.stringify(["argila", "esmalte", "reagente", "insumo"]),
-    `Esmaltação: tipo_material deveria ser argila, esmalte, reagente, insumo — veio ${valoresDoTipo.map((l) => l.valor).join(", ")}.`,
-  );
+  afirmar(tipoAntigo.length === 0, "Esmaltação: o tipo tipo_material não deveria existir (saiu da 0033 na quick 261211-cj7).");
   const { rows: valoresDoCaminho } = await conexao.query(
     "select unnest(enum_range(null::caminho_ordem))::text as valor",
   );
@@ -7898,46 +7915,74 @@ async function conferirEsmaltacao(conexao) {
   );
 
   const { rows: colunas } = await conexao.query(
-    `select column_name, data_type, udt_name, is_nullable from information_schema.columns
+    `select column_name, data_type, is_nullable from information_schema.columns
       where table_schema = 'public' and table_name = 'itens_catalogo' and column_name in ('tipo_material', 'codigo')
       order by column_name`,
   );
   afirmar(
-    colunas.length === 2 &&
-      colunas[0].column_name === "codigo" && colunas[0].data_type === "text" && colunas[0].is_nullable === "YES" &&
-      colunas[1].column_name === "tipo_material" && colunas[1].udt_name === "tipo_material" && colunas[1].is_nullable === "YES",
-    `Esmaltação: itens_catalogo deveria ter codigo (text, anulável) e tipo_material (tipo_material, anulável), veio ${JSON.stringify(colunas)}.`,
+    colunas.length === 1 &&
+      colunas[0].column_name === "codigo" && colunas[0].data_type === "text" && colunas[0].is_nullable === "YES",
+    `Esmaltação: itens_catalogo deveria ter só codigo (text, anulável), sem tipo_material — veio ${JSON.stringify(colunas)}.`,
   );
 
-  const { rows: categoriasDeCompra } = await conexao.query(
-    "select id from categorias where grupo in ('custo', 'geral') and ativa order by nome limit 1",
+  // 0036: as três categorias de material, achadas pela chave.
+  const { rows: deMaterial } = await conexao.query(
+    `select chave_do_sistema as chave, nome, grupo::text as grupo, area::text as area from categorias
+      where chave_do_sistema in ('argila', 'esmalte', 'insumo_pecas') order by chave_do_sistema`,
   );
-  afirmar(categoriasDeCompra.length === 1, "Esmaltação: nenhuma categoria de compra para a prova.");
-  const categoriaId = categoriasDeCompra[0].id;
+  afirmar(
+    JSON.stringify(deMaterial) ===
+      JSON.stringify([
+        { chave: "argila", nome: "Argila", grupo: "custo", area: "pecas" },
+        { chave: "esmalte", nome: "Esmalte", grupo: "custo", area: "pecas" },
+        { chave: "insumo_pecas", nome: "Insumo", grupo: "custo", area: "pecas" },
+      ]),
+    `Esmaltação (0036): Argila, Esmalte e Insumo (custo · peças) com as chaves argila, esmalte e insumo_pecas — veio ${JSON.stringify(deMaterial)}.`,
+  );
+  const categoriaId = (
+    await conexao.query("select id from categorias where chave_do_sistema = 'insumo_pecas'")
+  ).rows[0].id;
 
-  const inserirItem = (nome, tipo, codigo) =>
+  const inserirItem = (nome, codigo) =>
     conexao.query(
-      `insert into itens_catalogo (nome, controla_estoque, unidade, categoria_compra_id, tipo_material, codigo)
-       values ($1, true, 'kg', $2, $3, $4) returning id`,
-      [nome, categoriaId, tipo, codigo],
+      `insert into itens_catalogo (nome, controla_estoque, unidade, categoria_compra_id, codigo)
+       values ($1, true, 'kg', $2, $3) returning id`,
+      [nome, categoriaId, codigo],
     );
 
   await conexao.query("begin");
   try {
-    // Sem tipo e sem código: o item comum de sempre; vários nulos convivem com o `unique`.
-    await inserirItem("[migracao] Item comum 1", null, null);
-    await inserirItem("[migracao] Item comum 2", null, null);
-    await inserirItem("[migracao] Argila MA", "argila", "MA");
-    await inserirItem("[migracao] Esmalte B07", "esmalte", "B07");
+    // Sem código: o item comum de sempre; vários nulos convivem com o `unique`.
+    await inserirItem("[migracao] Item comum 1", null);
+    await inserirItem("[migracao] Item comum 2", null);
+    await inserirItem("[migracao] Argila MA", "MA");
+    await inserirItem("[migracao] Esmalte B07", "B07");
     await conexao.query("savepoint s");
 
     const casos = [
-      ["código repetido", () => inserirItem("[migracao] Outra MA", "argila", "MA"), "23505", "itens_catalogo_codigo_uk"],
-      ["código em minúscula", () => inserirItem("[migracao] ma", "argila", "ma"), "23514", "itens_catalogo_codigo_formato"],
-      ["código com 7 caracteres", () => inserirItem("[migracao] longo", null, "ABCDEFG"), "23514", "itens_catalogo_codigo_formato"],
-      ["código vazio", () => inserirItem("[migracao] vazio", null, ""), "23514", "itens_catalogo_codigo_formato"],
-      ["código com hífen", () => inserirItem("[migracao] hifen", null, "B-07"), "23514", "itens_catalogo_codigo_formato"],
-      ["tipo fora do enum", () => inserirItem("[migracao] tipo", "oxido", null), "22P02", null],
+      ["código repetido", () => inserirItem("[migracao] Outra MA", "MA"), "23505", "itens_catalogo_codigo_uk"],
+      ["código em minúscula", () => inserirItem("[migracao] ma", "ma"), "23514", "itens_catalogo_codigo_formato"],
+      ["código com 7 caracteres", () => inserirItem("[migracao] longo", "ABCDEFG"), "23514", "itens_catalogo_codigo_formato"],
+      ["código vazio", () => inserirItem("[migracao] vazio", ""), "23514", "itens_catalogo_codigo_formato"],
+      ["código com hífen", () => inserirItem("[migracao] hifen", "B-07"), "23514", "itens_catalogo_codigo_formato"],
+      [
+        "chave de categoria fora da lista",
+        () => conexao.query("insert into categorias (nome, grupo, area, chave_do_sistema) values ('[migracao] Outra', 'custo', 'pecas', 'outra')"),
+        "23514",
+        "categorias_chave_do_sistema_valida",
+      ],
+      [
+        "chave de categoria repetida",
+        () => conexao.query("insert into categorias (nome, grupo, area, chave_do_sistema) values ('[migracao] Argila 2', 'custo', 'pecas', 'argila')"),
+        "23505",
+        "categorias_chave_do_sistema_uk",
+      ],
+      [
+        "mudar a área de uma categoria de material",
+        () => conexao.query("update categorias set area = 'loja' where chave_do_sistema = 'esmalte'"),
+        "P0001",
+        null,
+      ],
     ];
     for (const [descricao, executar, codigo, restricao] of casos) {
       const resultado = await erroDoBanco(executar);
@@ -7947,6 +7992,9 @@ async function conferirEsmaltacao(conexao) {
         `Esmaltação: ${descricao} deveria dar ${codigo}${restricao ? ` (${restricao})` : ""}, veio ${resultado.codigo} (${resultado.restricao}).`,
       );
     }
+    // O nome continua editável pelo dono (a chave acha a categoria, não o nome).
+    await conexao.query("update categorias set nome = '[migracao] Argilas' where chave_do_sistema = 'argila'");
+    await conexao.query("rollback to savepoint s");
 
     // Uma ordem no caminho novo grava (o valor do enum já foi confirmado pelo migrador), com três
     // etapas nas posições 0..2.
@@ -7972,7 +8020,7 @@ async function conferirEsmaltacao(conexao) {
   } finally {
     await conexao.query("rollback");
   }
-  console.log("  conferirEsmaltacao: tipo, código (formato e único) e caminho comeca_no_biscoito, ok.");
+  console.log("  conferirEsmaltacao: sem tipo_material; código (formato e único); caminho comeca_no_biscoito; categorias Argila/Esmalte/Insumo (0036), ok.");
 }
 
 // Quick 261211-0zn (0034, esmaltação — entrega 2): a tabela `ordem_peca_linhas` (o plano de cada peça da
@@ -8017,9 +8065,9 @@ async function conferirPlanoDasPecas(conexao) {
   await conexao.query("begin");
   try {
     const { rows: itens } = await conexao.query(
-      `insert into itens_catalogo (nome, controla_estoque, unidade, categoria_compra_id, tipo_material, codigo)
-       values ('[migracao] Argila do plano', true, 'kg', $1, 'argila', 'ZZA1'),
-              ('[migracao] Esmalte do plano', true, 'kg', $1, 'esmalte', 'ZZE1')
+      `insert into itens_catalogo (nome, controla_estoque, unidade, categoria_compra_id, codigo)
+       values ('[migracao] Argila do plano', true, 'kg', $1, 'ZZA1'),
+              ('[migracao] Esmalte do plano', true, 'kg', $1, 'ZZE1')
        returning id`,
       [categoriasDeCompra[0].id],
     );
@@ -8134,9 +8182,9 @@ async function conferirCombinacoes(conexao) {
       usuarioId = rows[0].id;
     }
     const { rows: itens } = await conexao.query(
-      `insert into itens_catalogo (nome, controla_estoque, unidade, categoria_compra_id, tipo_material, codigo)
-       values ('[migracao] Argila da ficha', true, 'kg', $1, 'argila', 'ZZA2'),
-              ('[migracao] Esmalte da ficha', true, 'kg', $1, 'esmalte', 'ZZE2')
+      `insert into itens_catalogo (nome, controla_estoque, unidade, categoria_compra_id, codigo)
+       values ('[migracao] Argila da ficha', true, 'kg', $1, 'ZZA2'),
+              ('[migracao] Esmalte da ficha', true, 'kg', $1, 'ZZE2')
        returning id`,
       [categoriasDeCompra[0].id],
     );
