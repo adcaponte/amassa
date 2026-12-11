@@ -789,6 +789,9 @@ async function provar(url, bancoDaProva) {
         "(select anexos_destino_externo_ok from execucoes_backup limit 1)",
       "/api/health/lembretes": "select feito_por from lembretes limit 1",
       "/api/health/logins": "select (select login from fornecedores limit 1), (select id from logins_avulsos limit 1)",
+      "/api/health/esmaltacao":
+        "select (select codigo from itens_catalogo limit 1), (select tipo_material from itens_catalogo limit 1), " +
+        "'comeca_no_biscoito'::caminho_ordem",
       "/api/health/polimento":
         "select (select id from correcoes_de_documento limit 1), " +
         "(select 1 from pg_indexes where schemaname = 'public' and indexname = 'documentos_conta_fixa_mes_ativo_uk')",

@@ -212,6 +212,14 @@ describe("fotografia do histórico de db/migrations", () => {
       motivos: [],
     });
   });
+
+  // Quick 261211-0fm: CREATE TYPE, ALTER TYPE … ADD VALUE, ADD COLUMN e ADD CONSTRAINT — só acrescenta.
+  it("a 0033_esmaltacao.sql é automática", () => {
+    expect(classificarSql(readFileSync(join(pasta, "0033_esmaltacao.sql"), "utf8"))).toEqual({
+      destrutiva: false,
+      motivos: [],
+    });
+  });
 });
 
 describe("migracoesPendentes (a regra do migrador do Drizzle)", () => {

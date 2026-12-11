@@ -72,6 +72,11 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // externo. O corpo é só `{ status }` (e um `motivo` fixo no erro): nunca contagem de logins, site,
   // login ou nome de banco.
   "app/api/health/logins/route.ts",
+  // Decidida na quick 261211-0fm (11/12/2026): pública de propósito, no molde de
+  // `/api/health/logins` — prova de fora que o app publicado enxerga a migração 0033 (as colunas
+  // `itens_catalogo.codigo`/`tipo_material` e o caminho `comeca_no_biscoito`). O corpo é só
+  // `{ status }` (e um `motivo` fixo no erro): nunca código, material ou nome de banco.
+  "app/api/health/esmaltacao/route.ts",
   "app/api/auth/[...nextauth]/route.ts",
 ];
 

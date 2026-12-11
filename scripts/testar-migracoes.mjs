@@ -7709,9 +7709,10 @@ async function provarRenomeacaoDoLoginEmBancoProprio() {
 // `scripts/migracoes-pendentes.mjs` contra o banco de PRODUÇÃO para saber o que está pendente e se algo apaga
 // dado. Esta prova roda a MESMA CLI, como processo filho, contra um banco próprio com a tabela de controle
 // do Drizzle semeada à mão (a DDL do migrador: `id serial`, `hash text not null`, `created_at bigint`):
-// (a) sem o schema `drizzle`, todas as 33 pendentes, destrutiva, e o schema continua sem existir — a CLI só
-// LÊ; (b) parado na 0023 → destrutiva por causa da 0024 e da 0025; (c) parado na 0031 → só a 0032,
-// automática; (d) parado na 0032 → nenhuma. O banco inteiro é apagado no fim.
+// (a) sem o schema `drizzle`, todas as pendentes (34 desde a 0033), destrutiva, e o schema continua sem
+// existir — a CLI só LÊ; (b) parado na 0023 → destrutiva por causa da 0024 e da 0025; (c) parado na 0031 →
+// a 0032 e a 0033, automáticas; (c2) parado na 0032 → só a 0033 (quick 261211-0fm), automática; (d) parado
+// na 0033 → nenhuma. O banco inteiro é apagado no fim.
 async function provarDetectorDePendentesEmBancoProprio() {
   const banco = await criarBancoProprio("pendentes");
   try {
@@ -7765,18 +7766,28 @@ async function provarDetectorDePendentesEmBancoProprio() {
       await semearAte(31);
       const ate31 = rodarDetector();
       afirmar(
-        ate31.situacao === "automatica" && JSON.stringify(ate31.pendentes) === JSON.stringify(["0032_logins.sql"]),
-        `Detector (até 0031): deveria ser "automatica" com só a 0032_logins.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
+        ate31.situacao === "automatica" &&
+          JSON.stringify(ate31.pendentes) === JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql"]),
+        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql e a 0033_esmaltacao.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
       );
 
-      // (d) Em dia.
+      // (c2) Parado na 0032 — quick 261211-0fm: a 0033 (CREATE TYPE, ADD VALUE, ADD COLUMN, ADD
+      // CONSTRAINT) só acrescenta, e o pipeline a aplica sozinho depois do backup.
       await semearAte(32);
       const ate32 = rodarDetector();
       afirmar(
-        ate32.situacao === "nenhuma" && ate32.pendentes.length === 0,
-        `Detector (até 0032): deveria ser "nenhuma", veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
+        ate32.situacao === "automatica" && JSON.stringify(ate32.pendentes) === JSON.stringify(["0033_esmaltacao.sql"]),
+        `Detector (até 0032): deveria ser "automatica" com só a 0033_esmaltacao.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
       );
-      console.log("  provarDetectorDePendentesEmBancoProprio: 33 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032 automática; 0032 → nenhuma, ok.");
+
+      // (d) Em dia.
+      await semearAte(33);
+      const ate33 = rodarDetector();
+      afirmar(
+        ate33.situacao === "nenhuma" && ate33.pendentes.length === 0,
+        `Detector (até 0033): deveria ser "nenhuma", veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
+      );
+      console.log("  provarDetectorDePendentesEmBancoProprio: 34 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032+0033 automática; 0032 → 0033 automática; 0033 → nenhuma, ok.");
     } finally {
       await cliente.end();
     }
@@ -7830,6 +7841,108 @@ function provarLimpezaGeral() {
   });
 }
 
+// Quick 261211-0fm (0033, esmaltação — entrega 1): o tipo `tipo_material`, as colunas anuláveis
+// `itens_catalogo.tipo_material`/`codigo` com o `check` de formato e o `unique`, e o valor
+// `comeca_no_biscoito` do `caminho_ordem` — uma ordem nesse caminho grava, com as três etapas dele.
+// Tudo dentro de `begin … rollback`: nenhuma linha de prova fica no banco.
+async function conferirEsmaltacao(conexao) {
+  console.log("  conferirEsmaltacao...");
+
+  const { rows: valoresDoTipo } = await conexao.query(
+    "select unnest(enum_range(null::tipo_material))::text as valor",
+  );
+  afirmar(
+    JSON.stringify(valoresDoTipo.map((linha) => linha.valor)) ===
+      JSON.stringify(["argila", "esmalte", "reagente", "insumo"]),
+    `Esmaltação: tipo_material deveria ser argila, esmalte, reagente, insumo — veio ${valoresDoTipo.map((l) => l.valor).join(", ")}.`,
+  );
+  const { rows: valoresDoCaminho } = await conexao.query(
+    "select unnest(enum_range(null::caminho_ordem))::text as valor",
+  );
+  afirmar(
+    JSON.stringify(valoresDoCaminho.map((linha) => linha.valor)) ===
+      JSON.stringify(["completo", "biscoito", "comeca_no_biscoito"]),
+    `Esmaltação: caminho_ordem deveria ser completo, biscoito, comeca_no_biscoito — veio ${valoresDoCaminho.map((l) => l.valor).join(", ")}.`,
+  );
+
+  const { rows: colunas } = await conexao.query(
+    `select column_name, data_type, udt_name, is_nullable from information_schema.columns
+      where table_schema = 'public' and table_name = 'itens_catalogo' and column_name in ('tipo_material', 'codigo')
+      order by column_name`,
+  );
+  afirmar(
+    colunas.length === 2 &&
+      colunas[0].column_name === "codigo" && colunas[0].data_type === "text" && colunas[0].is_nullable === "YES" &&
+      colunas[1].column_name === "tipo_material" && colunas[1].udt_name === "tipo_material" && colunas[1].is_nullable === "YES",
+    `Esmaltação: itens_catalogo deveria ter codigo (text, anulável) e tipo_material (tipo_material, anulável), veio ${JSON.stringify(colunas)}.`,
+  );
+
+  const { rows: categoriasDeCompra } = await conexao.query(
+    "select id from categorias where grupo in ('custo', 'geral') and ativa order by nome limit 1",
+  );
+  afirmar(categoriasDeCompra.length === 1, "Esmaltação: nenhuma categoria de compra para a prova.");
+  const categoriaId = categoriasDeCompra[0].id;
+
+  const inserirItem = (nome, tipo, codigo) =>
+    conexao.query(
+      `insert into itens_catalogo (nome, controla_estoque, unidade, categoria_compra_id, tipo_material, codigo)
+       values ($1, true, 'kg', $2, $3, $4) returning id`,
+      [nome, categoriaId, tipo, codigo],
+    );
+
+  await conexao.query("begin");
+  try {
+    // Sem tipo e sem código: o item comum de sempre; vários nulos convivem com o `unique`.
+    await inserirItem("[migracao] Item comum 1", null, null);
+    await inserirItem("[migracao] Item comum 2", null, null);
+    await inserirItem("[migracao] Argila MA", "argila", "MA");
+    await inserirItem("[migracao] Esmalte B07", "esmalte", "B07");
+    await conexao.query("savepoint s");
+
+    const casos = [
+      ["código repetido", () => inserirItem("[migracao] Outra MA", "argila", "MA"), "23505", "itens_catalogo_codigo_uk"],
+      ["código em minúscula", () => inserirItem("[migracao] ma", "argila", "ma"), "23514", "itens_catalogo_codigo_formato"],
+      ["código com 7 caracteres", () => inserirItem("[migracao] longo", null, "ABCDEFG"), "23514", "itens_catalogo_codigo_formato"],
+      ["código vazio", () => inserirItem("[migracao] vazio", null, ""), "23514", "itens_catalogo_codigo_formato"],
+      ["código com hífen", () => inserirItem("[migracao] hifen", null, "B-07"), "23514", "itens_catalogo_codigo_formato"],
+      ["tipo fora do enum", () => inserirItem("[migracao] tipo", "oxido", null), "22P02", null],
+    ];
+    for (const [descricao, executar, codigo, restricao] of casos) {
+      const resultado = await erroDoBanco(executar);
+      await conexao.query("rollback to savepoint s");
+      afirmar(
+        resultado.codigo === codigo && (restricao === null || resultado.restricao === restricao),
+        `Esmaltação: ${descricao} deveria dar ${codigo}${restricao ? ` (${restricao})` : ""}, veio ${resultado.codigo} (${resultado.restricao}).`,
+      );
+    }
+
+    // Uma ordem no caminho novo grava (o valor do enum já foi confirmado pelo migrador), com três
+    // etapas nas posições 0..2.
+    const { rows: ordens } = await conexao.query(
+      `insert into ordens_producao (tipo, caminho, status, nome, inicio)
+       values ('casa', 'comeca_no_biscoito', 'ativa', '[migracao] Biscoito comprado', current_date) returning id`,
+    );
+    const ordemId = ordens[0].id;
+    for (const [posicao, etapa] of ["esmaltacao", "queima2", "entrega"].entries()) {
+      await conexao.query(
+        "insert into ordem_etapas (ordem_id, etapa, posicao, dias_previstos) values ($1, $2, $3, 1)",
+        [ordemId, etapa, posicao],
+      );
+    }
+    const { rows: etapas } = await conexao.query(
+      "select etapa::text from ordem_etapas where ordem_id = $1 order by posicao",
+      [ordemId],
+    );
+    afirmar(
+      JSON.stringify(etapas.map((linha) => linha.etapa)) === JSON.stringify(["esmaltacao", "queima2", "entrega"]),
+      `Esmaltação: a ordem "começa no biscoito" deveria ter esmaltacao, queima2, entrega — veio ${etapas.map((l) => l.etapa).join(", ")}.`,
+    );
+  } finally {
+    await conexao.query("rollback");
+  }
+  console.log("  conferirEsmaltacao: tipo, código (formato e único) e caminho comeca_no_biscoito, ok.");
+}
+
 async function conferirBanco() {
   const cliente = new Client({ connectionString: process.env.DATABASE_URL_TESTE });
   await cliente.connect();
@@ -7855,6 +7968,7 @@ async function conferirBanco() {
     await conferirQueimas(cliente);
     await conferirPolimento(cliente);
     await conferirLoginsAvulsos(cliente);
+    await conferirEsmaltacao(cliente);
     await conferirConcorrenciaDoEstoque();
     await conferirConcorrenciaDaProducao();
     provarCorridasDaAgenda();

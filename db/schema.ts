@@ -134,7 +134,9 @@ export const execucoesBackup = pgTable(
 // tokens `--color-{etapa}` de `app/globals.css` (os "NÃO ALTERAR") valendo sem tradução.
 // ---------------------------------------------------------------------------------------------
 export const tipoOrdem = pgEnum("tipo_ordem", ["encomenda", "casa"]);
-export const caminhoOrdem = pgEnum("caminho_ordem", ["completo", "biscoito"]);
+// Quick 261211-0fm (0033): `comeca_no_biscoito` — peça comprada já em biscoito, que só passa pela
+// esmaltação, pela queima de esmalte e pela entrega. `biscoito` continua sendo "termina no biscoito".
+export const caminhoOrdem = pgEnum("caminho_ordem", ["completo", "biscoito", "comeca_no_biscoito"]);
 export const statusOrdem = pgEnum("status_ordem", [
   "aguardando_sinal",
   "ativa",
@@ -598,6 +600,9 @@ export const tipoDocumento = pgEnum("tipo_documento", ["venda", "despesa"]);
 // A lista de unidades do protótipo do Estoque (`.planning/phases/06-estoque/prototipo.html`) —
 // exibida com "L" maiúsculo só na tela, nunca no banco.
 export const unidadeEstoque = pgEnum("unidade_estoque", ["un", "g", "kg", "ml", "l", "m"]);
+// Quick 261211-0fm (0033, esmaltação — entrega 1): o tipo do material do Estoque. Anulável na coluna —
+// a maioria dos itens não tem tipo; argila e esmalte são os que a Produção escolhe por linha de peça.
+export const tipoMaterial = pgEnum("tipo_material", ["argila", "esmalte", "reagente", "insumo"]);
 
 // Uma categoria de venda/despesa: pertence a um grupo e a uma área (D-14/04.4-CONTEXT.md). O
 // gestor nunca escolhe a área ao lançar — ela vem sempre da categoria (BRIEFING §2). O grupo
@@ -670,11 +675,23 @@ export const itensCatalogo = pgTable(
     // (AGE-17). O gatilho `travar_item_do_sistema` (0026) recusa desativar, tirar da venda, trocar
     // a chave ou apagar um item com chave; nome, preço e categoria continuam editáveis.
     chaveDoSistema: text("chave_do_sistema"),
+    // Quick 261211-0fm (0033, esmaltação — entrega 1): o tipo do material e o código curto da casa
+    // (argilas MA, LO, BE; esmaltes B07, A25, R40, T00). O código é gravado aparado e em MAIÚSCULAS
+    // pelo servidor; o `check` de formato só aceita maiúscula e dígito, então o `unique` já é sem
+    // caixa. Nulo nos dois = item comum. A combinação argila + esmalte (MAB07) das entregas 2 e 3
+    // nasce destes dois códigos.
+    tipoMaterial: tipoMaterial("tipo_material"),
+    codigo: text("codigo"),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
     atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
   },
   (tabela) => [
     unique("itens_catalogo_chave_do_sistema_uk").on(tabela.chaveDoSistema),
+    unique("itens_catalogo_codigo_uk").on(tabela.codigo),
+    check(
+      "itens_catalogo_codigo_formato",
+      sql`${tabela.codigo} is null or ${tabela.codigo} ~ '^[A-Z0-9]{1,6}$'`,
+    ),
     check(
       "itens_catalogo_chave_do_sistema_valida",
       // Fase 06.4 (0030, D-05): as três chaves das Queimas entram depois das três da Agenda — a
