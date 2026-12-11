@@ -42,6 +42,7 @@ import {
   valorSugeridoDoContratado,
   type FichaParaCopia,
 } from "../lib/agenda/evento-pela-ficha";
+import { descricaoDaContaDoEvento, notaDaBaixa, sugestaoDaBaixa } from "../lib/agenda/baixa-do-evento";
 import { paraFichaDeConta } from "../lib/agenda/ficha-evento";
 import { descricaoDaVendaDoContratado } from "../lib/agenda/textos-fichas";
 import { datasDaTurma, diaDaSemanaDe } from "../lib/agenda/turma";
@@ -444,6 +445,8 @@ type Movimentacao = {
   encomendaId?: string | null;
   materialDaOrdem?: "argila" | "esmalte" | null;
   nota?: string | null;
+  // Quick 261211-jgz: a saída de uma baixa de evento (destino `aula`) leva o evento.
+  eventoId?: string | null;
 };
 
 // A porta única do livro da demonstração: valora pelo módulo puro (`valorarMovimento`, o mesmo do
@@ -456,10 +459,10 @@ async function movimentar(m: Movimentacao): Promise<void> {
     `insert into movimentacoes_estoque
        (item_id, origem, tipo, motivo, destino, area, quantidade_milesimos, valor_centavos,
         valor_informado_centavos, documento_id, documento_linha_id, encomenda_id, material_da_ordem,
-        nota, registrado_por, criado_em)
+        nota, registrado_por, criado_em, evento_id)
      values ($1, $2::origem_movimentacao, $3::tipo_movimentacao, $4::motivo_movimentacao,
              $5::destino_saida, $6::area_financeira, $7, $8, $9, $10, $11, $12,
-             $13::material_da_ordem, $14, $15, $16)`,
+             $13::material_da_ordem, $14, $15, $16, $17)`,
     [
       alvo.id,
       m.origem,
@@ -477,6 +480,7 @@ async function movimentar(m: Movimentacao): Promise<void> {
       m.nota ? m.nota.slice(0, 160) : null,
       usuarioId,
       m.quando,
+      m.destino === "aula" ? (m.eventoId ?? null) : null,
     ],
   );
   estados.set(alvo.id, valorado.estadoDepois);
@@ -576,7 +580,7 @@ async function baixar(
   data: string,
   hora: string,
   destino: DestinoDeSaida,
-  extra: { nota?: string; encomendaId?: string; materialDaOrdem?: "argila" | "esmalte" } = {},
+  extra: { nota?: string; encomendaId?: string; materialDaOrdem?: "argila" | "esmalte"; eventoId?: string } = {},
 ): Promise<void> {
   if (milesimos <= 0) {
     return;
@@ -592,6 +596,7 @@ async function baixar(
     nota: extra.nota ?? null,
     encomendaId: destino === "encomenda" ? (extra.encomendaId ?? null) : null,
     materialDaOrdem: destino === "encomenda" ? (extra.materialDaOrdem ?? null) : null,
+    eventoId: destino === "aula" ? (extra.eventoId ?? null) : null,
   });
 }
 
@@ -2686,6 +2691,134 @@ async function criarEventosPelaFicha(): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Baixa de eventos (quick 261211-jgz, entrega 3 de 4): uma oficina pela ficha que já aconteceu, com presença e
+// vendas, e a baixa feita hoje — o material saiu do Estoque (destino `aula`, ligado ao evento) e os custos viraram
+// contas a pagar em "Custos de eventos", em aberto, vencendo hoje, ligadas em `despesas_do_evento`. E um aniversário
+// contratado que já passou, SEM baixa — aparece em "Falta dar baixa" no Início. A sugestão sai de
+// `sugestaoDaBaixa()` (o módulo puro, o mesmo da folha). Nomes e valores inventados.
+// ---------------------------------------------------------------------------------------------
+
+async function criarBaixasDeEventos(): Promise<void> {
+  const categoriaDosCustos = "@custos_evento";
+  // (a) A oficina que aconteceu há 3 dias, com baixa.
+  const oficina = fichaDaDemo("Oficina de modelagem");
+  const dataDaOficina = dia(-3);
+  const titulo = "Oficina de modelagem";
+  const preco = oficina.precoPessoaCentavos ?? 0;
+  const pessoasDaOficina = [
+    { nome: "Helena Brandão", veio: true, paga: true },
+    { nome: "Otávio Siqueira", veio: true, paga: true },
+    { nome: "Marina Leal", veio: true, paga: true },
+    { nome: "Joana Prado", veio: true, paga: true },
+    { nome: "Caio Mendonça", veio: true, paga: false },
+    { nome: "Lívia Antunes", veio: false, paga: true },
+  ];
+  const vendidas = pessoasDaOficina.filter((pessoa) => pessoa.paga).length;
+  const eventoId = await idDe(
+    `insert into eventos (tipo, data, inicio, fim, titulo, vagas, preco_centavos, publico, ficha_evento_id,
+       copia_da_ficha, tema, criado_por)
+     values ('avulsa', $1, '19:00', '21:30', $2, $3, $4, true, $5, $6::jsonb, $7, $8) returning id`,
+    [dataDaOficina, titulo, oficina.vagas, preco, oficina.id, copiaDoDia(oficina, pessoasDaOficina.length, preco * vendidas), "Potes de fermentação", usuarioId],
+  );
+  for (const [indice, pessoa] of pessoasDaOficina.entries()) {
+    const clienteId = await idDe(
+      "insert into clientes (nome, telefone, criado_por) values ($1, $2, $3) returning id",
+      [pessoa.nome, `(62) 9 0000-75${String(indice + 10)}`, usuarioId],
+    );
+    const inscricaoId = await idDe(
+      `insert into inscricoes (evento_id, cliente_id, tipo, presenca, cobrar, valor_centavos, criado_por)
+       values ($1, $2, 'oficina', $3::presenca, true, $4, $5) returning id`,
+      [eventoId, clienteId, pessoa.veio ? "veio" : "faltou", preco, usuarioId],
+    );
+    if (pessoa.paga) {
+      const pagoEm = somarDias(dataDaOficina, -(indice + 1));
+      const venda = await lancarDocumento({
+        tipo: "venda",
+        data: pagoEm,
+        hora: "12:00",
+        pessoaNome: pessoa.nome,
+        clienteId,
+        linhas: [{ descricao: titulo, categoria: item("sistema:inscricao_oficina").categoriaVenda ?? "Aulas e oficinas", itemId: item("sistema:inscricao_oficina").id, valorCentavos: preco }],
+        parcelas: [{ vencimento: pagoEm, valorCentavos: preco, forma: indice % 2 === 0 ? "cartao" : "pix", pagoEm }],
+      });
+      await cliente.query("update inscricoes set documento_id = $1 where id = $2", [venda.id, inscricaoId]);
+    }
+  }
+  const pessoasQueVieram = pessoasDaOficina.filter((pessoa) => pessoa.veio).length;
+  const copia = (await uma<{ copia: Parameters<typeof sugestaoDaBaixa>[0] }>(
+    "select copia_da_ficha as copia from eventos where id = $1",
+    [eventoId],
+  )).copia;
+  const sugestao = sugestaoDaBaixa(copia, pessoasQueVieram);
+  await cliente.query(
+    "update eventos set baixa_em = $1, baixa_por = $2, pessoas_vieram = $3, atualizado_em = $1 where id = $4",
+    [momento(HOJE, "09:00"), usuarioId, pessoasQueVieram, eventoId],
+  );
+  const chaveDoItem = new Map([...itens.entries()].map(([chave, alvo]) => [alvo.id, chave]));
+  for (const material of sugestao.materiais) {
+    const chave = chaveDoItem.get(material.itemId);
+    if (!chave) {
+      throw new Error(`O material "${material.nome}" da cópia não está no catálogo da demonstração.`);
+    }
+    await baixar(chave, material.quantidadeMilesimos, HOJE, "09:00", "aula", {
+      nota: notaDaBaixa(titulo, dataDaOficina),
+      eventoId,
+    });
+  }
+  const custos = [...sugestao.custos, { descricao: "Lanche da turma", valorCentavos: 4500 }];
+  for (const custo of custos) {
+    const conta = await lancarDocumento({
+      tipo: "despesa",
+      data: dataDaOficina,
+      hora: "09:00",
+      linhas: [
+        {
+          descricao: descricaoDaContaDoEvento(custo.descricao, titulo, dataDaOficina, 160),
+          categoria: categoriaDosCustos,
+          valorCentavos: custo.valorCentavos,
+        },
+      ],
+      parcelas: [{ vencimento: HOJE, valorCentavos: custo.valorCentavos, forma: "pix", pagoEm: null }],
+    });
+    await cliente.query("insert into despesas_do_evento (documento_id, evento_id) values ($1, $2)", [conta.id, eventoId]);
+  }
+
+  // (b) O aniversário contratado que já passou e ainda não teve baixa.
+  const aniversario = fichaDaDemo("Aniversário infantil — pintura de pecinhas");
+  const dataDoAniversario = dia(-6);
+  const convidados = 11;
+  const tituloDoAniversario = "Aniversário da Bia — 6 anos";
+  const valor = valorSugeridoDoContratado(paraFichaDeConta(aniversario, estados).preco, convidados);
+  const clienteId = await idDe(
+    "insert into clientes (nome, telefone, criado_por) values ($1, $2, $3) returning id",
+    ["Fernanda Quintela", "(62) 9 0000-7690", usuarioId],
+  );
+  const venda = await lancarDocumento({
+    tipo: "venda",
+    data: somarDias(dataDoAniversario, -20),
+    hora: "11:00",
+    pessoaNome: "Fernanda Quintela",
+    clienteId,
+    linhas: [
+      {
+        descricao: descricaoDaVendaDoContratado(tituloDoAniversario, dataDoAniversario, convidados),
+        categoria: item("sistema:inscricao_oficina").categoriaVenda ?? "Aulas e oficinas",
+        valorCentavos: valor,
+      },
+    ],
+    parcelas: [
+      { vencimento: somarDias(dataDoAniversario, -20), valorCentavos: valor, forma: "pix", pagoEm: somarDias(dataDoAniversario, -20) },
+    ],
+  });
+  await cliente.query(
+    `insert into eventos (tipo, data, inicio, fim, titulo, vagas, preco_centavos, publico, cliente_id, local, endereco,
+       documento_id, ficha_evento_id, copia_da_ficha, tema, criado_por)
+     values ('contratado', $1, '15:00', '18:00', $2, $3, null, false, $4, 'atelie'::local_evento, null, $5, $6, $7::jsonb, $8, $9)`,
+    [dataDoAniversario, tituloDoAniversario, convidados, clienteId, venda.id, aniversario.id, copiaDoDia(aniversario, convidados, valor), "Fundo do mar", usuarioId],
+  );
+}
+
 async function resumo(): Promise<void> {
   const consultas: [string, string][] = [
     ["Produção — ordens", "select count(*) from ordens_producao"],
@@ -2719,6 +2852,8 @@ async function resumo(): Promise<void> {
     ["Caixa — vendido nos últimos 30 dias (R$)", "select to_char(coalesce(sum(p.valor_centavos), 0) / 100.0, 'FM999G999D00') from parcelas p join documentos d on d.id = p.documento_id where d.tipo = 'venda' and p.pago_em >= (now() at time zone 'America/Sao_Paulo')::date - 30"],
     ["Agenda — aulas pela ficha / eventos contratados", "select count(*) filter (where tipo = 'avulsa' and ficha_evento_id is not null) || ' / ' || count(*) filter (where tipo::text = 'contratado') from eventos"],
     ["  contratados: parcelas em aberto", "select count(*) from parcelas p join eventos e on e.documento_id = p.documento_id where p.pago_em is null"],
+    ["Agenda — eventos com baixa / falta dar baixa", "select count(*) filter (where baixa_em is not null) || ' / ' || count(*) filter (where baixa_em is null and cancelado_em is null and data < (now() at time zone 'America/Sao_Paulo')::date and (tipo::text = 'contratado' or (tipo = 'avulsa' and ficha_evento_id is not null))) from eventos"],
+    ["  baixas: saídas do Estoque / contas a pagar", "select (select count(*) from movimentacoes_estoque where evento_id is not null) || ' / ' || (select count(*) from despesas_do_evento)"],
     ["Fichas de evento (ativas) / materiais / outros custos", "select (select count(*) from fichas_evento where arquivada_em is null) || ' / ' || (select count(*) from ficha_evento_materiais) || ' / ' || (select count(*) from ficha_evento_custos)"],
     ["Lembretes (abertos / feitos)", "select count(*) filter (where feito_em is null) || ' / ' || count(*) filter (where feito_em is not null) from lembretes"],
   ];
@@ -2796,6 +2931,7 @@ async function main(): Promise<void> {
     await executarLinhaDoTempo();
     await criarFichasDeEvento();
     await criarEventosPelaFicha();
+    await criarBaixasDeEventos();
     await ajustarFichasDaDemo();
     await deixarAcabando();
     await cliente.query("commit");
