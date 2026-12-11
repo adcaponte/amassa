@@ -126,6 +126,11 @@ const TABELAS_ESPERADAS = [
   // TABELAS_DA_REMOCAO_ABERTURA. O plano de cada peça da ordem (linhas com quantidade, argila, esmalte,
   // pintada); `amassa_app` mantém o delete (remover linha) — `conferirPlanoDasPecas` prova.
   "ordem_peca_linhas",
+  // Quick 261211-1tx (11/12/2026; migração 0035_combinacoes). Permanentes; não entram em
+  // TABELAS_DA_REMOCAO_ABERTURA. A ficha da combinação argila + esmalte e as fotos dela (tiradas de uma
+  // linha do plano); `amassa_app` mantém o delete (remover foto) — `conferirCombinacoes` prova.
+  "combinacoes",
+  "combinacao_fotos",
 ];
 
 // A MESMA lista de tabelas acima, numa constante própria para a verificação da remoção
@@ -7713,11 +7718,11 @@ async function provarRenomeacaoDoLoginEmBancoProprio() {
 // `scripts/migracoes-pendentes.mjs` contra o banco de PRODUÇÃO para saber o que está pendente e se algo apaga
 // dado. Esta prova roda a MESMA CLI, como processo filho, contra um banco próprio com a tabela de controle
 // do Drizzle semeada à mão (a DDL do migrador: `id serial`, `hash text not null`, `created_at bigint`):
-// (a) sem o schema `drizzle`, todas as pendentes (35 desde a 0034), destrutiva, e o schema continua sem
+// (a) sem o schema `drizzle`, todas as pendentes (36 desde a 0035), destrutiva, e o schema continua sem
 // existir — a CLI só LÊ; (b) parado na 0023 → destrutiva por causa da 0024 e da 0025; (c) parado na 0031 →
-// a 0032, a 0033 e a 0034, automáticas; (c2) parado na 0032 → a 0033 (quick 261211-0fm) e a 0034, automáticas;
-// (c3) parado na 0033 → só a 0034 (quick 261211-0zn), automática; (d) parado na 0034 → nenhuma. O banco
-// inteiro é apagado no fim.
+// da 0032 à 0035, automáticas; (c2) parado na 0032 → da 0033 (quick 261211-0fm) à 0035, automáticas;
+// (c3) parado na 0033 → a 0034 (quick 261211-0zn) e a 0035, automáticas; (c4) parado na 0034 → só a 0035
+// (quick 261211-1tx), automática; (d) parado na 0035 → nenhuma. O banco inteiro é apagado no fim.
 async function provarDetectorDePendentesEmBancoProprio() {
   const banco = await criarBancoProprio("pendentes");
   try {
@@ -7773,8 +7778,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate31.situacao === "automatica" &&
           JSON.stringify(ate31.pendentes) ===
-            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql"]),
-        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql e a 0034_plano-das-pecas.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
+            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql"]),
+        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql e a 0035_combinacoes.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
       );
 
       // (c2) Parado na 0032 — quick 261211-0fm: a 0033 (CREATE TYPE, ADD VALUE, ADD COLUMN, ADD
@@ -7783,8 +7788,9 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate32 = rodarDetector();
       afirmar(
         ate32.situacao === "automatica" &&
-          JSON.stringify(ate32.pendentes) === JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql"]),
-        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql e a 0034_plano-das-pecas.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
+          JSON.stringify(ate32.pendentes) ===
+            JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql"]),
+        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql e a 0035_combinacoes.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
       );
 
       // (c3) Parado na 0033 — quick 261211-0zn: a 0034 (CREATE TABLE, ADD CONSTRAINT, CREATE INDEX,
@@ -7792,18 +7798,28 @@ async function provarDetectorDePendentesEmBancoProprio() {
       await semearAte(33);
       const ate33 = rodarDetector();
       afirmar(
-        ate33.situacao === "automatica" && JSON.stringify(ate33.pendentes) === JSON.stringify(["0034_plano-das-pecas.sql"]),
-        `Detector (até 0033): deveria ser "automatica" com só a 0034_plano-das-pecas.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
+        ate33.situacao === "automatica" &&
+          JSON.stringify(ate33.pendentes) === JSON.stringify(["0034_plano-das-pecas.sql", "0035_combinacoes.sql"]),
+        `Detector (até 0033): deveria ser "automatica" com a 0034_plano-das-pecas.sql e a 0035_combinacoes.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
       );
 
-      // (d) Em dia.
+      // (c4) Parado na 0034 — quick 261211-1tx: a 0035 (CREATE TABLE, ADD CONSTRAINT com `on delete set
+      // null`, CREATE INDEX, gatilhos e grant) só acrescenta, e o pipeline a aplica sozinho depois do backup.
       await semearAte(34);
       const ate34 = rodarDetector();
       afirmar(
-        ate34.situacao === "nenhuma" && ate34.pendentes.length === 0,
-        `Detector (até 0034): deveria ser "nenhuma", veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
+        ate34.situacao === "automatica" && JSON.stringify(ate34.pendentes) === JSON.stringify(["0035_combinacoes.sql"]),
+        `Detector (até 0034): deveria ser "automatica" com só a 0035_combinacoes.sql, veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
       );
-      console.log("  provarDetectorDePendentesEmBancoProprio: 35 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032+0033+0034 automática; 0032 → 0033+0034 automática; 0033 → 0034 automática; 0034 → nenhuma, ok.");
+
+      // (d) Em dia.
+      await semearAte(35);
+      const ate35 = rodarDetector();
+      afirmar(
+        ate35.situacao === "nenhuma" && ate35.pendentes.length === 0,
+        `Detector (até 0035): deveria ser "nenhuma", veio "${ate35.situacao}" com ${JSON.stringify(ate35.pendentes)}.`,
+      );
+      console.log("  provarDetectorDePendentesEmBancoProprio: 36 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032…0035 automática; 0032 → 0033…0035 automática; 0033 → 0034+0035 automática; 0034 → 0035 automática; 0035 → nenhuma, ok.");
     } finally {
       await cliente.end();
     }
@@ -8059,6 +8075,165 @@ async function conferirPlanoDasPecas(conexao) {
   console.log("  conferirPlanoDasPecas: colunas, checks, chaves, gatilho e delete, ok.");
 }
 
+// Quick 261211-1tx (0035, esmaltação — entrega 3): `combinacoes` (a ficha do par argila + esmalte, único)
+// e `combinacao_fotos` (as fotos, com a linha do plano anulável em `set null`), os checks, as chaves, os
+// gatilhos de `atualizado_em`, a capa voltando a nula quando a foto da capa sai, a linha do plano apagada
+// sem apagar a foto e o delete da `amassa_app`. Tudo dentro de `begin … rollback`.
+async function conferirCombinacoes(conexao) {
+  console.log("  conferirCombinacoes...");
+
+  const colunasDe = async (tabela) =>
+    (
+      await conexao.query(
+        `select column_name, is_nullable from information_schema.columns
+          where table_schema = 'public' and table_name = $1 order by ordinal_position`,
+        [tabela],
+      )
+    ).rows;
+  const daFicha = await colunasDe("combinacoes");
+  afirmar(
+    JSON.stringify(daFicha.map((c) => c.column_name)) ===
+      JSON.stringify(["id", "argila_item_id", "esmalte_item_id", "capa_foto_id", "observacoes", "criado_em", "atualizado_em"]),
+    `Combinações: colunas de combinacoes inesperadas — veio ${daFicha.map((c) => c.column_name).join(", ")}.`,
+  );
+  const dasFotos = await colunasDe("combinacao_fotos");
+  afirmar(
+    JSON.stringify(dasFotos.map((c) => c.column_name)) ===
+      JSON.stringify([
+        "id", "combinacao_id", "ordem_id", "ordem_peca_linha_id", "descricao_peca", "arquivo", "bytes",
+        "largura_px", "altura_px", "observacao", "anexado_por", "criado_em", "atualizado_em",
+      ]),
+    `Combinações: colunas de combinacao_fotos inesperadas — veio ${dasFotos.map((c) => c.column_name).join(", ")}.`,
+  );
+  const anulavel = (lista, nome) => lista.find((c) => c.column_name === nome).is_nullable === "YES";
+  afirmar(
+    anulavel(daFicha, "capa_foto_id") && !anulavel(daFicha, "argila_item_id") && !anulavel(daFicha, "esmalte_item_id") &&
+      anulavel(dasFotos, "ordem_peca_linha_id") && !anulavel(dasFotos, "ordem_id") && !anulavel(dasFotos, "arquivo"),
+    "Combinações: capa e linha anuláveis; argila, esmalte, ordem e arquivo obrigatórios.",
+  );
+
+  const { rows: privilegios } = await conexao.query(
+    `select has_table_privilege('amassa_app', 'combinacoes', 'delete') as ficha,
+            has_table_privilege('amassa_app', 'combinacao_fotos', 'delete') as fotos`,
+  );
+  afirmar(privilegios[0].ficha === true && privilegios[0].fotos === true, "Combinações: amassa_app deveria poder apagar.");
+
+  const { rows: categoriasDeCompra } = await conexao.query(
+    "select id from categorias where grupo in ('custo', 'geral') and ativa order by nome limit 1",
+  );
+  afirmar(categoriasDeCompra.length === 1, "Combinações: nenhuma categoria de compra para a prova.");
+  const { rows: usuariosDaProva } = await conexao.query("select id from usuarios order by criado_em limit 1");
+
+  await conexao.query("begin");
+  try {
+    let usuarioId = usuariosDaProva[0]?.id;
+    if (!usuarioId) {
+      const { rows } = await conexao.query(
+        `insert into usuarios (nome, email, senha_hash) values ('[migracao] Pessoa', 'migracao-combinacoes@exemplo.invalid', 'x') returning id`,
+      );
+      usuarioId = rows[0].id;
+    }
+    const { rows: itens } = await conexao.query(
+      `insert into itens_catalogo (nome, controla_estoque, unidade, categoria_compra_id, tipo_material, codigo)
+       values ('[migracao] Argila da ficha', true, 'kg', $1, 'argila', 'ZZA2'),
+              ('[migracao] Esmalte da ficha', true, 'kg', $1, 'esmalte', 'ZZE2')
+       returning id`,
+      [categoriasDeCompra[0].id],
+    );
+    const [argilaId, esmalteId] = itens.map((linha) => linha.id);
+    const { rows: ordens } = await conexao.query(
+      `insert into ordens_producao (tipo, caminho, status, nome, inicio)
+       values ('casa', 'comeca_no_biscoito', 'ativa', '[migracao] Ordem das fotos', current_date) returning id`,
+    );
+    const ordemId = ordens[0].id;
+    const { rows: pecas } = await conexao.query(
+      `insert into ordem_pecas (ordem_id, posicao, descricao, quantidade) values ($1, 0, '[migracao] Caneca', 4) returning id`,
+      [ordemId],
+    );
+    const { rows: linhas } = await conexao.query(
+      `insert into ordem_peca_linhas (ordem_peca_id, posicao, quantidade, argila_item_id, esmalte_item_id)
+       values ($1, 0, 4, $2, $3) returning id`,
+      [pecas[0].id, argilaId, esmalteId],
+    );
+    const linhaId = linhas[0].id;
+    const { rows: fichas } = await conexao.query(
+      "insert into combinacoes (argila_item_id, esmalte_item_id) values ($1, $2) returning id, atualizado_em",
+      [argilaId, esmalteId],
+    );
+    const combinacaoId = fichas[0].id;
+    const arquivoA = "0b0b0b0b-0000-4000-8000-00000000000a.jpg";
+    const arquivoB = "0b0b0b0b-0000-4000-8000-00000000000b.jpg";
+    const { rows: fotos } = await conexao.query(
+      `insert into combinacao_fotos (combinacao_id, ordem_id, ordem_peca_linha_id, descricao_peca, arquivo, bytes, anexado_por)
+       values ($1, $2, $3, '[migracao] Caneca', $4, 1000, $6), ($1, $2, $3, '[migracao] Caneca', $5, 1000, $6)
+       returning id`,
+      [combinacaoId, ordemId, linhaId, arquivoA, arquivoB, usuarioId],
+    );
+    await conexao.query("select pg_sleep(0.01)");
+    const { rows: tocada } = await conexao.query(
+      "update combinacoes set capa_foto_id = $2, observacoes = 'com reagente por cima fica azulado' where id = $1 returning atualizado_em",
+      [combinacaoId, fotos[0].id],
+    );
+    afirmar(
+      new Date(tocada[0].atualizado_em).getTime() >= new Date(fichas[0].atualizado_em).getTime(),
+      "Combinações: o gatilho deveria tocar atualizado_em.",
+    );
+    await conexao.query("savepoint s");
+
+    const idQueNaoExiste = "00000000-0000-4000-8000-000000000000";
+    const inserirFoto = (arquivo, extra = {}) =>
+      conexao.query(
+        `insert into combinacao_fotos (combinacao_id, ordem_id, ordem_peca_linha_id, descricao_peca, arquivo, bytes, anexado_por, observacao)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          extra.combinacao ?? combinacaoId, extra.ordem ?? ordemId, linhaId, extra.descricao ?? "[migracao] Caneca", arquivo,
+          extra.bytes ?? 10, usuarioId, extra.observacao ?? null,
+        ],
+      );
+    const casos = [
+      ["par repetido", () => conexao.query("insert into combinacoes (argila_item_id, esmalte_item_id) values ($1, $2)", [argilaId, esmalteId]), "23505", "combinacoes_par_uk"],
+      ["argila que não existe", () => conexao.query("insert into combinacoes (argila_item_id, esmalte_item_id) values ($1, $2)", [idQueNaoExiste, esmalteId]), "23503", "combinacoes_argila_item_id_itens_catalogo_id_fk"],
+      ["observação geral vazia", () => conexao.query("update combinacoes set observacoes = '  ' where id = $1", [combinacaoId]), "23514", "combinacoes_observacoes_comprimento"],
+      ["arquivo repetido", () => inserirFoto(arquivoA), "23505", "combinacao_fotos_arquivo_uk"],
+      ["arquivo com travessia", () => inserirFoto("../0b0b0b0b-0000-4000-8000-00000000000c.jpg"), "23514", "combinacao_fotos_arquivo_formato"],
+      ["arquivo com ponto trocado", () => inserirFoto("0b0b0b0b-0000-4000-8000-00000000000cxjpg"), "23514", "combinacao_fotos_arquivo_formato"],
+      ["descrição vazia", () => inserirFoto("0b0b0b0b-0000-4000-8000-00000000000d.jpg", { descricao: " " }), "23514", "combinacao_fotos_descricao_comprimento"],
+      ["observação longa", () => inserirFoto("0b0b0b0b-0000-4000-8000-00000000000e.jpg", { observacao: "x".repeat(501) }), "23514", "combinacao_fotos_observacao_comprimento"],
+      ["bytes negativos", () => inserirFoto("0b0b0b0b-0000-4000-8000-00000000000f.jpg", { bytes: -1 }), "23514", "combinacao_fotos_bytes_no_intervalo"],
+      ["ficha que não existe", () => inserirFoto("0b0b0b0b-0000-4000-8000-000000000010.jpg", { combinacao: idQueNaoExiste }), "23503", "combinacao_fotos_combinacao_id_combinacoes_id_fk"],
+      ["ordem que não existe", () => inserirFoto("0b0b0b0b-0000-4000-8000-000000000011.jpg", { ordem: idQueNaoExiste }), "23503", "combinacao_fotos_ordem_id_ordens_producao_id_fk"],
+      ["capa que não existe", () => conexao.query("update combinacoes set capa_foto_id = $2 where id = $1", [combinacaoId, idQueNaoExiste]), "23503", "combinacoes_capa_foto_id_combinacao_fotos_id_fk"],
+    ];
+    for (const [descricao, executar, codigo, restricao] of casos) {
+      const resultado = await erroDoBanco(executar);
+      await conexao.query("rollback to savepoint s");
+      afirmar(
+        resultado.codigo === codigo && resultado.restricao === restricao,
+        `Combinações: ${descricao} deveria dar ${codigo} (${restricao}), veio ${resultado.codigo} (${resultado.restricao}).`,
+      );
+    }
+
+    // A foto da capa sai: a capa volta a nula (o padrão "a mais recente").
+    await conexao.query("delete from combinacao_fotos where id = $1", [fotos[0].id]);
+    const { rows: depoisDaCapa } = await conexao.query("select capa_foto_id from combinacoes where id = $1", [combinacaoId]);
+    afirmar(depoisDaCapa[0].capa_foto_id === null, "Combinações: remover a foto da capa deveria anular capa_foto_id.");
+
+    // A linha do plano sai (o Salvar do "Planejar"): a foto fica, sem a linha.
+    await conexao.query("delete from ordem_peca_linhas where id = $1", [linhaId]);
+    const { rows: fotoSemLinha } = await conexao.query(
+      "select ordem_peca_linha_id from combinacao_fotos where id = $1",
+      [fotos[1].id],
+    );
+    afirmar(
+      fotoSemLinha.length === 1 && fotoSemLinha[0].ordem_peca_linha_id === null,
+      "Combinações: apagar a linha do plano deveria manter a foto com ordem_peca_linha_id nulo.",
+    );
+  } finally {
+    await conexao.query("rollback");
+  }
+  console.log("  conferirCombinacoes: colunas, par único, checks, chaves, capa e linha em set null, gatilho e delete, ok.");
+}
+
 async function conferirBanco() {
   const cliente = new Client({ connectionString: process.env.DATABASE_URL_TESTE });
   await cliente.connect();
@@ -8086,6 +8261,7 @@ async function conferirBanco() {
     await conferirLoginsAvulsos(cliente);
     await conferirEsmaltacao(cliente);
     await conferirPlanoDasPecas(cliente);
+    await conferirCombinacoes(cliente);
     await conferirConcorrenciaDoEstoque();
     await conferirConcorrenciaDaProducao();
     provarCorridasDaAgenda();

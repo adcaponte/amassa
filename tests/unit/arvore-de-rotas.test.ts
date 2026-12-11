@@ -82,6 +82,10 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // `ordem_peca_linhas`, o plano das peças). O corpo é só `{ status }` (e um `motivo` fixo no erro):
   // nunca quantidade, material ou nome de banco.
   "app/api/health/plano/route.ts",
+  // Decidida na quick 261211-1tx (11/12/2026): pública de propósito, no molde de `/api/health/plano` —
+  // prova de fora que o app publicado enxerga a migração 0035 (`combinacoes` e `combinacao_fotos`). O
+  // corpo é só `{ status }` (e um `motivo` fixo no erro): nunca código, foto, arquivo ou nome de banco.
+  "app/api/health/combinacoes/route.ts",
   "app/api/auth/[...nextauth]/route.ts",
 ];
 

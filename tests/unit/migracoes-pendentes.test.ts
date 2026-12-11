@@ -228,6 +228,16 @@ describe("fotografia do histórico de db/migrations", () => {
       motivos: [],
     });
   });
+
+  // Quick 261211-1tx: CREATE TABLE (duas), ADD CONSTRAINT (com `ON DELETE set null` na linha do plano e na
+  // capa), CREATE INDEX, gatilhos (drop if exists + create) e grant. O "ON DELETE" da chave estrangeira é
+  // regra de integridade, não um comando que apaga linha.
+  it("a 0035_combinacoes.sql é automática", () => {
+    expect(classificarSql(readFileSync(join(pasta, "0035_combinacoes.sql"), "utf8"))).toEqual({
+      destrutiva: false,
+      motivos: [],
+    });
+  });
 });
 
 describe("migracoesPendentes (a regra do migrador do Drizzle)", () => {

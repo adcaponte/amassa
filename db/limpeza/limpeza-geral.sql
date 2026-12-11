@@ -15,7 +15,7 @@
 -- com `--confirmar --banco <nome>`, grava. Por isso aqui não há `begin`/`commit`.
 --
 -- As cinco listas (a guarda do bloco (a) as repete — é a mesma classificação):
---   APAGA (33) — esvaziadas por um TRUNCATE só;
+--   APAGA (35) — esvaziadas por um TRUNCATE só;
 --   SEMENTE (1) — anotacoes_da_casa volta à linha da semente da 0022;
 --   PARCIAL (1) — itens_catalogo perde só os itens SEM chave_do_sistema;
 --   ZERA (2) — configuracao_financeira (só o saldo inicial vai a 0; taxa do cartão e data ficam,
@@ -25,7 +25,11 @@
 --   09/12/2026 (quick 261209-fxm): `logins_avulsos` entrou em FICA — são os logins de sites que a
 --   casa guarda no Início, configuração e não dado de uso. Desde então eram 47 tabelas (eram 46).
 --   11/12/2026 (quick 261211-0zn): `ordem_peca_linhas` (0034, o plano de cada peça da ordem) entrou em
---   APAGA — é dado da ordem de produção, que sai, e aponta para `ordem_pecas`. São 48 tabelas, 33 a apagar.
+--   APAGA — é dado da ordem de produção, que sai, e aponta para `ordem_pecas`. Eram 48 tabelas, 33 a apagar.
+--   11/12/2026 (quick 261211-1tx): `combinacoes` e `combinacao_fotos` (0035, a ficha argila + esmalte e as
+--   fotos) entraram em APAGA — as fotos apontam para a ordem e para a linha do plano, que saem, e a ficha nasce
+--   da primeira foto. Os ARQUIVOS moram em `fotos-orcamentos/combinacoes/`, que o Roteiro 24 já esvazia
+--   (`find … -mindepth 1 -delete`). São 50 tabelas, 35 a apagar.
 --
 -- Por que TRUNCATE e não DELETE: as restrições de soma do Financeiro são `constraint trigger`
 -- adiadas (0015: `conferir_soma_apos_linha`, `_apos_parcela`, `_apos_documento`) que um DELETE
@@ -51,13 +55,13 @@
 -- gravado se for diferente de 0).
 --
 -- Prova: `scripts/provar-limpeza-geral.mjs`, dentro de `npm run test:migracoes` (logo de
--- `npm run verificar` e do job `banco` da CI), num banco próprio com as 48 tabelas populadas.
+-- `npm run verificar` e do job `banco` da CI), num banco próprio com as 50 tabelas populadas.
 
 -- (a) Guarda: nada muda se o banco não for exatamente o que esta limpeza conhece.
 do $$
 declare
   apaga text[] := array[
-    'ordens_producao', 'ordem_pecas', 'ordem_etapas', 'ordem_peca_linhas',
+    'ordens_producao', 'ordem_pecas', 'ordem_etapas', 'ordem_peca_linhas', 'combinacoes', 'combinacao_fotos',
     'orcamentos', 'orcamento_linhas', 'orcamento_projeto', 'orcamento_revisoes', 'orcamento_fotos',
     'documentos', 'documento_linhas', 'parcelas', 'correcoes_de_documento', 'contas_fixas',
     'movimentacoes_estoque',
@@ -89,9 +93,9 @@ declare
 begin
   classificadas := apaga || semente || parcial || zera || fica;
 
-  if array_length(apaga, 1) <> 33 or array_length(classificadas, 1) <> 48 then
+  if array_length(apaga, 1) <> 35 or array_length(classificadas, 1) <> 50 then
     raise exception using message =
-      'Recusado: as listas desta limpeza não somam 33 tabelas a apagar e 48 ao todo — o arquivo foi '
+      'Recusado: as listas desta limpeza não somam 35 tabelas a apagar e 50 ao todo — o arquivo foi '
       || 'editado sem revisar a classificação. Nada foi apagado.';
   end if;
 
@@ -163,7 +167,7 @@ $$;
 -- (b) APAGA + contadores_orcamento: um TRUNCATE só, numerações de volta a 1. Sem propagação: se
 -- alguma tabela fora desta lista referenciar uma delas, o Postgres recusa e nada é apagado.
 truncate table
-  ordens_producao, ordem_pecas, ordem_etapas, ordem_peca_linhas,
+  ordens_producao, ordem_pecas, ordem_etapas, ordem_peca_linhas, combinacoes, combinacao_fotos,
   orcamentos, orcamento_linhas, orcamento_projeto, orcamento_revisoes, orcamento_fotos,
   documentos, documento_linhas, parcelas, correcoes_de_documento, contas_fixas,
   movimentacoes_estoque,
@@ -198,7 +202,7 @@ update configuracao_financeira
 do $$
 declare
   esvaziadas text[] := array[
-    'ordens_producao', 'ordem_pecas', 'ordem_etapas', 'ordem_peca_linhas',
+    'ordens_producao', 'ordem_pecas', 'ordem_etapas', 'ordem_peca_linhas', 'combinacoes', 'combinacao_fotos',
     'orcamentos', 'orcamento_linhas', 'orcamento_projeto', 'orcamento_revisoes', 'orcamento_fotos',
     'documentos', 'documento_linhas', 'parcelas', 'correcoes_de_documento', 'contas_fixas',
     'movimentacoes_estoque',

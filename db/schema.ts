@@ -1286,6 +1286,103 @@ export const ordemPecaLinhas = pgTable(
   ],
 );
 
+// Quick 261211-1tx (0035, esmaltação — entrega 3): a FICHA de uma combinação argila + esmalte (código
+// "MAB07" = código da argila + código do esmalte, derivado AO VIVO dos itens — `lib/combinacoes/regras.ts`).
+// Nasce na primeira foto de uma linha do plano com esse par (Theo, 11/12/2026: nada pré-criado). Reagente
+// por cima não é combinação própria — é observação. `capa_foto_id` é a foto que o Theo marcou como capa;
+// nula = a mais recente. Remover a última foto NÃO apaga a ficha (a observação geral não some em silêncio).
+export const combinacoes = pgTable(
+  "combinacoes",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    argilaItemId: uuid("argila_item_id")
+      .notNull()
+      .references(() => itensCatalogo.id),
+    esmalteItemId: uuid("esmalte_item_id")
+      .notNull()
+      .references(() => itensCatalogo.id),
+    // `set null`: remover a foto que era capa devolve a capa ao padrão (a mais recente).
+    capaFotoId: uuid("capa_foto_id").references((): AnyPgColumn => combinacaoFotos.id, {
+      onDelete: "set null",
+    }),
+    observacoes: text("observacoes"),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    unique("combinacoes_par_uk").on(tabela.argilaItemId, tabela.esmalteItemId),
+    check(
+      "combinacoes_observacoes_comprimento",
+      sql`${tabela.observacoes} is null or length(trim(${tabela.observacoes})) between 1 and 2000`,
+    ),
+    index("combinacoes_esmalte_idx").on(tabela.esmalteItemId),
+  ],
+);
+
+// Uma foto de uma combinação, tirada de uma linha do plano de uma ordem. O arquivo mora na subpasta
+// `combinacoes/` da pasta de fotos (`lib/combinacoes/caminho-fotos.ts`) — dentro do bind mount e do backup
+// que já existem. `ordem_peca_linha_id` com `set null`: o Salvar do plano apaga a linha removida, e a foto
+// continua na ficha; por isso `descricao_peca` congela a descrição da peça no envio.
+export const combinacaoFotos = pgTable(
+  "combinacao_fotos",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    combinacaoId: uuid("combinacao_id")
+      .notNull()
+      .references((): AnyPgColumn => combinacoes.id),
+    ordemId: uuid("ordem_id")
+      .notNull()
+      .references(() => ordensProducao.id),
+    ordemPecaLinhaId: uuid("ordem_peca_linha_id").references(() => ordemPecaLinhas.id, {
+      onDelete: "set null",
+    }),
+    descricaoPeca: text("descricao_peca").notNull(),
+    arquivo: text("arquivo").notNull(),
+    bytes: integer("bytes").notNull(),
+    larguraPx: integer("largura_px"),
+    alturaPx: integer("altura_px"),
+    observacao: text("observacao"),
+    anexadoPor: uuid("anexado_por")
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    unique("combinacao_fotos_arquivo_uk").on(tabela.arquivo),
+    check(
+      "combinacao_fotos_arquivo_formato",
+      // Barra dupla, como em `fornecedor_anexos`: no template do `sql` uma barra só some e o ponto vira
+      // "qualquer caractere" (o check de `orcamento_fotos`, na 0017, ficou assim).
+      sql`${tabela.arquivo} ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg$'`,
+    ),
+    check(
+      "combinacao_fotos_descricao_comprimento",
+      sql`length(trim(${tabela.descricaoPeca})) between 1 and 160`,
+    ),
+    check(
+      "combinacao_fotos_observacao_comprimento",
+      sql`${tabela.observacao} is null or length(trim(${tabela.observacao})) between 1 and 500`,
+    ),
+    check("combinacao_fotos_bytes_no_intervalo", sql`${tabela.bytes} between 0 and 1000000000`),
+    check(
+      "combinacao_fotos_largura_positiva",
+      sql`${tabela.larguraPx} is null or ${tabela.larguraPx} > 0`,
+    ),
+    check(
+      "combinacao_fotos_altura_positiva",
+      sql`${tabela.alturaPx} is null or ${tabela.alturaPx} > 0`,
+    ),
+    index("combinacao_fotos_combinacao_idx").on(tabela.combinacaoId, tabela.criadoEm),
+    index("combinacao_fotos_linha_idx").on(tabela.ordemPecaLinhaId),
+    index("combinacao_fotos_ordem_idx").on(tabela.ordemId),
+  ],
+);
+
 // Um orçamento (D-05/D-06/D-07/D-21/D-22). `sequencial` nasce de
 // `lib/orcamentos/numero.ts::proximoSequencialDeOrcamento`, dentro da MESMA transação que grava
 // esta linha — nunca de uma contagem lida antes (D-06). `snapshot`/`congeladoEm` gravam juntos,
