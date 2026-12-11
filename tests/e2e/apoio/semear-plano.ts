@@ -1,6 +1,8 @@
-// Auxiliar de teste do plano das peças (quick 261211-0zn): materiais com tipo e código (argila,
+// Auxiliar de teste do plano das peças (quick 261211-0zn): materiais com categoria e código (argila,
 // esmalte, o Transparente T00), linhas do plano gravadas direto e a leitura delas do banco de teste —
-// pelo cliente `pg`, no molde de `semear-estoque.ts`. Nomes sempre inventados, com `[e2e]`.
+// pelo cliente `pg`, no molde de `semear-estoque.ts`. Nomes sempre inventados, com `[e2e]`. Desde a
+// quick 261211-cj7 a argila e o esmalte são as CATEGORIAS de compra "Argila" e "Esmalte" (0036) — o
+// planejador só lista itens delas.
 //
 // Código do material é `unique` no banco inteiro: cada teste usa `codigoUnico()` (as suítes rodam em
 // paralelo, em dois projetos). A exceção é o T00 — a tela procura o Transparente por esse código —,
@@ -27,24 +29,23 @@ export function codigoUnico(letra: string): string {
 
 export type MaterialDoPlano = { id: string; nome: string; codigo: string };
 
-// Um material em kg com tipo e código e, se pedido, saldo (N entradas de 1 kg).
+// O nome com que a 0036 cria cada categoria de material (o banco de teste nasce das migrações).
+const CATEGORIA_DO_MATERIAL = { argila: "Argila", esmalte: "Esmalte", insumo: "Insumo" } as const;
+
+// Um material em kg com categoria e código e, se pedido, saldo (N entradas de 1 kg).
 export async function semearMaterialDoPlano(dados: {
   nome: string;
-  tipo: "argila" | "esmalte" | "reagente" | "insumo";
+  categoria: keyof typeof CATEGORIA_DO_MATERIAL;
   codigo: string;
   saldoKg?: number;
 }): Promise<MaterialDoPlano> {
   const id = await semearMaterial({
     nome: dados.nome,
     unidade: "kg",
-    categoriaCompra: "Argila, esmalte e insumos",
+    categoriaCompra: CATEGORIA_DO_MATERIAL[dados.categoria],
   });
   await comCliente((cliente) =>
-    cliente.query("update itens_catalogo set tipo_material = $1, codigo = $2 where id = $3", [
-      dados.tipo,
-      dados.codigo,
-      id,
-    ]),
+    cliente.query("update itens_catalogo set codigo = $1 where id = $2", [dados.codigo, id]),
   );
   if (dados.saldoKg) {
     await semearMovimentacoesEmMassa(id, dados.saldoKg, process.env.E2E_EMAIL_TESTE ?? "");
@@ -62,10 +63,10 @@ export async function garantirTransparente(): Promise<MaterialDoPlano> {
     return { ...existente.rows[0], codigo: "T00" };
   }
   const nome = "[e2e] Transparente";
-  const id = await semearMaterial({ nome, unidade: "kg", categoriaCompra: "Argila, esmalte e insumos" });
+  const id = await semearMaterial({ nome, unidade: "kg", categoriaCompra: CATEGORIA_DO_MATERIAL.esmalte });
   try {
     await comCliente((cliente) =>
-      cliente.query("update itens_catalogo set tipo_material = 'esmalte', codigo = 'T00' where id = $1", [id]),
+      cliente.query("update itens_catalogo set codigo = 'T00' where id = $1", [id]),
     );
     return { id, nome, codigo: "T00" };
   } catch {

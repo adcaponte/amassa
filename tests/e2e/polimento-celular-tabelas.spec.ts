@@ -202,7 +202,7 @@ test.describe("polimento celular — estoque", () => {
     const argila = await semearMaterial({
       nome: `[e2e] polimento argila de alta temperatura para torno ${suf}`,
       unidade: "kg",
-      categoriaCompra: "Argila, esmalte e insumos",
+      categoriaCompra: "Insumo",
       minimoMilesimos: 1000,
     });
     const cafe = await semearMaterial({

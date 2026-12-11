@@ -122,7 +122,7 @@ test.describe("polimento busca — compra e pessoas", () => {
       atalhoVenda: false,
       controlaEstoque: true,
       unidade: "kg",
-      categoriaCompra: "Argila, esmalte e insumos",
+      categoriaCompra: "Insumo",
       atalhoCompra: false,
     });
 

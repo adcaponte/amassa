@@ -27,7 +27,9 @@ function sufixoUnico(): string {
   return `${test.info().project.name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-const CATEGORIA_DE_COMPRA = "Argila, esmalte e insumos";
+// "Argila" (0036, custo · peças): um nome que não é pedaço de outra categoria — o filtro `hasText` abaixo
+// casaria "Insumo" também em "Insumos da cafeteria".
+const CATEGORIA_DE_COMPRA = "Argila";
 const DICA_CUSTO = "o valor da nota, em reais — vazio conta como R$ 0 (doação, sobra)";
 
 // Cartão (celular) ou linha da tabela (1280 px) — levam o mesmo `data-testid`; só um está visível.

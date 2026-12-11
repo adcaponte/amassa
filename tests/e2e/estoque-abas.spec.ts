@@ -33,7 +33,7 @@ function sufixoUnico(): string {
   return `${test.info().project.name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-const CATEGORIA_DE_COMPRA = "Argila, esmalte e insumos";
+const CATEGORIA_DE_COMPRA = "Insumo";
 
 // Cartão (< 980px) ou linha da tabela (≥ 980px) — o que estiver visível na largura.
 function cartaoDoItem(page: Page, itemId: string) {

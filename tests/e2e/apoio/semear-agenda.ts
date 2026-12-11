@@ -730,7 +730,7 @@ export async function semearMaterialDoUso(dados: {
          (nome, preco_venda_centavos, aparece_na_venda, atalho_venda, controla_estoque, unidade,
           categoria_compra_id, atalho_compra)
        values ($1, $2, false, false, true, $3,
-               (select id from categorias where nome = 'Argila, esmalte e insumos' limit 1), false)
+               (select id from categorias where nome = 'Insumo' limit 1), false)
        returning id`,
       [dados.nome, dados.precoVendaCentavos, dados.unidade],
     );

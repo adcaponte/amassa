@@ -25,7 +25,8 @@ async function comCliente<T>(operacao: (cliente: Client) => Promise<T>): Promise
 export type MaterialParaSemear = {
   nome: string;
   unidade: "un" | "g" | "kg" | "ml" | "l" | "m";
-  // Nome exato de uma categoria de COMPRA da semente 0016 (ex.: "Argila, esmalte e insumos").
+  // Nome exato de uma categoria de COMPRA semeada pelas migrações (ex.: "Insumo", "Argila", "Esmalte" —
+  // a 0036 renomeou "Argila, esmalte e insumos" da 0016 para "Insumo").
   categoriaCompra: string;
   minimoMilesimos?: number;
 };

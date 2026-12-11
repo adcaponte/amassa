@@ -42,6 +42,8 @@ type Cenario = {
   argilaB: MaterialDoPlano;
   esmalte: MaterialDoPlano;
   transparente: MaterialDoPlano;
+  // Quick 261211-cj7: um insumo (categoria Insumo), que nenhum seletor do plano mostra.
+  insumo: MaterialDoPlano;
 };
 
 // Uma ordem da CASA, ativa, com uma peça de 12 (ficha de 350 g de argila e 40 g de esmalte), duas
@@ -68,13 +70,15 @@ async function semearCenario(rotulo: string): Promise<Cenario> {
     etapasFeitas: [],
     pecas: [{ descricao: `${nome} · prato`, quantidade: 12, fichaId }],
   });
-  const [argilaA, argilaB, esmalte, transparente] = await Promise.all([
-    semearMaterialDoPlano({ nome: `${nome} · argila A`, tipo: "argila", codigo: codigoUnico("A"), saldoKg: 20 }),
-    semearMaterialDoPlano({ nome: `${nome} · argila B`, tipo: "argila", codigo: codigoUnico("L"), saldoKg: 20 }),
-    semearMaterialDoPlano({ nome: `${nome} · esmalte`, tipo: "esmalte", codigo: codigoUnico("B"), saldoKg: 20 }),
+  const [argilaA, argilaB, esmalte, transparente, insumo] = await Promise.all([
+    semearMaterialDoPlano({ nome: `${nome} · argila A`, categoria: "argila", codigo: codigoUnico("A"), saldoKg: 20 }),
+    semearMaterialDoPlano({ nome: `${nome} · argila B`, categoria: "argila", codigo: codigoUnico("L"), saldoKg: 20 }),
+    semearMaterialDoPlano({ nome: `${nome} · esmalte`, categoria: "esmalte", codigo: codigoUnico("B"), saldoKg: 20 }),
     garantirTransparente(),
+    // Quick 261211-cj7: um insumo (categoria Insumo) nunca aparece nos seletores do plano.
+    semearMaterialDoPlano({ nome: `${nome} · insumo`, categoria: "insumo", codigo: codigoUnico("I") }),
   ]);
-  return { nome, ordemId, argilaA, argilaB, esmalte, transparente };
+  return { nome, ordemId, argilaA, argilaB, esmalte, transparente, insumo };
 }
 
 test.describe("producao plano", () => {
@@ -99,6 +103,20 @@ test.describe("producao plano", () => {
     await expect(linhas.nth(0)).toContainText("fica com o resto");
     // Casa: sem peças de segurança.
     await expect(editor.getByTestId("ordem-plano-a-mais")).toHaveCount(0);
+
+    // Quick 261211-cj7: o seletor de argila lista só a categoria Argila; o de esmalte, só a Esmalte.
+    const argilaDaLinha = linhas.nth(0).getByTestId("ordem-plano-argila");
+    const esmalteDaLinha = linhas.nth(0).getByTestId("ordem-plano-esmalte");
+    await expect(argilaDaLinha.locator(`option[value="${c.argilaA.id}"]`)).toHaveCount(1);
+    await expect(argilaDaLinha.locator(`option[value="${c.argilaB.id}"]`)).toHaveCount(1);
+    await expect(argilaDaLinha.locator(`option[value="${c.esmalte.id}"]`)).toHaveCount(0);
+    await expect(argilaDaLinha.locator(`option[value="${c.insumo.id}"]`)).toHaveCount(0);
+    await expect(esmalteDaLinha.locator(`option[value="${c.esmalte.id}"]`)).toHaveCount(1);
+    await expect(esmalteDaLinha.locator(`option[value="${c.transparente.id}"]`)).toHaveCount(1);
+    await expect(esmalteDaLinha.locator(`option[value="${c.argilaA.id}"]`)).toHaveCount(0);
+    await expect(esmalteDaLinha.locator(`option[value="${c.insumo.id}"]`)).toHaveCount(0);
+    await expect(editor.getByTestId("ordem-plano-sem-argila")).toHaveCount(0);
+    await expect(editor.getByTestId("ordem-plano-sem-esmalte")).toHaveCount(0);
 
     await linhas.nth(0).getByTestId("ordem-plano-argila").selectOption(c.argilaA.id);
     await linhas.nth(0).getByTestId("ordem-plano-esmalte").selectOption(c.esmalte.id);

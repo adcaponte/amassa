@@ -57,9 +57,9 @@ async function semearCenario(rotulo: string): Promise<Cenario> {
     pecas: [{ descricao: `${nome} · caneca`, quantidade: 12, fichaId }],
   });
   const [argilaA, argilaB, esmalte] = await Promise.all([
-    semearMaterialDoPlano({ nome: `${nome} · argila A`, tipo: "argila", codigo: codigoUnico("A") }),
-    semearMaterialDoPlano({ nome: `${nome} · argila B`, tipo: "argila", codigo: codigoUnico("L") }),
-    semearMaterialDoPlano({ nome: `${nome} · esmalte`, tipo: "esmalte", codigo: codigoUnico("B") }),
+    semearMaterialDoPlano({ nome: `${nome} · argila A`, categoria: "argila", codigo: codigoUnico("A") }),
+    semearMaterialDoPlano({ nome: `${nome} · argila B`, categoria: "argila", codigo: codigoUnico("L") }),
+    semearMaterialDoPlano({ nome: `${nome} · esmalte`, categoria: "esmalte", codigo: codigoUnico("B") }),
   ]);
   await semearLinhasDoPlano(ordemId, 0, [
     { quantidade: 8, argilaItemId: argilaA.id, esmalteItemId: esmalte.id },
@@ -218,8 +218,8 @@ test.describe("combinacoes", () => {
       canceladaEm: diaEmBrasilia(),
     });
     const [argila, esmalte] = await Promise.all([
-      semearMaterialDoPlano({ nome: `${nome} · argila`, tipo: "argila", codigo: codigoUnico("A") }),
-      semearMaterialDoPlano({ nome: `${nome} · esmalte`, tipo: "esmalte", codigo: codigoUnico("B") }),
+      semearMaterialDoPlano({ nome: `${nome} · argila`, categoria: "argila", codigo: codigoUnico("A") }),
+      semearMaterialDoPlano({ nome: `${nome} · esmalte`, categoria: "esmalte", codigo: codigoUnico("B") }),
     ]);
     await semearLinhasDoPlano(ordemId, 0, [{ quantidade: 4, argilaItemId: argila.id, esmalteItemId: esmalte.id }]);
 

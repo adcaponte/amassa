@@ -38,7 +38,7 @@ function sufixoUnico(): string {
   return `${test.info().project.name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-const CATEGORIA_DE_COMPRA = "Argila, esmalte e insumos"; // área Peças
+const CATEGORIA_DE_COMPRA = "Insumo"; // área Peças
 
 // O cartão (< 980px) OU a linha da tabela (≥ 980px) — o que estiver visível na largura.
 function cartaoDoItem(page: Page, itemId: string): Locator {

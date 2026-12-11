@@ -21,7 +21,7 @@ function sufixoUnico(): string {
   return `${test.info().project.name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-const CATEGORIA_DE_COMPRA = "Argila, esmalte e insumos";
+const CATEGORIA_DE_COMPRA = "Insumo";
 
 function cartaoDoItem(page: Page, itemId: string) {
   // Cartão (< 980px) e linha da tabela (≥ 980px) levam o mesmo `data-testid` desde o plano 06-04;

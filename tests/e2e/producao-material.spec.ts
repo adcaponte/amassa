@@ -64,7 +64,7 @@ async function semearCenario(
   const itemId = await semearMaterial({
     nome: materialNome,
     unidade: "kg",
-    categoriaCompra: "Argila, esmalte e insumos",
+    categoriaCompra: "Insumo",
   });
   await semearMovimentacoesEmMassa(itemId, 20, process.env.E2E_EMAIL_TESTE ?? "");
   return { nome, ordemId, itemId, materialNome };

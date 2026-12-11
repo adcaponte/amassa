@@ -305,11 +305,11 @@ export async function semearDespesaDoFornecedor(dados: DespesaDoFornecedorParaSe
   const usuarioId = await idDoUsuarioDoTeste();
   return comCliente(async (cliente) => {
     const categoria = await cliente.query<{ id: string }>(
-      "select id from categorias where nome = 'Argila, esmalte e insumos' limit 1",
+      "select id from categorias where nome = 'Insumo' limit 1",
     );
     const categoriaId = categoria.rows[0]?.id;
     if (!categoriaId) {
-      throw new Error("semearDespesaDoFornecedor: a categoria “Argila, esmalte e insumos” (0016) não existe.");
+      throw new Error("semearDespesaDoFornecedor: a categoria “Insumo” (0016) não existe.");
     }
 
     await cliente.query("begin");

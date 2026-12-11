@@ -52,7 +52,7 @@ async function semearMaterial(nome: string): Promise<void> {
     atalhoVenda: false,
     controlaEstoque: true,
     unidade: "kg",
-    categoriaCompra: "Argila, esmalte e insumos",
+    categoriaCompra: "Insumo",
     atalhoCompra: true,
   });
 }

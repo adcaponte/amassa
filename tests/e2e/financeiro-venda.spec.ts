@@ -166,7 +166,7 @@ test.describe("financeiro venda", () => {
       atalhoVenda: false,
       controlaEstoque: true,
       unidade: "un",
-      categoriaCompra: "Argila, esmalte e insumos",
+      categoriaCompra: "Insumo",
       atalhoCompra: false,
     });
 
@@ -285,7 +285,7 @@ test.describe("financeiro venda", () => {
       atalhoVenda: false,
       controlaEstoque: true,
       unidade: "un",
-      categoriaCompra: "Argila, esmalte e insumos",
+      categoriaCompra: "Insumo",
       atalhoCompra: false,
     });
 

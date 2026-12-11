@@ -24,7 +24,7 @@ function sufixoUnico(): string {
   return `${test.info().project.name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-const ARGILA = "Argila, esmalte e insumos"; // área Peças
+const ARGILA = "Insumo"; // área Peças
 const CAFETERIA = "Insumos da cafeteria"; // área Cafeteria
 const AGUA_E_LUZ = "Água e luz"; // área Geral — o acento que a busca precisa ignorar
 

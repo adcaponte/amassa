@@ -40,7 +40,7 @@ function nomeUnico(rotulo: string): string {
 
 const INICIO = diaEmBrasilia(-10);
 // Uma categoria de compra da semente 0016 (grupo custo), diferente de "Produção da casa" (D-13).
-const CATEGORIA_DE_COMPRA_ESCOLHIDA = "Argila, esmalte e insumos";
+const CATEGORIA_DE_COMPRA_ESCOLHIDA = "Insumo";
 const ETAPAS_ANTES_DA_ENTREGA = (["producao", "secagem", "queima1", "esmaltacao", "queima2"] as const).map(
   (etapa) => ({ etapa, feitaEm: diaEmBrasilia(-1) }),
 );
@@ -341,7 +341,7 @@ test.describe("producao concluir", () => {
     await expect(seletor).toHaveAccessibleName("Categoria da compra");
     await expect(seletor.locator("option:checked")).toContainText("Produção da casa");
     const outra = await seletor
-      .locator("option", { hasText: CATEGORIA_DE_COMPRA_ESCOLHIDA })
+      .locator("option", { hasText: new RegExp(`^${CATEGORIA_DE_COMPRA_ESCOLHIDA} · `) })
       .getAttribute("value");
     expect(outra).toBeTruthy();
     await seletor.selectOption(outra!);

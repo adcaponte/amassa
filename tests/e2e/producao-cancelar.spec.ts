@@ -21,7 +21,7 @@ import {
 // intactos. Cada teste semeia a PRÓPRIA ordem com sufixo único (nenhuma afirmação global do banco).
 // Nomes inventados com `[e2e]`.
 
-const CATEGORIA_DE_COMPRA = "Argila, esmalte e insumos";
+const CATEGORIA_DE_COMPRA = "Insumo";
 const TOAST_CANCELADA = "Ordem cancelada. Ela continua em Concluídas e canceladas.";
 const FRASE_JA_ENCERRADA = "Esta ordem já foi concluída ou cancelada. A tela foi atualizada.";
 const FRASE_ORDEM_CANCELADA = "Esta ordem foi cancelada. A tela foi atualizada.";

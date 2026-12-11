@@ -114,7 +114,7 @@ test.describe("financeiro despesa", () => {
       atalhoVenda: false,
       controlaEstoque: true,
       unidade: "un",
-      categoriaCompra: "Argila, esmalte e insumos",
+      categoriaCompra: "Insumo",
       atalhoCompra: true,
     });
 

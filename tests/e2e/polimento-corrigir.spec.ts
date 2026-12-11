@@ -188,7 +188,7 @@ test.describe("polimento corrigir — venda", () => {
     const argila = await semearMaterial({
       nome: `[e2e] Argila da correção ${suf}`,
       unidade: "kg",
-      categoriaCompra: "Argila, esmalte e insumos",
+      categoriaCompra: "Insumo",
     });
     const nomeCaneca = `[e2e] Caneca da correção ${suf}`;
     const caneca = await semearItem({
@@ -468,7 +468,7 @@ test.describe("polimento corrigir — despesa", () => {
       atalhoVenda: false,
       controlaEstoque: true,
       unidade: "un",
-      categoriaCompra: "Argila, esmalte e insumos",
+      categoriaCompra: "Insumo",
       atalhoCompra: true,
     });
 

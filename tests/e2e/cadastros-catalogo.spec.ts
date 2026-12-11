@@ -225,7 +225,7 @@ test.describe("cadastros catalogo — criar, editar, ficha técnica e o efeito n
 // Plano 06-08 (D-20): item se DESATIVA, nunca se apaga. Cada caso semeia os próprios itens com
 // sufixo único ("[e2e] … {sufixo}") e só afirma sobre eles — nenhuma condição global do banco.
 const CATEGORIA_DE_VENDA = "Bebidas e comidas";
-const CATEGORIA_DE_COMPRA = "Argila, esmalte e insumos";
+const CATEGORIA_DE_COMPRA = "Insumo";
 
 async function abrirEdicao(page: Page, nome: string) {
   await linhaDoCatalogo(page, nome).getByRole("button", { name: "Editar" }).click();

@@ -507,7 +507,7 @@ test.describe("financeiro caixa pagamento", () => {
       atalhoVenda: false,
       controlaEstoque: true,
       unidade: "un",
-      categoriaCompra: "Argila, esmalte e insumos",
+      categoriaCompra: "Insumo",
       atalhoCompra: true,
     });
 

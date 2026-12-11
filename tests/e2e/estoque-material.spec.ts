@@ -27,7 +27,7 @@ function sufixoUnico(): string {
   return `${test.info().project.name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-const CATEGORIA_DE_COMPRA = "Argila, esmalte e insumos";
+const CATEGORIA_DE_COMPRA = "Insumo";
 
 // Cartão (< 980px) ou linha da tabela (≥ 980px) — o que estiver visível na largura.
 function cartaoDoItem(page: Page, itemId: string) {
@@ -366,7 +366,8 @@ async function abrirNovoMaterial(page: Page): Promise<Locator> {
 
 async function escolherCategoria(folha: Locator, nome: string) {
   const seletor = folha.getByTestId("novo-material-categoria");
-  const valor = await seletor.locator("option", { hasText: nome }).first().getAttribute("value");
+  // "Insumo · Peças" — com o separador, "Insumo" não casa "Insumos da cafeteria".
+  const valor = await seletor.locator("option", { hasText: `${nome} · ` }).first().getAttribute("value");
   await seletor.selectOption(valor ?? "");
 }
 
