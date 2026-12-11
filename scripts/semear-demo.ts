@@ -1,0 +1,2155 @@
+// Dados de DEMONSTRAÇÃO no banco de desenvolvimento (quick 261210-we2, pedido do Theo de 10/12/2026:
+// "uma versão local do sistema de gestão com bastante dado, como se o negócio estivesse funcionando,
+// principalmente com produção"). Só para a máquina do desenvolvedor:
+//
+//   npm run semear-demo                (banco dev sem dado de uso: semeia)
+//   npm run semear-demo -- --limpar    (apaga os dados de uso com a limpeza geral e semeia de novo)
+//
+// Guarda: antes de qualquer coisa, recusa se o host do `DATABASE_URL` não for `localhost`,
+// `127.0.0.1` ou `::1` (`scripts/demo/banco-local.ts`, com teste). Nunca roda contra produção.
+//
+// `--limpar` roda `db/limpeza/limpeza-geral.sql` — a MESMA limpeza do Roteiro 24 — dentro da mesma
+// transação da semeadura: apaga vendas, despesas, ordens, orçamentos, catálogo (menos os itens do
+// sistema), fornos, agenda, clientes, fornecedores, estoque e lembretes; guarda usuários, categorias,
+// parâmetros, Abertura e Comparador. Os logins avulsos ficam na limpeza; os da demonstração saem pelo
+// nome antes de entrarem de novo. Tudo numa transação: se algo falha, nada muda.
+//
+// Tudo é inventado (o repositório é público): pessoas, clientes, fornecedores, telefones e sites. As
+// datas são relativas a HOJE em Brasília (`hojeEmBrasilia`), então a demonstração "anda" com o
+// calendário: rodar de novo outro dia refaz tudo em volta do novo hoje. Os valores derivados vêm dos
+// módulos puros do sistema — etapas (`etapasIniciais`), custo do estoque (`valorarMovimento`),
+// material da ordem (`materialPrevisto`), datas de turma (`datasDaTurma`), mensalidade
+// (`valorProporcional`, `vencimentoDaMensalidade`).
+//
+// A conta de demonstração é criada (ou tem a senha redefinida) com o hash do próprio sistema; as
+// outras contas do banco local não são tocadas.
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import { Client } from "pg";
+
+import { datasDaTurma, diaDaSemanaDe } from "../lib/agenda/turma";
+import { valorProporcional, vencimentoDaMensalidade } from "../lib/agenda/mensalidade";
+import { gerarHash } from "../lib/auth/senha";
+import { ESTADO_VAZIO, valorarMovimento, type EstadoDoItem, type Movimento } from "../lib/estoque/custo";
+import { areaDoDestino, type DestinoDeSaida } from "../lib/estoque/destinos";
+import { hojeEmBrasilia } from "../lib/financeiro/formato";
+import { somarDias } from "../lib/producao/calendario";
+import {
+  etapasIniciais,
+  type CaminhoOrdem,
+  type EtapaProducao,
+  type StatusOrdem,
+  type TipoOrdem,
+} from "../lib/producao/etapas";
+import { materialPrevisto } from "../lib/producao/material";
+
+import { destinoSemCredenciais, ehBancoLocal } from "./demo/banco-local";
+
+// ---------------------------------------------------------------------------------------------
+// Guarda — antes de qualquer conexão
+// ---------------------------------------------------------------------------------------------
+
+if (existsSync(".env.local")) {
+  process.loadEnvFile(".env.local");
+}
+
+const URL_DO_BANCO = process.env.DATABASE_URL;
+if (!ehBancoLocal(URL_DO_BANCO)) {
+  console.error(
+    `Recusado: o semeador de demonstração só roda contra um banco nesta máquina (localhost, 127.0.0.1 ou ::1).\n` +
+      `  O DATABASE_URL aponta para ${destinoSemCredenciais(URL_DO_BANCO)}.\n` +
+      `  Confira o .env.local (o banco do docker/compose.dev.yml fica em 127.0.0.1:5433). Nada foi feito.`,
+  );
+  process.exit(1);
+}
+
+// Credencial de TESTE LOCAL — só existe no banco de desenvolvimento desta máquina (a guarda acima
+// recusa qualquer outro). Não é senha de ninguém nem de lugar nenhum.
+const EMAIL_DEMO = "demo@amuleto.local";
+const NOME_DEMO = "Demo";
+const SENHA_DEMO = "amuleto-demo-2026";
+
+// Taxa da maquininha usada nas vendas no cartão da demonstração (3,49%).
+const TAXA_CARTAO_PONTOS_BASE = 349;
+
+const USO =
+  "Uso: npm run semear-demo                (banco dev sem dado de uso)\n" +
+  "     npm run semear-demo -- --limpar    (apaga os dados de uso e semeia de novo)";
+
+class Recusa extends Error {}
+
+// ---------------------------------------------------------------------------------------------
+// Utilitários
+// ---------------------------------------------------------------------------------------------
+
+// Sorteio com semente fixa (mulberry32): a mesma demonstração toda vez, relativa a hoje.
+function criarSorteio(semente: number): () => number {
+  let estado = semente >>> 0;
+  return () => {
+    estado = (estado + 0x6d2b79f5) >>> 0;
+    let t = estado;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const sorteio = criarSorteio(20261210);
+function inteiro(min: number, max: number): number {
+  return min + Math.floor(sorteio() * (max - min + 1));
+}
+function chance(p: number): boolean {
+  return sorteio() < p;
+}
+function escolher<T>(lista: readonly T[]): T {
+  return lista[Math.floor(sorteio() * lista.length)];
+}
+
+const HOJE = hojeEmBrasilia(new Date());
+function dia(deslocamento: number): string {
+  return somarDias(HOJE, deslocamento);
+}
+// Um momento em Brasília (sem horário de verão desde 2019: sempre -03:00).
+function momento(data: string, hora: string): string {
+  return `${data}T${hora}:00-03:00`;
+}
+function mesDe(data: string): string {
+  return data.slice(0, 7);
+}
+function primeiroDia(mes: string): string {
+  return `${mes}-01`;
+}
+function mesVizinho(mes: string, delta: number): string {
+  const [ano, m] = mes.split("-").map(Number);
+  const data = new Date(Date.UTC(ano, m - 1 + delta, 1));
+  return `${data.getUTCFullYear()}-${String(data.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+function minimo(a: string, b: string): string {
+  return a < b ? a : b;
+}
+
+type Forma = "dinheiro" | "pix" | "cartao";
+function formaDoBalcao(): Forma {
+  const sorte = sorteio();
+  return sorte < 0.5 ? "pix" : sorte < 0.85 ? "cartao" : "dinheiro";
+}
+
+// ---------------------------------------------------------------------------------------------
+// Conexão, linha do tempo e escritores
+// ---------------------------------------------------------------------------------------------
+
+let cliente: Client;
+let usuarioId = "";
+
+async function linhas<T>(texto: string, parametros: unknown[] = []): Promise<T[]> {
+  const resultado = await cliente.query(texto, parametros);
+  return resultado.rows as T[];
+}
+async function uma<T>(texto: string, parametros: unknown[] = []): Promise<T> {
+  const resultado = await linhas<T>(texto, parametros);
+  if (resultado.length === 0) {
+    throw new Error(`Nenhuma linha devolvida por: ${texto.slice(0, 80)}`);
+  }
+  return resultado[0];
+}
+async function idDe(texto: string, parametros: unknown[] = []): Promise<string> {
+  return (await uma<{ id: string }>(texto, parametros)).id;
+}
+
+// A linha do tempo: documentos, estoque e ordens entram na ordem do calendário, para a numeração
+// (venda nº, ordem nº, movimentação nº) e o custo médio seguirem a história.
+type Tarefa = { quando: string; sequencia: number; executar: () => Promise<void> };
+const tarefas: Tarefa[] = [];
+function agendar(data: string, hora: string, executar: () => Promise<void>): void {
+  tarefas.push({ quando: `${data} ${hora}`, sequencia: tarefas.length, executar });
+}
+async function executarLinhaDoTempo(): Promise<void> {
+  const ordenadas = [...tarefas].sort((a, b) =>
+    a.quando === b.quando ? a.sequencia - b.sequencia : a.quando < b.quando ? -1 : 1,
+  );
+  for (const tarefa of ordenadas) {
+    await tarefa.executar();
+  }
+}
+
+const categorias = new Map<string, { id: string; area: string }>();
+async function carregarCategorias(): Promise<void> {
+  const todas = await linhas<{ id: string; nome: string; area: string }>(
+    "select id, nome, area from categorias",
+  );
+  for (const categoria of todas) {
+    categorias.set(categoria.nome, { id: categoria.id, area: categoria.area });
+  }
+}
+function categoria(nome: string): { id: string; area: string } {
+  const encontrada = categorias.get(nome);
+  if (!encontrada) {
+    throw new Error(`Categoria "${nome}" não existe — o banco está migrado (semente da 0016)?`);
+  }
+  return encontrada;
+}
+
+type LinhaDoDocumento = {
+  descricao: string;
+  categoria: string;
+  quantidade?: number;
+  valorCentavos: number;
+  itemId?: string | null;
+  quantidadeEstoque?: string | null;
+};
+type ParcelaDoDocumento = {
+  vencimento: string;
+  valorCentavos: number;
+  forma: Forma;
+  pagoEm: string | null;
+  rotulo?: string | null;
+};
+type Documento = {
+  tipo: "venda" | "despesa";
+  data: string;
+  hora?: string;
+  pessoaNome?: string | null;
+  clienteId?: string | null;
+  fornecedorId?: string | null;
+  titulo?: string | null;
+  contaFixaId?: string | null;
+  mesReferencia?: string | null;
+  linhas: LinhaDoDocumento[];
+  parcelas: ParcelaDoDocumento[];
+};
+
+// Um documento com linhas e parcelas que somam igual (o gatilho adiado `conferir_soma_*` confere no
+// commit). Venda paga no cartão leva a taxa da maquininha, como o `gravarVenda` grava.
+async function lancarDocumento(doc: Documento): Promise<{ id: string; linhaIds: string[] }> {
+  const somaLinhas = doc.linhas.reduce((soma, linha) => soma + linha.valorCentavos, 0);
+  const somaParcelas = doc.parcelas.reduce((soma, parcela) => soma + parcela.valorCentavos, 0);
+  if (somaLinhas !== somaParcelas || doc.linhas.length === 0 || doc.parcelas.length === 0) {
+    throw new Error(
+      `Documento de ${doc.data} com soma das linhas ${somaLinhas} ≠ parcelas ${somaParcelas}.`,
+    );
+  }
+  const criadoEm = momento(doc.data, doc.hora ?? "10:00");
+  const id = await idDe(
+    `insert into documentos
+       (tipo, data, pessoa_nome, cliente_id, fornecedor_id, titulo, conta_fixa_id, mes_referencia,
+        criado_por, criado_em, atualizado_em)
+     values ($1::tipo_documento, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) returning id`,
+    [
+      doc.tipo,
+      doc.data,
+      doc.pessoaNome ?? null,
+      doc.clienteId ?? null,
+      doc.fornecedorId ?? null,
+      doc.titulo ?? null,
+      doc.contaFixaId ?? null,
+      doc.mesReferencia ?? null,
+      usuarioId,
+      criadoEm,
+    ],
+  );
+  const linhaIds: string[] = [];
+  for (const [ordem, linha] of doc.linhas.entries()) {
+    linhaIds.push(
+      await idDe(
+        `insert into documento_linhas
+           (documento_id, ordem, item_id, descricao, categoria_id, quantidade, quantidade_estoque,
+            valor_centavos, criado_em, atualizado_em)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) returning id`,
+        [
+          id,
+          ordem,
+          linha.itemId ?? null,
+          linha.descricao.slice(0, 160),
+          categoria(linha.categoria).id,
+          linha.quantidade ?? 1,
+          linha.quantidadeEstoque ?? null,
+          linha.valorCentavos,
+          criadoEm,
+        ],
+      ),
+    );
+  }
+  for (const [indice, parcela] of doc.parcelas.entries()) {
+    const taxa =
+      doc.tipo === "venda" && parcela.forma === "cartao" && parcela.pagoEm !== null
+        ? TAXA_CARTAO_PONTOS_BASE
+        : null;
+    await cliente.query(
+      `insert into parcelas
+         (documento_id, numero, vencimento, valor_centavos, forma, pago_em, pago_por, taxa_pontos_base,
+          rotulo, criado_em, atualizado_em)
+       values ($1, $2, $3, $4, $5::forma_pagamento, $6, $7, $8, $9, $10, $10)`,
+      [
+        id,
+        indice + 1,
+        parcela.vencimento,
+        parcela.valorCentavos,
+        parcela.forma,
+        parcela.pagoEm,
+        parcela.pagoEm ? usuarioId : null,
+        taxa,
+        parcela.rotulo ?? null,
+        criadoEm,
+      ],
+    );
+  }
+  contagem.documentos += 1;
+  return { id, linhaIds };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Catálogo, estoque e o livro de movimentações
+// ---------------------------------------------------------------------------------------------
+
+type Item = {
+  id: string;
+  nome: string;
+  precoCentavos: number | null;
+  categoriaVenda: string | null;
+  categoriaCompra: string | null;
+  minimoMilesimos: number;
+  // Material: o fornecedor e o pacote de compra (milésimos e preço).
+  fornecedor?: string;
+  pacoteMilesimos?: number;
+  pacoteCentavos?: number;
+  pacoteTexto?: string;
+  acabando?: boolean;
+};
+const itens = new Map<string, Item>();
+function item(chave: string): Item {
+  const encontrado = itens.get(chave);
+  if (!encontrado) {
+    throw new Error(`Item "${chave}" não foi criado.`);
+  }
+  return encontrado;
+}
+const estados = new Map<string, EstadoDoItem>();
+function saldo(chave: string): number {
+  return (estados.get(item(chave).id) ?? ESTADO_VAZIO).saldoMilesimos;
+}
+
+async function criarItem(
+  chave: string,
+  dados: {
+    nome: string;
+    categoriaVenda?: string;
+    precoCentavos?: number | null;
+    atalhoVenda?: boolean;
+    controlaEstoque?: boolean;
+    unidade?: "un" | "g" | "kg" | "ml" | "l" | "m";
+    categoriaCompra?: string;
+    atalhoCompra?: boolean;
+    minimoMilesimos?: number;
+    observacoes?: string;
+  } & Omit<Partial<Item>, "id" | "nome" | "precoCentavos" | "categoriaVenda" | "categoriaCompra">,
+): Promise<Item> {
+  const id = await idDe(
+    `insert into itens_catalogo
+       (nome, categoria_venda_id, preco_venda_centavos, aparece_na_venda, atalho_venda,
+        controla_estoque, unidade, categoria_compra_id, atalho_compra, estoque_minimo_milesimos,
+        observacoes)
+     values ($1, $2, $3, $4, $5, $6, $7::unidade_estoque, $8, $9, $10, $11) returning id`,
+    [
+      dados.nome,
+      dados.categoriaVenda ? categoria(dados.categoriaVenda).id : null,
+      dados.precoCentavos ?? null,
+      Boolean(dados.categoriaVenda),
+      dados.atalhoVenda ?? false,
+      dados.controlaEstoque ?? false,
+      dados.unidade ?? null,
+      dados.categoriaCompra ? categoria(dados.categoriaCompra).id : null,
+      dados.atalhoCompra ?? false,
+      dados.minimoMilesimos ?? 0,
+      dados.observacoes ?? null,
+    ],
+  );
+  const novo: Item = {
+    id,
+    nome: dados.nome,
+    precoCentavos: dados.precoCentavos ?? null,
+    categoriaVenda: dados.categoriaVenda ?? null,
+    categoriaCompra: dados.categoriaCompra ?? null,
+    minimoMilesimos: dados.minimoMilesimos ?? 0,
+    fornecedor: dados.fornecedor,
+    pacoteMilesimos: dados.pacoteMilesimos,
+    pacoteCentavos: dados.pacoteCentavos,
+    pacoteTexto: dados.pacoteTexto,
+    acabando: dados.acabando,
+  };
+  itens.set(chave, novo);
+  return novo;
+}
+
+type Movimentacao = {
+  chave: string;
+  origem: "venda" | "compra" | "producao" | "manual";
+  tipo: "entrada" | "saida";
+  movimento: Movimento;
+  quando: string;
+  motivo?: "peca_pronta" | null;
+  destino?: DestinoDeSaida | null;
+  area?: string | null;
+  valorInformadoCentavos?: number;
+  documentoId?: string | null;
+  documentoLinhaId?: string | null;
+  encomendaId?: string | null;
+  materialDaOrdem?: "argila" | "esmalte" | null;
+  nota?: string | null;
+};
+
+// A porta única do livro da demonstração: valora pelo módulo puro (`valorarMovimento`, o mesmo do
+// `gravarMovimentacoes`) e grava com o momento da história.
+async function movimentar(m: Movimentacao): Promise<void> {
+  const alvo = item(m.chave);
+  const estado = estados.get(alvo.id) ?? ESTADO_VAZIO;
+  const valorado = valorarMovimento(estado, m.movimento);
+  await cliente.query(
+    `insert into movimentacoes_estoque
+       (item_id, origem, tipo, motivo, destino, area, quantidade_milesimos, valor_centavos,
+        valor_informado_centavos, documento_id, documento_linha_id, encomenda_id, material_da_ordem,
+        nota, registrado_por, criado_em)
+     values ($1, $2::origem_movimentacao, $3::tipo_movimentacao, $4::motivo_movimentacao,
+             $5::destino_saida, $6::area_financeira, $7, $8, $9, $10, $11, $12,
+             $13::material_da_ordem, $14, $15, $16)`,
+    [
+      alvo.id,
+      m.origem,
+      m.tipo,
+      m.motivo ?? null,
+      m.destino ?? null,
+      m.destino ? areaDoDestino(m.destino) : (m.area ?? null),
+      valorado.quantidadeMilesimos,
+      valorado.valorCentavos,
+      m.tipo === "entrada" ? (m.valorInformadoCentavos ?? 0) : null,
+      m.documentoId ?? null,
+      m.documentoLinhaId ?? null,
+      m.encomendaId ?? null,
+      m.materialDaOrdem ?? null,
+      m.nota ? m.nota.slice(0, 160) : null,
+      usuarioId,
+      m.quando,
+    ],
+  );
+  estados.set(alvo.id, valorado.estadoDepois);
+  contagem.movimentacoes += 1;
+}
+
+const fornecedores = new Map<string, { id: string; nome: string }>();
+
+// Uma compra de materiais a um fornecedor: a despesa (com as linhas do estoque) e as entradas.
+// Paga no dia, ou no boleto (a pagar) quando `prazoDias` vem.
+async function comprar(
+  data: string,
+  hora: string,
+  chaveFornecedor: string,
+  compras: { chave: string; pacotes: number }[],
+  prazoDias: number | null = null,
+): Promise<void> {
+  const fornecedor = fornecedores.get(chaveFornecedor);
+  if (!fornecedor) {
+    throw new Error(`Fornecedor "${chaveFornecedor}" não existe.`);
+  }
+  const linhasDaCompra = compras.map((compra) => {
+    const alvo = item(compra.chave);
+    const milesimos = (alvo.pacoteMilesimos ?? 1000) * compra.pacotes;
+    return {
+      compra,
+      alvo,
+      milesimos,
+      valor: (alvo.pacoteCentavos ?? 1000) * compra.pacotes,
+    };
+  });
+  const total = linhasDaCompra.reduce((soma, linha) => soma + linha.valor, 0);
+  const documento = await lancarDocumento({
+    tipo: "despesa",
+    data,
+    hora,
+    pessoaNome: fornecedor.nome,
+    fornecedorId: fornecedor.id,
+    linhas: linhasDaCompra.map((linha) => ({
+      descricao: linha.alvo.nome,
+      categoria: linha.alvo.categoriaCompra ?? "Argila, esmalte e insumos",
+      quantidade: 1,
+      quantidadeEstoque: String(linha.milesimos / 1000),
+      valorCentavos: linha.valor,
+      itemId: linha.alvo.id,
+    })),
+    parcelas:
+      prazoDias === null
+        ? [{ vencimento: data, valorCentavos: total, forma: "pix", pagoEm: data }]
+        : [
+            {
+              vencimento: somarDias(data, prazoDias),
+              valorCentavos: total,
+              forma: "pix",
+              pagoEm: somarDias(data, prazoDias) <= HOJE ? somarDias(data, prazoDias) : null,
+              rotulo: "boleto",
+            },
+          ],
+  });
+  for (const [indice, linha] of linhasDaCompra.entries()) {
+    await movimentar({
+      chave: linha.compra.chave,
+      origem: "compra",
+      tipo: "entrada",
+      movimento: { tipo: "entrada_com_preco", milesimos: linha.milesimos, pagoCentavos: linha.valor },
+      valorInformadoCentavos: linha.valor,
+      documentoId: documento.id,
+      documentoLinhaId: documento.linhaIds[indice],
+      quando: momento(data, hora),
+    });
+  }
+}
+
+// Antes de uma baixa: se o saldo ficaria abaixo do mínimo, a casa compra (um pacote por vez). Os
+// itens "acabando" param de ser repostos nos últimos 12 dias — é o que os deixa abaixo do mínimo hoje.
+async function garantirSaldo(chave: string, precisa: number, data: string): Promise<void> {
+  const alvo = item(chave);
+  if (!alvo.fornecedor || !alvo.pacoteMilesimos) {
+    return;
+  }
+  if (alvo.acabando && data >= dia(-12)) {
+    return;
+  }
+  let pacotes = 0;
+  while (saldo(chave) - precisa + pacotes * alvo.pacoteMilesimos < alvo.minimoMilesimos * 1.2) {
+    pacotes += 1;
+  }
+  if (pacotes > 0) {
+    const prazo = data >= dia(-20) && chance(0.5) ? 28 : null;
+    await comprar(data, "08:30", alvo.fornecedor, [{ chave, pacotes }], prazo);
+  }
+}
+
+async function baixar(
+  chave: string,
+  milesimos: number,
+  data: string,
+  hora: string,
+  destino: DestinoDeSaida,
+  extra: { nota?: string; encomendaId?: string; materialDaOrdem?: "argila" | "esmalte" } = {},
+): Promise<void> {
+  if (milesimos <= 0) {
+    return;
+  }
+  await garantirSaldo(chave, milesimos, data);
+  await movimentar({
+    chave,
+    origem: "manual",
+    tipo: "saida",
+    movimento: { tipo: "saida", milesimos },
+    destino,
+    quando: momento(data, hora),
+    nota: extra.nota ?? null,
+    encomendaId: destino === "encomenda" ? (extra.encomendaId ?? null) : null,
+    materialDaOrdem: destino === "encomenda" ? (extra.materialDaOrdem ?? null) : null,
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Contagem do que foi semeado (o resumo final confere no banco)
+// ---------------------------------------------------------------------------------------------
+
+const contagem = { documentos: 0, movimentacoes: 0 };
+
+// ---------------------------------------------------------------------------------------------
+// 1. Conta, configuração e catálogo
+// ---------------------------------------------------------------------------------------------
+
+async function prepararConta(): Promise<void> {
+  const senhaHash = await gerarHash(SENHA_DEMO);
+  const existente = await linhas<{ id: string }>(
+    "select id from usuarios where lower(email) = lower($1)",
+    [EMAIL_DEMO],
+  );
+  if (existente[0]) {
+    usuarioId = existente[0].id;
+    await cliente.query(
+      "update usuarios set nome = $2, senha_hash = $3, ativo = true where id = $1",
+      [usuarioId, NOME_DEMO, senhaHash],
+    );
+  } else {
+    usuarioId = await idDe(
+      "insert into usuarios (nome, email, senha_hash) values ($1, $2, $3) returning id",
+      [NOME_DEMO, EMAIL_DEMO, senhaHash],
+    );
+  }
+}
+
+async function prepararConfiguracao(): Promise<void> {
+  await cliente.query(
+    `insert into configuracao_financeira (linha_unica, taxa_cartao_pontos_base, saldo_inicial_centavos, data_saldo_inicial)
+     values (true, $1, $2, $3)
+     on conflict (linha_unica) do update
+       set taxa_cartao_pontos_base = excluded.taxa_cartao_pontos_base,
+           saldo_inicial_centavos = excluded.saldo_inicial_centavos,
+           data_saldo_inicial = excluded.data_saldo_inicial`,
+    [TAXA_CARTAO_PONTOS_BASE, 1_500_000, dia(-100)],
+  );
+  // Os itens do sistema que a demonstração cobra precisam de preço (no banco novo nascem sem).
+  const precos: [string, number][] = [
+    ["uso_livre_hora", 3000],
+    ["queima_externa_p", 1500],
+    ["queima_externa_m", 2500],
+    ["queima_externa_g", 4000],
+  ];
+  for (const [chave, centavos] of precos) {
+    await cliente.query(
+      `update itens_catalogo set preco_venda_centavos = $2
+        where chave_do_sistema = $1 and preco_venda_centavos is null`,
+      [chave, centavos],
+    );
+  }
+  const sistema = await linhas<{ chave_do_sistema: string; id: string; nome: string; preco: number | null; categoria: string }>(
+    `select i.chave_do_sistema, i.id, i.nome, i.preco_venda_centavos as preco, c.nome as categoria
+       from itens_catalogo i join categorias c on c.id = i.categoria_venda_id
+      where i.chave_do_sistema is not null`,
+  );
+  for (const linha of sistema) {
+    itens.set(`sistema:${linha.chave_do_sistema}`, {
+      id: linha.id,
+      nome: linha.nome,
+      precoCentavos: linha.preco,
+      categoriaVenda: linha.categoria,
+      categoriaCompra: null,
+      minimoMilesimos: 0,
+    });
+  }
+}
+
+type ChavePeca =
+  | "caneca"
+  | "xicara"
+  | "prato_raso"
+  | "prato_sobremesa"
+  | "cumbuca"
+  | "vaso"
+  | "bowl"
+  | "copo"
+  | "acucareiro"
+  | "travessa"
+  | "moringa"
+  | "incensario"
+  | "biscoito";
+
+type Peca = {
+  nome: string;
+  precoCentavos: number;
+  argilaG: number;
+  esmalteG: number;
+  horas: number;
+  medidas: [number, number, number];
+  custoCentavos: number;
+  categoriaVenda: string;
+  fichaId: string;
+};
+const pecas = new Map<ChavePeca, Peca>();
+function peca(chave: ChavePeca): Peca {
+  const encontrada = pecas.get(chave);
+  if (!encontrada) {
+    throw new Error(`Peça "${chave}" não foi criada.`);
+  }
+  return encontrada;
+}
+
+async function criarFicha(dados: {
+  nome: string;
+  argilaG: number;
+  esmalteG: number;
+  horas: number;
+  medidas: [number, number, number];
+  itemId: string | null;
+  precoPraticadoCentavos: number | null;
+  embalagemCentavos?: number;
+}): Promise<string> {
+  return idDe(
+    `insert into fichas_precificacao
+       (nome, argila_miligramas, esmalte_miligramas, horas_milesimos, largura_mm, profundidade_mm,
+        altura_mm, embalagem_centavos, preco_praticado_centavos, exclusiva, item_catalogo_id, criado_por)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
+    [
+      dados.nome.slice(0, 120),
+      dados.argilaG * 1000,
+      dados.esmalteG * 1000,
+      Math.round(dados.horas * 1000),
+      dados.medidas[0],
+      dados.medidas[1],
+      dados.medidas[2],
+      dados.embalagemCentavos ?? 150,
+      dados.itemId ? null : dados.precoPraticadoCentavos,
+      dados.itemId === null,
+      dados.itemId,
+      usuarioId,
+    ],
+  );
+}
+
+async function criarCatalogo(): Promise<void> {
+  // Peças da casa: aparecem na venda, guardam estoque (1 peça = 1 un) e têm a ficha de linha.
+  const definicoes: [ChavePeca, Omit<Peca, "fichaId">][] = [
+    ["caneca", { nome: "Caneca Cerrado 300 ml", precoCentavos: 9500, argilaG: 420, esmalteG: 55, horas: 0.6, medidas: [90, 90, 105], custoCentavos: 2600, categoriaVenda: "Peças prontas" }],
+    ["xicara", { nome: "Xícara de café com pires", precoCentavos: 8500, argilaG: 380, esmalteG: 50, horas: 0.7, medidas: [120, 120, 70], custoCentavos: 2300, categoriaVenda: "Peças prontas" }],
+    ["prato_raso", { nome: "Prato raso 27 cm", precoCentavos: 12000, argilaG: 900, esmalteG: 90, horas: 0.8, medidas: [270, 270, 30], custoCentavos: 3400, categoriaVenda: "Peças prontas" }],
+    ["prato_sobremesa", { nome: "Prato de sobremesa 20 cm", precoCentavos: 8000, argilaG: 550, esmalteG: 60, horas: 0.5, medidas: [200, 200, 25], custoCentavos: 2100, categoriaVenda: "Peças prontas" }],
+    ["cumbuca", { nome: "Cumbuca 600 ml", precoCentavos: 9000, argilaG: 600, esmalteG: 70, horas: 0.6, medidas: [150, 150, 80], custoCentavos: 2500, categoriaVenda: "Peças prontas" }],
+    ["vaso", { nome: "Vaso Pireneus médio", precoCentavos: 18000, argilaG: 1600, esmalteG: 140, horas: 1.5, medidas: [160, 160, 260], custoCentavos: 5200, categoriaVenda: "Peças prontas" }],
+    ["bowl", { nome: "Bowl grande de servir", precoCentavos: 22000, argilaG: 1800, esmalteG: 160, horas: 1.4, medidas: [300, 300, 110], custoCentavos: 6100, categoriaVenda: "Peças prontas" }],
+    ["copo", { nome: "Copo de cerâmica 250 ml", precoCentavos: 6000, argilaG: 300, esmalteG: 40, horas: 0.4, medidas: [80, 80, 110], custoCentavos: 1600, categoriaVenda: "Peças prontas" }],
+    ["acucareiro", { nome: "Açucareiro com tampa", precoCentavos: 11000, argilaG: 650, esmalteG: 70, horas: 0.9, medidas: [110, 110, 120], custoCentavos: 3000, categoriaVenda: "Peças prontas" }],
+    ["travessa", { nome: "Travessa oval 35 cm", precoCentavos: 19000, argilaG: 1700, esmalteG: 150, horas: 1.2, medidas: [350, 240, 60], custoCentavos: 5600, categoriaVenda: "Peças prontas" }],
+    ["moringa", { nome: "Moringa com copo", precoCentavos: 26000, argilaG: 2400, esmalteG: 200, horas: 2, medidas: [180, 180, 300], custoCentavos: 7800, categoriaVenda: "Peças prontas" }],
+    ["incensario", { nome: "Incensário Folha", precoCentavos: 4500, argilaG: 150, esmalteG: 0, horas: 0.3, medidas: [120, 60, 20], custoCentavos: 900, categoriaVenda: "Peças prontas" }],
+    ["biscoito", { nome: "Peça para pintar (biscoito)", precoCentavos: 3500, argilaG: 350, esmalteG: 0, horas: 0.4, medidas: [120, 120, 60], custoCentavos: 1100, categoriaVenda: "Peças para pintar" }],
+  ];
+  for (const [chave, definicao] of definicoes) {
+    const novo = await criarItem(`peca:${chave}`, {
+      nome: definicao.nome,
+      categoriaVenda: definicao.categoriaVenda,
+      precoCentavos: definicao.precoCentavos,
+      atalhoVenda: chave === "caneca" || chave === "biscoito",
+      controlaEstoque: true,
+      unidade: "un",
+      categoriaCompra: "Produção da casa",
+      minimoMilesimos: chave === "caneca" ? 10000 : chave === "biscoito" ? 15000 : 0,
+    });
+    const fichaId = await criarFicha({
+      nome: definicao.nome,
+      argilaG: definicao.argilaG,
+      esmalteG: definicao.esmalteG,
+      horas: definicao.horas,
+      medidas: definicao.medidas,
+      itemId: novo.id,
+      precoPraticadoCentavos: null,
+    });
+    pecas.set(chave, { ...definicao, fichaId });
+  }
+
+  // Cafeteria: vendidos no balcão, sem estoque.
+  const cafe: [string, string, number][] = [
+    ["cafe_coado", "Café coado", 900],
+    ["espresso", "Espresso", 700],
+    ["cappuccino", "Cappuccino", 1400],
+    ["pao_de_queijo", "Pão de queijo (porção)", 1200],
+    ["bolo_mandioca", "Bolo de mandioca (fatia)", 1200],
+    ["suco_caja", "Suco de cajá", 1100],
+    ["cha_capim", "Chá de capim-santo", 900],
+    ["empadao", "Empadão goiano (fatia)", 1800],
+    ["agua", "Água com gás", 600],
+  ];
+  for (const [chave, nome, preco] of cafe) {
+    await criarItem(`cafe:${chave}`, {
+      nome,
+      categoriaVenda: "Bebidas e comidas",
+      precoCentavos: preco,
+      atalhoVenda: ["cafe_coado", "espresso", "cappuccino", "pao_de_queijo"].includes(chave),
+    });
+  }
+
+  // Loja: revenda com estoque.
+  await criarItem("loja:caderno", {
+    nome: "Caderno de croqui A5", categoriaVenda: "Materiais e papelaria", precoCentavos: 4500,
+    controlaEstoque: true, unidade: "un", categoriaCompra: "Mercadoria para revenda", minimoMilesimos: 5000,
+    fornecedor: "embalagens", pacoteMilesimos: 20000, pacoteCentavos: 42000,
+  });
+  await criarItem("loja:avental", {
+    nome: "Avental de lona", categoriaVenda: "Materiais e papelaria", precoCentavos: 8900,
+    controlaEstoque: true, unidade: "un", categoriaCompra: "Mercadoria para revenda", minimoMilesimos: 3000,
+    fornecedor: "ferramentas", pacoteMilesimos: 10000, pacoteCentavos: 39000,
+  });
+  await criarItem("loja:kit_pinceis", {
+    nome: "Kit de pincéis para cerâmica", categoriaVenda: "Materiais e papelaria", precoCentavos: 6500,
+    controlaEstoque: true, unidade: "un", categoriaCompra: "Mercadoria para revenda", minimoMilesimos: 4000,
+    fornecedor: "ferramentas", pacoteMilesimos: 12000, pacoteCentavos: 38400,
+  });
+
+  // Materiais: só estoque.
+  const materiais: [string, Parameters<typeof criarItem>[1]][] = [
+    ["argila", { nome: "Argila de alta temperatura (grês)", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 60000, fornecedor: "ceramica", pacoteMilesimos: 100000, pacoteCentavos: 52000, atalhoCompra: true }],
+    ["porcelana", { nome: "Massa de porcelana", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 20000, fornecedor: "ceramica", pacoteMilesimos: 40000, pacoteCentavos: 38000 }],
+    ["esm_cobalto", { nome: "Esmalte azul cobalto", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 2000, fornecedor: "esmaltes", pacoteMilesimos: 5000, pacoteCentavos: 41000 }],
+    ["esm_celadon", { nome: "Esmalte celadon", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 2000, fornecedor: "esmaltes", pacoteMilesimos: 5000, pacoteCentavos: 36000, acabando: true }],
+    ["esm_branco", { nome: "Esmalte branco acetinado", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 3000, fornecedor: "esmaltes", pacoteMilesimos: 10000, pacoteCentavos: 59000 }],
+    ["esm_mel", { nome: "Esmalte mel", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 2000, fornecedor: "esmaltes", pacoteMilesimos: 5000, pacoteCentavos: 33000 }],
+    ["oxido", { nome: "Óxido de ferro vermelho", unidade: "g", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 500000, fornecedor: "esmaltes", pacoteMilesimos: 1000000, pacoteCentavos: 8500 }],
+    ["cone", { nome: "Cone pirométrico 6", unidade: "un", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 20000, fornecedor: "ferramentas", pacoteMilesimos: 50000, pacoteCentavos: 21000, acabando: true }],
+    ["embalagem", { nome: "Papel de seda para embalar peças", unidade: "un", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 100000, fornecedor: "embalagens", pacoteMilesimos: 500000, pacoteCentavos: 9500 }],
+    ["pincel_aula", { nome: "Pincel para aula", unidade: "un", categoriaCompra: "Material de aula", minimoMilesimos: 10000, fornecedor: "ferramentas", pacoteMilesimos: 20000, pacoteCentavos: 24000 }],
+    ["cafe_grao", { nome: "Café em grão (torra média)", unidade: "kg", categoriaCompra: "Insumos da cafeteria", minimoMilesimos: 3000, fornecedor: "torrefacao", pacoteMilesimos: 5000, pacoteCentavos: 42000, atalhoCompra: true }],
+    ["leite", { nome: "Leite integral", unidade: "l", categoriaCompra: "Insumos da cafeteria", minimoMilesimos: 12000, fornecedor: "laticinio", pacoteMilesimos: 24000, pacoteCentavos: 13000, acabando: true }],
+    ["polvilho", { nome: "Polvilho azedo", unidade: "kg", categoriaCompra: "Insumos da cafeteria", minimoMilesimos: 5000, fornecedor: "laticinio", pacoteMilesimos: 10000, pacoteCentavos: 12000 }],
+    ["queijo", { nome: "Queijo meia-cura", unidade: "kg", categoriaCompra: "Insumos da cafeteria", minimoMilesimos: 2000, fornecedor: "laticinio", pacoteMilesimos: 4000, pacoteCentavos: 22000 }],
+  ];
+  for (const [chave, dados] of materiais) {
+    await criarItem(`mat:${chave}`, { ...dados, controlaEstoque: true });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 2. Fornecedores e logins (sem senha nenhuma — só onde entrar e com quê)
+// ---------------------------------------------------------------------------------------------
+
+async function criarFornecedores(): Promise<void> {
+  const lista: [string, Record<string, string | null> & { nome: string; area: string }][] = [
+    ["ceramica", { nome: "Cerâmica Brasil Insumos", vende: "Argilas, massas de porcelana e engobes", area: "pecas", cidade: "Entrega em Pirenópolis às quintas", whatsapp: "(62) 9 0000-1101", contato: "Rose (vendas)", site: "https://loja.ceramicabrasil.exemplo.com.br", login: "cnpj da casa", prazo: "Boleto 28 dias; pix com 3% de desconto", obs: "Pedido mínimo de 100 kg para frete grátis.\nArgila grês chega em sacos de 25 kg." }],
+    ["esmaltes", { nome: "Esmaltes Minas Cores", vende: "Esmaltes de alta temperatura, óxidos e corantes", area: "pecas", cidade: "Envia por transportadora (5 a 7 dias)", whatsapp: "(31) 9 0000-2202", contato: "Gustavo", site: "https://minascores.exemplo.com.br/loja", login: "email da casa", prazo: "Pix ou cartão em até 3x", obs: "Tabela nova todo mês de março." }],
+    ["torrefacao", { nome: "Torrefação Serra dos Pireneus", vende: "Café especial em grão, torra média e clara", area: "cafeteria", cidade: "Entrega em mãos às terças", whatsapp: "(62) 9 0000-3303", contato: "Seu Antônio", site: null, login: null, prazo: "Pix na entrega", obs: "Pedir até segunda à noite." }],
+    ["laticinio", { nome: "Laticínio Vale das Almas", vende: "Leite, queijo meia-cura, polvilho e manteiga", area: "cafeteria", cidade: "Entrega diária até 9h", whatsapp: "(62) 9 0000-4404", contato: "Dona Cida", site: null, login: null, prazo: "Acerto quinzenal", obs: null }],
+    ["embalagens", { nome: "Embalagens Goiânia Papel", vende: "Papel de seda, caixas, sacolas e papelaria", area: "loja", cidade: "Retirada em Anápolis ou frete", whatsapp: "(62) 9 0000-5505", contato: "Marcos", site: "https://goianiapapel.exemplo.com.br", login: "cnpj da casa", prazo: "Boleto 21 dias", obs: null }],
+    ["ferramentas", { nome: "Ferramentas do Ceramista", vende: "Ferramentas, pincéis, cones e placas de forno", area: "pecas", cidade: "Correios", whatsapp: "(11) 9 0000-6606", contato: null, site: "https://ferramentasdoceramista.exemplo.com.br", login: "email do ateliê", prazo: "Cartão ou pix", obs: "Cupom de frete para pedidos acima de R$ 300." }],
+    ["manutencao", { nome: "Elétrica Pirenópolis — fornos", vende: "Manutenção de forno elétrico, resistências e termopares", area: "geral", cidade: "Atende na cidade", whatsapp: "(62) 9 0000-7707", contato: "Júnior", site: null, login: null, prazo: "Pix depois do serviço", obs: "Troca de resistência leva um dia." }],
+  ];
+  for (const [chave, dados] of lista) {
+    const id = await idDe(
+      `insert into fornecedores
+         (nome, vende, area, cidade_entrega, whatsapp, pessoa_contato, site, login, pagamento_prazo,
+          observacoes, criado_por, atualizado_por)
+       values ($1, $2, $3::area_financeira, $4, $5, $6, $7, $8, $9, $10, $11, $11) returning id`,
+      [dados.nome, dados.vende, dados.area, dados.cidade, dados.whatsapp, dados.contato, dados.site, dados.login, dados.prazo, dados.obs, usuarioId],
+    );
+    fornecedores.set(chave, { id, nome: dados.nome });
+  }
+}
+
+const LOGINS_DEMO: [string, string | null, string | null][] = [
+  ["Nota fiscal de serviço (prefeitura)", "https://nfse.exemplo.gov.br", "cnpj da casa"],
+  ["Banco — conta da empresa", "https://banco.exemplo.com.br/empresas", "agência e conta"],
+  ["Maquininha de cartão", "https://portal.maquininha.exemplo.com.br", "email da casa"],
+  ["Contabilidade online", "https://contabil.exemplo.com.br", "email do Theo"],
+  ["Domínio e e-mail", "https://registro.exemplo.br", "cpf do titular"],
+];
+
+async function criarLogins(): Promise<void> {
+  await cliente.query("delete from logins_avulsos where nome = any($1::text[])", [
+    LOGINS_DEMO.map(([nome]) => nome),
+  ]);
+  for (const [nome, site, login] of LOGINS_DEMO) {
+    await cliente.query(
+      `insert into logins_avulsos (nome, site, login, criado_por, atualizado_por)
+       values ($1, $2, $3, $4, $4)`,
+      [nome, site, login, usuarioId],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 3. Estoque de partida (antes da janela de três meses)
+// ---------------------------------------------------------------------------------------------
+
+function estoqueDePartida(): void {
+  agendar(dia(-95), "09:00", async () => {
+    const prontas: [ChavePeca, number][] = [
+      ["caneca", 14], ["xicara", 6], ["prato_raso", 8], ["prato_sobremesa", 8], ["cumbuca", 10],
+      ["vaso", 4], ["bowl", 3], ["copo", 12], ["incensario", 20], ["biscoito", 25], ["acucareiro", 3],
+    ];
+    for (const [chave, quantidade] of prontas) {
+      await movimentar({
+        chave: `peca:${chave}`,
+        origem: "manual",
+        tipo: "entrada",
+        motivo: "peca_pronta",
+        movimento: { tipo: "entrada_com_preco", milesimos: quantidade * 1000, pagoCentavos: peca(chave).custoCentavos * quantidade },
+        valorInformadoCentavos: peca(chave).custoCentavos * quantidade,
+        nota: "Peças feitas antes do sistema",
+        quando: momento(dia(-95), "09:00"),
+      });
+    }
+  });
+  agendar(dia(-93), "09:00", () => comprar(dia(-93), "09:00", "ceramica", [{ chave: "mat:argila", pacotes: 2 }, { chave: "mat:porcelana", pacotes: 1 }]));
+  agendar(dia(-93), "09:30", () =>
+    comprar(dia(-93), "09:30", "esmaltes", [
+      { chave: "mat:esm_cobalto", pacotes: 1 }, { chave: "mat:esm_celadon", pacotes: 1 },
+      { chave: "mat:esm_branco", pacotes: 1 }, { chave: "mat:esm_mel", pacotes: 1 }, { chave: "mat:oxido", pacotes: 1 },
+    ]),
+  );
+  agendar(dia(-92), "09:00", () =>
+    comprar(dia(-92), "09:00", "ferramentas", [
+      { chave: "mat:cone", pacotes: 1 }, { chave: "mat:pincel_aula", pacotes: 1 },
+      { chave: "loja:avental", pacotes: 1 }, { chave: "loja:kit_pinceis", pacotes: 1 },
+    ]),
+  );
+  agendar(dia(-92), "10:00", () => comprar(dia(-92), "10:00", "embalagens", [{ chave: "mat:embalagem", pacotes: 1 }, { chave: "loja:caderno", pacotes: 1 }]));
+  agendar(dia(-92), "11:00", () => comprar(dia(-92), "11:00", "torrefacao", [{ chave: "mat:cafe_grao", pacotes: 1 }]));
+  agendar(dia(-92), "11:30", () =>
+    comprar(dia(-92), "11:30", "laticinio", [{ chave: "mat:leite", pacotes: 1 }, { chave: "mat:polvilho", pacotes: 1 }, { chave: "mat:queijo", pacotes: 1 }]),
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// 4. PRODUÇÃO — ordens, etapas, peças, material e o que foi para o estoque
+// ---------------------------------------------------------------------------------------------
+
+const ESMALTE_DA_COR: Record<string, string> = {
+  "Azul cobalto": "mat:esm_cobalto",
+  Celadon: "mat:esm_celadon",
+  "Branco acetinado": "mat:esm_branco",
+  Mel: "mat:esm_mel",
+  "Terra de Pirenópolis": "mat:esm_mel",
+  Ferrugem: "mat:esm_mel",
+  "Verde musgo": "mat:esm_celadon",
+  "Cinza areia": "mat:esm_branco",
+  "Preto fosco": "mat:esm_cobalto",
+};
+
+type PecaDaOrdem = {
+  peca: ChavePeca;
+  quantidade: number;
+  aMais?: number;
+  cor?: string;
+  personalizacao?: string;
+  perdidas?: number;
+  precoCentavos?: number;
+};
+
+type OrdemDemo = {
+  nome: string;
+  tipo: TipoOrdem;
+  caminho?: CaminhoOrdem;
+  status: StatusOrdem;
+  // Ativa/cancelada liberada: o dia do início (deslocamento). Concluída: calculado de `concluida`.
+  inicio?: number;
+  feitas?: number;
+  atraso?: number;
+  passaram?: number;
+  concluida?: number;
+  cancelada?: number;
+  cliente?: string;
+  entrega?: number;
+  pecas: PecaDaOrdem[];
+  // A ordem veio de um orçamento aprovado: data do orçamento, aprovação e plano de pagamento.
+  orcamento?: { data: number; aprovado: number; plano: "sinal" | "avista" | "3x"; frete?: number; observacoes?: string };
+};
+
+const ORDENS: OrdemDemo[] = [
+  // --- Aguardando o sinal (orçamento aprovado, cliente ainda não pagou) ---
+  { nome: "Jogo de jantar — Pousada Flor do Ipê", tipo: "encomenda", status: "aguardando_sinal", cliente: "Pousada Flor do Ipê", entrega: 45,
+    orcamento: { data: -10, aprovado: -7, plano: "sinal", frete: 8000, observacoes: "Entrega na pousada, Rua do Bonfim. Embalar cada prato em papel de seda." },
+    pecas: [{ peca: "prato_raso", quantidade: 24, aMais: 3, cor: "Terra de Pirenópolis" }, { peca: "prato_sobremesa", quantidade: 24, aMais: 3, cor: "Terra de Pirenópolis" }, { peca: "cumbuca", quantidade: 24, aMais: 2, cor: "Branco acetinado" }] },
+  { nome: "Canecas do casamento — Lúcia e Rafael", tipo: "encomenda", status: "aguardando_sinal", cliente: "Lúcia Andrade", entrega: 50,
+    orcamento: { data: -6, aprovado: -4, plano: "sinal" },
+    pecas: [{ peca: "caneca", quantidade: 60, aMais: 6, cor: "Celadon", personalizacao: "Iniciais L & R e a data no fundo" }] },
+  { nome: "Xícaras — Café da Cavalhada", tipo: "encomenda", status: "aguardando_sinal", cliente: "Café da Cavalhada", entrega: 40,
+    orcamento: { data: -3, aprovado: -1, plano: "avista" },
+    pecas: [{ peca: "xicara", quantidade: 30, aMais: 3, cor: "Preto fosco", personalizacao: "Logo do café carimbado no pires" }] },
+
+  // --- Encomendas em andamento ---
+  { nome: "Pratos do Restaurante Pireneus", tipo: "encomenda", status: "ativa", inicio: -34, feitas: 4, atraso: 2, cliente: "Restaurante Pireneus", entrega: -2,
+    orcamento: { data: -40, aprovado: -35, plano: "sinal" },
+    pecas: [{ peca: "prato_raso", quantidade: 40, aMais: 4, cor: "Cinza areia" }, { peca: "prato_sobremesa", quantidade: 20, aMais: 2, cor: "Cinza areia" }] },
+  { nome: "Vasos da recepção — Hotel Casa Grande", tipo: "encomenda", status: "ativa", inicio: -22, feitas: 2, cliente: "Hotel Casa Grande", entrega: 12,
+    orcamento: { data: -27, aprovado: -23, plano: "sinal", frete: 5000 },
+    pecas: [{ peca: "vaso", quantidade: 6, aMais: 1, cor: "Azul cobalto" }] },
+  { nome: "Bowls para o Empório Goiano", tipo: "encomenda", status: "ativa", inicio: -8, feitas: 1, cliente: "Empório Goiano", entrega: 26,
+    pecas: [{ peca: "bowl", quantidade: 15, aMais: 2, cor: "Mel" }] },
+  { nome: "Moringas de presente — Dra. Helena", tipo: "encomenda", status: "ativa", inicio: -28, feitas: 3, atraso: 1, cliente: "Helena Vasconcelos", entrega: 3,
+    orcamento: { data: -33, aprovado: -29, plano: "avista" },
+    pecas: [{ peca: "moringa", quantidade: 4, aMais: 1, cor: "Verde musgo", personalizacao: "Nome de cada filha no copo" }] },
+  { nome: "Kit café da manhã — Ana Beatriz", tipo: "encomenda", status: "ativa", inicio: -3, feitas: 0, cliente: "Ana Beatriz Moura", entrega: 30,
+    pecas: [{ peca: "caneca", quantidade: 2, cor: "Celadon" }, { peca: "prato_sobremesa", quantidade: 2, cor: "Celadon" }, { peca: "acucareiro", quantidade: 1, cor: "Celadon" }] },
+  { nome: "Travessas — Buffet Sabor do Cerrado", tipo: "encomenda", status: "ativa", inicio: -40, feitas: 5, atraso: 3, cliente: "Buffet Sabor do Cerrado", entrega: -5,
+    orcamento: { data: -48, aprovado: -42, plano: "3x", frete: 6000 },
+    pecas: [{ peca: "travessa", quantidade: 8, aMais: 1, cor: "Branco acetinado" }] },
+  { nome: "Incensários — Loja Alma Zen", tipo: "encomenda", caminho: "biscoito", status: "ativa", inicio: -23, feitas: 3, cliente: "Loja Alma Zen", entrega: 4,
+    pecas: [{ peca: "incensario", quantidade: 50, aMais: 5 }] },
+  { nome: "Copos do Bar do Largo", tipo: "encomenda", status: "ativa", inicio: -15, feitas: 1, passaram: 20, cliente: "Bar do Largo da Matriz", entrega: 20,
+    pecas: [{ peca: "copo", quantidade: 36, aMais: 4, cor: "Ferrugem", personalizacao: "Carimbo do bar na lateral" }] },
+  { nome: "Cumbucas de açaí — Point da Matriz", tipo: "encomenda", status: "ativa", inicio: -45, feitas: 2, atraso: 4, cliente: "Point da Matriz", entrega: -10,
+    pecas: [{ peca: "cumbuca", quantidade: 20, aMais: 2, cor: "Azul cobalto" }] },
+
+  // --- Produção da casa em andamento ---
+  { nome: "Fornada de canecas Cerrado — dezembro", tipo: "casa", status: "ativa", inicio: -6, feitas: 1, pecas: [{ peca: "caneca", quantidade: 40, aMais: 4, cor: "Celadon" }] },
+  { nome: "Pratos de sobremesa para a loja", tipo: "casa", status: "ativa", inicio: -23, feitas: 2, pecas: [{ peca: "prato_sobremesa", quantidade: 24, aMais: 2, cor: "Mel" }] },
+  { nome: "Xícaras com pires — estoque de verão", tipo: "casa", status: "ativa", inicio: -24, feitas: 3, passaram: 12, pecas: [{ peca: "xicara", quantidade: 30, aMais: 3, cor: "Branco acetinado" }] },
+  { nome: "Vasos Pireneus — coleção de Natal", tipo: "casa", status: "ativa", inicio: -30, feitas: 4, pecas: [{ peca: "vaso", quantidade: 10, aMais: 1, cor: "Azul cobalto" }, { peca: "vaso", quantidade: 6, cor: "Ferrugem" }] },
+  { nome: "Incensários Folha — fornada de biscoito", tipo: "casa", caminho: "biscoito", status: "ativa", inicio: -2, feitas: 0, pecas: [{ peca: "incensario", quantidade: 60, aMais: 6 }] },
+  { nome: "Copos para o café da casa", tipo: "casa", status: "ativa", inicio: -50, feitas: 2, atraso: 5, pecas: [{ peca: "copo", quantidade: 24, aMais: 2, cor: "Terra de Pirenópolis" }] },
+  { nome: "Açucareiros com tampa", tipo: "casa", status: "ativa", inicio: -27, feitas: 4, pecas: [{ peca: "acucareiro", quantidade: 12, aMais: 2, cor: "Celadon" }] },
+  { nome: "Peças para pintar — oficinas de dezembro", tipo: "casa", caminho: "biscoito", status: "ativa", inicio: -22, feitas: 3, pecas: [{ peca: "biscoito", quantidade: 30, aMais: 3 }] },
+  { nome: "Travessas e bowls — vitrine de verão", tipo: "casa", status: "ativa", inicio: -12, feitas: 1, passaram: 5, pecas: [{ peca: "travessa", quantidade: 4, cor: "Mel" }, { peca: "bowl", quantidade: 6, aMais: 1, cor: "Verde musgo" }] },
+
+  // --- Concluídas ---
+  { nome: "Canecas Cerrado — novembro", tipo: "casa", status: "concluida", concluida: -12, atraso: 2, pecas: [{ peca: "caneca", quantidade: 36, aMais: 4, perdidas: 3, cor: "Celadon" }] },
+  { nome: "Pratos rasos — reposição da loja", tipo: "casa", status: "concluida", concluida: -30, pecas: [{ peca: "prato_raso", quantidade: 20, aMais: 2, perdidas: 1, cor: "Cinza areia" }] },
+  { nome: "Bowls grandes — feira de Pirenópolis", tipo: "casa", status: "concluida", concluida: -55, atraso: 3, pecas: [{ peca: "bowl", quantidade: 12, perdidas: 2, cor: "Mel" }, { peca: "cumbuca", quantidade: 16, aMais: 2, perdidas: 1, cor: "Azul cobalto" }] },
+  { nome: "Canecas — Café da Cavalhada (1º pedido)", tipo: "encomenda", status: "concluida", concluida: -20, atraso: 3, cliente: "Café da Cavalhada", entrega: -18,
+    orcamento: { data: -62, aprovado: -57, plano: "sinal" },
+    pecas: [{ peca: "caneca", quantidade: 24, aMais: 2, perdidas: 1, cor: "Preto fosco", personalizacao: "Logo do café" }] },
+  { nome: "Jogo de mesa — Família Siqueira", tipo: "encomenda", status: "concluida", concluida: -8, atraso: 2, cliente: "Marta Siqueira", entrega: -6,
+    orcamento: { data: -50, aprovado: -45, plano: "avista" },
+    pecas: [{ peca: "prato_raso", quantidade: 6, aMais: 1, perdidas: 0, cor: "Verde musgo" }, { peca: "cumbuca", quantidade: 6, perdidas: 1, cor: "Verde musgo" }] },
+  { nome: "Peças para pintar — oficinas de outubro", tipo: "casa", caminho: "biscoito", status: "concluida", concluida: -60, atraso: 1, pecas: [{ peca: "biscoito", quantidade: 40, perdidas: 2 }] },
+  { nome: "Xícaras — reposição de outubro", tipo: "casa", status: "concluida", concluida: -40, atraso: 1, pecas: [{ peca: "xicara", quantidade: 18, aMais: 2, perdidas: 2, cor: "Branco acetinado" }] },
+
+  // --- Canceladas ---
+  { nome: "Luminárias — Arquiteta Paula", tipo: "encomenda", status: "cancelada", cancelada: -15, cliente: "Paula Rezende Arquitetura", entrega: 20,
+    pecas: [{ peca: "vaso", quantidade: 5, cor: "Branco acetinado", personalizacao: "Furo lateral para o fio" }] },
+  { nome: "Teste de esmalte ferrugem", tipo: "casa", status: "cancelada", inicio: -35, feitas: 2, cancelada: -12, pecas: [{ peca: "cumbuca", quantidade: 8, cor: "Ferrugem" }] },
+];
+
+// As datas reais em que as etapas foram marcadas: a soma dos previstos a partir do início, com o
+// atraso espalhado pelas etapas — nunca depois de hoje e nunca decrescendo.
+function datasDasFeitas(inicio: string, caminho: CaminhoOrdem, feitas: number, atraso: number): { etapa: EtapaProducao; feitaEm: string }[] {
+  const etapas = etapasIniciais(caminho);
+  const resultado: { etapa: EtapaProducao; feitaEm: string }[] = [];
+  let corrente = inicio;
+  for (let indice = 0; indice < feitas; indice += 1) {
+    const extra = Math.round((atraso * (indice + 1)) / feitas) - Math.round((atraso * indice) / feitas);
+    corrente = minimo(somarDias(corrente, etapas[indice].diasPrevistos + extra), HOJE);
+    resultado.push({ etapa: etapas[indice].etapa, feitaEm: corrente });
+  }
+  return resultado;
+}
+
+function totalPrevisto(caminho: CaminhoOrdem): number {
+  return etapasIniciais(caminho).reduce((soma, etapa) => soma + etapa.diasPrevistos, 0);
+}
+
+let contadorOrcamento = { ano: 0, ultimo: 0 };
+async function proximoSequencial(ano: number): Promise<number> {
+  const linha = await uma<{ ultimo_numero: number }>(
+    `insert into contadores_orcamento (ano, ultimo_numero) values ($1, 1)
+     on conflict (ano) do update set ultimo_numero = contadores_orcamento.ultimo_numero + 1
+     returning ultimo_numero`,
+    [ano],
+  );
+  contadorOrcamento = { ano, ultimo: linha.ultimo_numero };
+  return linha.ultimo_numero;
+}
+
+function snapshotDe(linhasDoOrcamento: { nome: string; preco: number; horas: number }[], congeladoEm: string): string {
+  return JSON.stringify({
+    linhas: linhasDoOrcamento.map((linha) => ({
+      nome: linha.nome,
+      custoCentavos: Math.round(linha.preco * 0.38),
+      minimoCentavos: Math.round(linha.preco * 0.8),
+      zeroCentavos: Math.round(linha.preco * 0.55),
+      horasMilesimos: Math.round(linha.horas * 1000),
+      quantasCabem: { biscoito: 30, esmalte: 22 },
+    })),
+    impostoETaxaPontosBase: 949,
+    parametrosEstimados: 0,
+    congeladoEm,
+  });
+}
+
+async function criarOrcamento(dados: {
+  status: "rascunho" | "enviado" | "aprovado" | "recusado";
+  cliente: string;
+  titulo: string;
+  data: string;
+  entrega: string;
+  plano: "sinal" | "avista" | "3x";
+  frete?: number;
+  observacoes?: string;
+  linhas: { fichaId: string; nome: string; quantidade: number; preco: number; horas: number; cor?: string; personalizacao?: string }[];
+  documentoId?: string | null;
+  ordemId?: string | null;
+}): Promise<string> {
+  const ano = Number(dados.data.slice(0, 4));
+  const sequencial = await proximoSequencial(ano);
+  const congelado = dados.status === "rascunho" ? null : momento(dados.data, "17:00");
+  const id = await idDe(
+    `insert into orcamentos
+       (ano, sequencial, status, cliente_nome, titulo, data, entrega_prevista, plano, frete_centavos,
+        observacoes, congelado_em, snapshot, documento_id, encomenda_id, criado_por, criado_em, atualizado_em)
+     values ($1, $2, $3::status_orcamento, $4, $5, $6, $7, $8::plano_pagamento_orcamento, $9, $10, $11,
+             $12::jsonb, $13, $14, $15, $16, $16) returning id`,
+    [
+      ano,
+      sequencial,
+      dados.status,
+      dados.cliente,
+      dados.titulo.slice(0, 160),
+      dados.data,
+      dados.entrega,
+      dados.plano,
+      dados.frete ?? 0,
+      dados.observacoes ?? null,
+      congelado,
+      congelado ? snapshotDe(dados.linhas, new Date(congelado).toISOString()) : null,
+      dados.documentoId ?? null,
+      dados.ordemId ?? null,
+      usuarioId,
+      momento(dados.data, "15:00"),
+    ],
+  );
+  for (const [ordem, linha] of dados.linhas.entries()) {
+    await cliente.query(
+      `insert into orcamento_linhas (orcamento_id, ficha_id, quantidade, preco_unitario_centavos, cor, personalizacao, ordem)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, linha.fichaId, linha.quantidade, linha.preco, linha.cor ?? null, linha.personalizacao ?? null, ordem],
+    );
+  }
+  return id;
+}
+
+// As parcelas da venda de uma encomenda pelo plano do orçamento: o sinal (ou a 1ª) vence na
+// aprovação e é pago no dia do início; o resto vence na entrega (no 3x, a cada 30 dias).
+function parcelasDoPlano(
+  plano: "sinal" | "avista" | "3x",
+  total: number,
+  aprovado: string,
+  entrega: string,
+  pagamentos: { sinal: string | null; resto: string | null },
+): ParcelaDoDocumento[] {
+  if (plano === "avista") {
+    return [{ vencimento: aprovado, valorCentavos: total, forma: "pix", pagoEm: pagamentos.sinal }];
+  }
+  if (plano === "sinal") {
+    const sinal = Math.round(total / 2);
+    return [
+      { vencimento: aprovado, valorCentavos: sinal, forma: "pix", pagoEm: pagamentos.sinal, rotulo: "sinal" },
+      { vencimento: entrega, valorCentavos: total - sinal, forma: "pix", pagoEm: pagamentos.resto },
+    ];
+  }
+  const terco = Math.floor(total / 3);
+  const vencimentos = [aprovado, somarDias(aprovado, 30), somarDias(aprovado, 60)];
+  return vencimentos.map((vencimento, indice) => ({
+    vencimento,
+    valorCentavos: indice === 2 ? total - 2 * terco : terco,
+    forma: "cartao" as Forma,
+    pagoEm:
+      indice === 0
+        ? pagamentos.sinal
+        : pagamentos.resto ?? (pagamentos.sinal && vencimento <= HOJE ? vencimento : null),
+  }));
+}
+
+type OrdemCriada = { id: string; nome: string; spec: OrdemDemo; inicio: string | null; feitas: { etapa: EtapaProducao; feitaEm: string }[]; caminho: CaminhoOrdem; fichas: string[] };
+
+async function inserirOrdem(spec: OrdemDemo, inicio: string | null, feitas: { etapa: EtapaProducao; feitaEm: string }[], fichas: string[], criadaEm: string): Promise<string> {
+  const caminho = spec.caminho ?? "completo";
+  const concluidaEm = spec.status === "concluida" ? feitas[feitas.length - 1].feitaEm : null;
+  const canceladaEm = spec.status === "cancelada" && spec.cancelada !== undefined ? momento(dia(spec.cancelada), "16:00") : null;
+  const faltou = spec.pecas.some((p) => (p.perdidas ?? 0) > (p.aMais ?? 0));
+  const id = await idDe(
+    `insert into ordens_producao
+       (tipo, caminho, status, nome, cliente_nome, entrega_prometida, inicio, concluida_em, entrega_parcial,
+        cancelada_em, cancelada_por, criado_por, criado_em, atualizado_em)
+     values ($1::tipo_ordem, $2::caminho_ordem, $3::status_ordem, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
+     returning id`,
+    [
+      spec.tipo,
+      caminho,
+      spec.status,
+      spec.nome,
+      spec.tipo === "encomenda" ? (spec.cliente ?? null) : null,
+      spec.entrega !== undefined ? dia(spec.entrega) : null,
+      inicio,
+      concluidaEm,
+      spec.status === "concluida" && spec.tipo === "encomenda" && faltou,
+      canceladaEm,
+      canceladaEm ? usuarioId : null,
+      usuarioId,
+      criadaEm,
+    ],
+  );
+  const mapaFeitas = new Map(feitas.map((feita) => [feita.etapa, feita.feitaEm]));
+  const atual = etapasIniciais(caminho).find((etapa) => !mapaFeitas.has(etapa.etapa));
+  for (const etapa of etapasIniciais(caminho)) {
+    await cliente.query(
+      `insert into ordem_etapas (ordem_id, etapa, posicao, dias_previstos, feita_em, passaram)
+       values ($1, $2::etapa_producao, $3, $4, $5, $6)`,
+      [
+        id,
+        etapa.etapa,
+        etapa.posicao,
+        etapa.diasPrevistos,
+        mapaFeitas.get(etapa.etapa) ?? null,
+        spec.status === "ativa" && etapa.etapa === atual?.etapa ? (spec.passaram ?? null) : null,
+      ],
+    );
+  }
+  for (const [posicao, linha] of spec.pecas.entries()) {
+    const feitasDaPeca = linha.quantidade + (linha.aMais ?? 0);
+    let conclusao: { perdidas: number; destino: "estoque" | "sem_destino" | null; paraEstoque: number; semDestino: number } | null = null;
+    if (spec.status === "concluida") {
+      const perdidas = linha.perdidas ?? 0;
+      const sobra = spec.tipo === "casa" ? feitasDaPeca - perdidas : Math.max(0, (linha.aMais ?? 0) - perdidas);
+      conclusao = { perdidas, destino: sobra > 0 ? "estoque" : null, paraEstoque: sobra, semDestino: 0 };
+    }
+    await cliente.query(
+      `insert into ordem_pecas
+         (ordem_id, posicao, ficha_id, descricao, quantidade, a_mais, cor, personalizacao, perdidas,
+          destino_extras, para_estoque, sem_destino)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::destino_extras, $11, $12)`,
+      [
+        id,
+        posicao,
+        fichas[posicao],
+        peca(linha.peca).nome,
+        linha.quantidade,
+        linha.aMais ?? 0,
+        linha.cor ?? null,
+        linha.personalizacao ?? null,
+        conclusao?.perdidas ?? null,
+        conclusao?.destino ?? null,
+        conclusao?.paraEstoque ?? null,
+        conclusao?.semDestino ?? null,
+      ],
+    );
+  }
+  return id;
+}
+
+// O material da ordem sai do estoque pela ordem (destino "encomenda", com a ordem e qual material):
+// a argila quando a produção começa/termina, o esmalte quando a esmaltação termina.
+function agendarMaterialDaOrdem(criada: OrdemCriada): void {
+  const { spec, caminho, feitas, inicio } = criada;
+  if (!inicio) {
+    return;
+  }
+  const previsto = materialPrevisto(
+    spec.pecas.map((linha) => ({
+      quantidade: linha.quantidade,
+      aMais: linha.aMais ?? 0,
+      ficha: { argilaMiligramas: peca(linha.peca).argilaG * 1000, esmalteMiligramas: peca(linha.peca).esmalteG * 1000 },
+    })),
+    caminho,
+  );
+  const usaPorcelana = spec.pecas.some((linha) => linha.peca === "xicara");
+  const argila = usaPorcelana ? "mat:porcelana" : "mat:argila";
+  const fimDaProducao = feitas.find((feita) => feita.etapa === "producao")?.feitaEm;
+  // Em produção ainda: baixou ~60% no dia seguinte ao início. Produção feita: baixou tudo.
+  const diaArgila = minimo(somarDias(inicio, 1), HOJE);
+  const parteArgila = fimDaProducao ? 1 : 0.6;
+  agendar(diaArgila, "08:00", async () => {
+    if (spec.status === "cancelada" && spec.cancelada !== undefined && diaArgila > dia(spec.cancelada)) {
+      return;
+    }
+    await baixar(argila, Math.round((previsto.argilaMg * parteArgila) / 1000), diaArgila, "08:00", "encomenda", {
+      encomendaId: criada.id, materialDaOrdem: "argila", nota: criada.nome,
+    });
+  });
+  const fimDaEsmaltacao = feitas.find((feita) => feita.etapa === "esmaltacao")?.feitaEm;
+  if (fimDaEsmaltacao && previsto.esmalteMg > 0) {
+    // Um esmalte por cor das peças, na proporção das gramas de cada peça.
+    for (const linha of spec.pecas) {
+      const esmalte = ESMALTE_DA_COR[linha.cor ?? "Branco acetinado"] ?? "mat:esm_branco";
+      const mg = peca(linha.peca).esmalteG * 1000 * (linha.quantidade + (linha.aMais ?? 0));
+      agendar(fimDaEsmaltacao, "11:00", () =>
+        baixar(esmalte, Math.round(mg / 1000), fimDaEsmaltacao, "11:00", "encomenda", {
+          encomendaId: criada.id, materialDaOrdem: "esmalte", nota: criada.nome,
+        }),
+      );
+    }
+  }
+}
+
+async function criarOrdens(): Promise<void> {
+  const criadas: OrdemCriada[] = [];
+  for (const spec of ORDENS) {
+    const caminho = spec.caminho ?? "completo";
+    let inicio: string | null = null;
+    let feitas: { etapa: EtapaProducao; feitaEm: string }[] = [];
+    if (spec.status === "concluida") {
+      const concluida = dia(spec.concluida ?? -10);
+      inicio = somarDias(concluida, -(totalPrevisto(caminho) + (spec.atraso ?? 0)));
+      feitas = datasDasFeitas(inicio, caminho, etapasIniciais(caminho).length, spec.atraso ?? 0);
+    } else if (spec.inicio !== undefined) {
+      inicio = dia(spec.inicio);
+      feitas = datasDasFeitas(inicio, caminho, spec.feitas ?? 0, spec.atraso ?? 0);
+    }
+    const criadaNoDia = spec.orcamento ? dia(spec.orcamento.aprovado) : (inicio ?? dia((spec.cancelada ?? -1) - 10));
+    const criada: OrdemCriada = { id: "", nome: spec.nome, spec, inicio, feitas, caminho, fichas: [] };
+    criadas.push(criada);
+
+    agendar(criadaNoDia, "10:00", async () => {
+      // Encomenda vinda de orçamento: uma ficha exclusiva por peça (com o preço combinado).
+      const fichas: string[] = [];
+      for (const linha of spec.pecas) {
+        const base = peca(linha.peca);
+        if (spec.orcamento) {
+          fichas.push(
+            await criarFicha({
+              nome: `${base.nome} — ${spec.cliente ?? spec.nome}`,
+              argilaG: base.argilaG,
+              esmalteG: base.esmalteG,
+              horas: base.horas + (linha.personalizacao ? 0.2 : 0),
+              medidas: base.medidas,
+              itemId: null,
+              precoPraticadoCentavos: linha.precoCentavos ?? base.precoCentavos + (linha.personalizacao ? 1500 : 0),
+            }),
+          );
+        } else {
+          fichas.push(base.fichaId);
+        }
+      }
+      criada.fichas = fichas;
+      criada.id = await inserirOrdem(spec, inicio, feitas, fichas, momento(criadaNoDia, "10:00"));
+
+      if (spec.orcamento) {
+        const orc = spec.orcamento;
+        const aprovado = dia(orc.aprovado);
+        const entrega = dia(spec.entrega ?? 30);
+        const linhasDoOrc = spec.pecas.map((linha, indice) => {
+          const base = peca(linha.peca);
+          return {
+            fichaId: fichas[indice],
+            nome: `${base.nome} — ${spec.cliente ?? spec.nome}`,
+            quantidade: linha.quantidade,
+            preco: linha.precoCentavos ?? base.precoCentavos + (linha.personalizacao ? 1500 : 0),
+            horas: base.horas,
+            cor: linha.cor,
+            personalizacao: linha.personalizacao,
+          };
+        });
+        const total = linhasDoOrc.reduce((soma, linha) => soma + linha.quantidade * linha.preco, 0) + (orc.frete ?? 0);
+        const pagouSinal = spec.status !== "aguardando_sinal" ? inicio : null;
+        const pagouResto = spec.status === "concluida" ? feitas[feitas.length - 1].feitaEm : null;
+        const venda = await lancarDocumento({
+          tipo: "venda",
+          data: aprovado,
+          hora: "10:05",
+          pessoaNome: spec.cliente ?? null,
+          linhas: [
+            ...linhasDoOrc.map((linha) => ({
+              descricao: linha.nome,
+              categoria: "Encomendas",
+              quantidade: linha.quantidade,
+              valorCentavos: linha.quantidade * linha.preco,
+            })),
+            ...(orc.frete ? [{ descricao: "Frete e entrega", categoria: "Encomendas", valorCentavos: orc.frete }] : []),
+          ],
+          parcelas: parcelasDoPlano(orc.plano, total, aprovado, entrega, { sinal: pagouSinal, resto: pagouResto }),
+        });
+        await criarOrcamento({
+          status: "aprovado",
+          cliente: spec.cliente ?? spec.nome,
+          titulo: spec.nome,
+          data: dia(orc.data),
+          entrega,
+          plano: orc.plano,
+          frete: orc.frete,
+          observacoes: orc.observacoes,
+          linhas: linhasDoOrc,
+          documentoId: venda.id,
+          ordemId: criada.id,
+        });
+      }
+    });
+
+    // Concluída: o que sobrou para o estoque entra pela Produção, no dia da conclusão.
+    if (spec.status === "concluida") {
+      const concluidaEm = feitas[feitas.length - 1].feitaEm;
+      agendar(concluidaEm, "17:30", async () => {
+        for (const linha of spec.pecas) {
+          const feitasDaPeca = linha.quantidade + (linha.aMais ?? 0);
+          const perdidas = linha.perdidas ?? 0;
+          const paraEstoque = spec.tipo === "casa" ? feitasDaPeca - perdidas : Math.max(0, (linha.aMais ?? 0) - perdidas);
+          if (paraEstoque <= 0) {
+            continue;
+          }
+          const custo = peca(linha.peca).custoCentavos * paraEstoque;
+          await movimentar({
+            chave: `peca:${linha.peca}`,
+            origem: "producao",
+            tipo: "entrada",
+            movimento: { tipo: "entrada_com_preco", milesimos: paraEstoque * 1000, pagoCentavos: custo },
+            valorInformadoCentavos: custo,
+            encomendaId: criada.id,
+            nota: spec.nome,
+            quando: momento(concluidaEm, "17:30"),
+          });
+        }
+      });
+    }
+  }
+  for (const criada of criadas) {
+    agendarMaterialDaOrdem(criada);
+  }
+}
+
+// Orçamentos que não viraram ordem: rascunhos, enviados esperando resposta e recusados.
+function agendarOrcamentosSoltos(): void {
+  const soltos: { status: "rascunho" | "enviado" | "recusado"; cliente: string; titulo: string; data: number; entrega: number; plano: "sinal" | "avista" | "3x"; pecas: PecaDaOrdem[]; observacoes?: string }[] = [
+    { status: "enviado", cliente: "Restaurante Santa Dica", titulo: "Pratos e cumbucas — Restaurante Santa Dica", data: -5, entrega: 40, plano: "sinal", pecas: [{ peca: "prato_raso", quantidade: 30, cor: "Ferrugem" }, { peca: "cumbuca", quantidade: 30, cor: "Ferrugem" }] },
+    { status: "enviado", cliente: "Camila Torres", titulo: "Lembrancinhas de batizado", data: -2, entrega: 35, plano: "avista", pecas: [{ peca: "incensario", quantidade: 40, personalizacao: "Nome do bebê e a data" }] },
+    { status: "enviado", cliente: "Pousada Recanto do Rio", titulo: "Canecas para os quartos", data: -9, entrega: 45, plano: "3x", pecas: [{ peca: "caneca", quantidade: 24, cor: "Verde musgo" }, { peca: "acucareiro", quantidade: 12, cor: "Verde musgo" }], observacoes: "Cliente pediu para ver amostra da cor antes." },
+    { status: "rascunho", cliente: "Coletivo Arte no Cerrado", titulo: "Vasos para exposição", data: -1, entrega: 60, plano: "sinal", pecas: [{ peca: "vaso", quantidade: 12, cor: "Preto fosco" }] },
+    { status: "rascunho", cliente: "Rodrigo Prado", titulo: "Jogo de café para presente", data: 0, entrega: 30, plano: "avista", pecas: [{ peca: "xicara", quantidade: 6, cor: "Azul cobalto" }, { peca: "acucareiro", quantidade: 1, cor: "Azul cobalto" }] },
+    { status: "recusado", cliente: "Hamburgueria do Lago", titulo: "Pratos rasos personalizados", data: -30, entrega: 15, plano: "sinal", pecas: [{ peca: "prato_raso", quantidade: 50, personalizacao: "Logo em relevo" }] },
+    { status: "recusado", cliente: "Fernanda Lopes", titulo: "Moringa sob medida", data: -18, entrega: 25, plano: "avista", pecas: [{ peca: "moringa", quantidade: 1, cor: "Celadon" }] },
+  ];
+  for (const solto of soltos) {
+    agendar(dia(solto.data), "15:00", async () => {
+      await criarOrcamento({
+        status: solto.status,
+        cliente: solto.cliente,
+        titulo: solto.titulo,
+        data: dia(solto.data),
+        entrega: dia(solto.entrega),
+        plano: solto.plano,
+        observacoes: solto.observacoes,
+        linhas: solto.pecas.map((linha) => {
+          const base = peca(linha.peca);
+          return {
+            fichaId: base.fichaId,
+            nome: base.nome,
+            quantidade: linha.quantidade,
+            preco: base.precoCentavos + (linha.personalizacao ? 1500 : 0),
+            horas: base.horas,
+            cor: linha.cor,
+            personalizacao: linha.personalizacao,
+          };
+        }),
+      });
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 5. Fornos e queimas
+// ---------------------------------------------------------------------------------------------
+
+async function criarQueimas(): Promise<void> {
+  const grande = await idDe(
+    "insert into fornos (nome, descricao, limite) values ($1, $2, 100) returning id",
+    ["Forno elétrico grande", "Elétrico 200 litros, 1280 °C — queimas de biscoito e esmalte da casa"],
+  );
+  const raku = await idDe(
+    "insert into fornos (nome, descricao, limite) values ($1, $2, 40) returning id",
+    ["Forno a gás (raku)", "Raku e queimas de esmalte ao ar livre, no quintal"],
+  );
+  const pequeno = await idDe(
+    "insert into fornos (nome, descricao, limite) values ($1, $2, 60) returning id",
+    ["Forno pequeno de testes", "Elétrico 50 litros — provas de esmalte e ouro"],
+  );
+
+  const inserir = async (fornoId: string, tipo: "biscoito" | "esmalte" | "ouro", data: string, hora: string, observacoes: string | null = null) =>
+    idDe(
+      `insert into queimas (forno_id, tipo, ocorrida_em, registrado_por, observacoes, criado_em, atualizado_em)
+       values ($1, $2::tipo_queima, $3, $4, $5, $3, $3) returning id`,
+      [fornoId, tipo, momento(data, hora), usuarioId, observacoes],
+    );
+
+  // Forno grande: segundas e quintas, biscoito e esmalte alternados, desde ~6 meses; manutenção há 75 dias.
+  let antesDaManutencao = 0;
+  let alterna = 0;
+  const grandes: { id: string; data: string; tipo: "biscoito" | "esmalte" }[] = [];
+  for (let deslocamento = -180; deslocamento <= 0; deslocamento += 1) {
+    const data = dia(deslocamento);
+    const semana = diaDaSemanaDe(data);
+    if (semana !== 1 && semana !== 4) {
+      continue;
+    }
+    if (deslocamento === 0) {
+      continue;
+    }
+    const tipo = alterna % 2 === 0 ? "biscoito" : "esmalte";
+    alterna += 1;
+    const observacao = chance(0.12) ? escolher(["Subiu devagar até 600 °C por causa da umidade.", "Duas peças coladas na placa — passar mais alumina.", "Cone 6 dobrou certinho.", "Queimou com peças de alunas."]) : null;
+    const id = await inserir(grande, tipo, data, "07:30", observacao);
+    grandes.push({ id, data, tipo });
+    if (deslocamento < -75) {
+      antesDaManutencao += 1;
+    }
+    // O livro do estoque começa com a janela de três meses (antes disso não havia sistema).
+    if (deslocamento >= -90) {
+      agendar(data, "07:20", () => baixar("mat:cone", 1000, data, "07:20", "atelie", { nota: `Queima de ${tipo} — forno grande` }));
+    }
+  }
+  await cliente.query(
+    `insert into manutencoes (forno_id, ocorrida_em, responsavel, observacoes, queimas_acumuladas, registrado_por)
+     values ($1, $2, $3, $4, $5, $6)`,
+    [grande, momento(dia(-75), "14:00"), "Júnior (Elétrica Pirenópolis)", "Troca das resistências do fundo e do termopar.", antesDaManutencao, usuarioId],
+  );
+  agendar(dia(-75), "15:00", async () => {
+    const fornecedor = fornecedores.get("manutencao");
+    await lancarDocumento({
+      tipo: "despesa", data: dia(-75), hora: "15:00", pessoaNome: fornecedor?.nome ?? null, fornecedorId: fornecedor?.id ?? null,
+      linhas: [{ descricao: "Manutenção do forno grande (resistências e termopar)", categoria: "Ferramentas e utensílios", valorCentavos: 145000 }],
+      parcelas: [{ vencimento: dia(-75), valorCentavos: 145000, forma: "pix", pagoEm: dia(-75) }],
+    });
+  });
+
+  // Raku: sábados, desde ~8 meses, sem manutenção — perto do limite de 40.
+  for (let deslocamento = -240; deslocamento < 0; deslocamento += 7) {
+    const data = dia(deslocamento);
+    const sabado = somarDias(data, (6 - diaDaSemanaDe(data) + 7) % 7);
+    if (sabado >= HOJE) {
+      break;
+    }
+    await inserir(raku, "esmalte", sabado, "15:00", chance(0.2) ? "Raku com a turma de sábado." : null);
+  }
+
+  // Pequeno: provas a cada ~10 dias, com algumas de ouro.
+  for (let deslocamento = -90; deslocamento < 0; deslocamento += 10) {
+    const data = dia(deslocamento);
+    await inserir(pequeno, chance(0.35) ? "ouro" : "esmalte", data, "16:00", chance(0.3) ? "Prova do esmalte ferrugem novo." : null);
+  }
+
+  // Contagens das queimas do forno grande dos últimos ~60 dias (P/M/G da casa e de fora).
+  const clientesDeFora = await linhas<{ id: string; nome: string }>("select id, nome from clientes order by nome limit 6");
+  const recentes = grandes.filter((queima) => queima.data >= dia(-60));
+  for (const [indice, queima] of recentes.entries()) {
+    if (indice === recentes.length - 1) {
+      continue; // a última ainda não foi contada
+    }
+    const externasP = chance(0.6) ? inteiro(2, 12) : 0;
+    const externasM = chance(0.5) ? inteiro(1, 6) : 0;
+    const externasG = chance(0.25) ? inteiro(1, 3) : 0;
+    await cliente.query(
+      `insert into queima_contagens
+         (queima_id, internas_p, internas_m, internas_g, externas_p, externas_m, externas_g, saiu_cheio, contado_por, criado_em, atualizado_em)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)`,
+      [queima.id, inteiro(20, 60), inteiro(8, 25), inteiro(0, 6), externasP, externasM, externasG, chance(0.8), usuarioId, momento(somarDias(queima.data, 1), "09:00")],
+    );
+    const temExterna = externasP + externasM + externasG > 0;
+    // A maioria das externas já foi cobrada; as das duas últimas semanas ficam "a cobrar".
+    if (temExterna && queima.data < dia(-14) && clientesDeFora.length > 0) {
+      const pessoa = escolher(clientesDeFora);
+      const dataVenda = somarDias(queima.data, 2);
+      agendar(dataVenda, "10:30", async () => {
+        const tamanhos: [string, number][] = [["sistema:queima_externa_p", externasP], ["sistema:queima_externa_m", externasM], ["sistema:queima_externa_g", externasG]];
+        const linhasDaVenda = tamanhos
+          .filter(([, quantidade]) => quantidade > 0)
+          .map(([chave, quantidade]) => ({
+            descricao: item(chave).nome,
+            categoria: item(chave).categoriaVenda ?? "Queima externa",
+            itemId: item(chave).id,
+            quantidade,
+            valorCentavos: quantidade * (item(chave).precoCentavos ?? 1500),
+          }));
+        const total = linhasDaVenda.reduce((soma, linha) => soma + linha.valorCentavos, 0);
+        const venda = await lancarDocumento({
+          tipo: "venda", data: dataVenda, hora: "10:30", pessoaNome: pessoa.nome, clienteId: pessoa.id,
+          linhas: linhasDaVenda,
+          parcelas: [{ vencimento: dataVenda, valorCentavos: total, forma: formaDoBalcao(), pagoEm: dataVenda }],
+        });
+        await cliente.query(
+          `insert into queima_vendas (documento_id, queima_id, quantidade_p, quantidade_m, quantidade_g, lancado_por)
+           values ($1, $2, $3, $4, $5, $6)`,
+          [venda.id, queima.id, externasP, externasM, externasG, usuarioId],
+        );
+      });
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 6. Agenda — turmas, alunas, presenças, oficinas, uso livre e mensalidades
+// ---------------------------------------------------------------------------------------------
+
+const NOMES_DE_CLIENTES = [
+  "Beatriz Fontes", "Clara Medeiros", "Daniela Rocha", "Eduarda Pires", "Flávia Nogueira", "Gabriela Sá",
+  "Heloísa Campos", "Isabela Duarte", "Joana Prates", "Karina Leal", "Larissa Monteiro", "Mariana Vilela",
+  "Natália Brandão", "Olívia Teles", "Patrícia Amaral", "Renata Quintão", "Sofia Bittencourt", "Tatiana Reis",
+  "Valéria Mota", "Pedro Henrique Lacerda", "Tiago Sardinha", "Luana Cerqueira", "Aurora Belém", "Cecília Paranhos",
+];
+
+type TurmaDemo = { id: string; nome: string; diaSemana: number; inicio: string; fim: string; vagas: number; mensalidade: number; vencimento: number; datas: { id: string; data: string; cancelada: boolean }[]; alunos: { clienteId: string; nome: string; entrou: string; saiu: string | null }[] };
+
+async function criarAgenda(): Promise<void> {
+  const clientes: { id: string; nome: string }[] = [];
+  for (const [indice, nome] of NOMES_DE_CLIENTES.entries()) {
+    const id = await idDe(
+      "insert into clientes (nome, telefone, criado_por) values ($1, $2, $3) returning id",
+      [nome, chance(0.85) ? `(62) 9 0000-${String(2000 + indice * 37).padStart(4, "0")}` : null, usuarioId],
+    );
+    clientes.push({ id, nome });
+  }
+
+  const definicoes = [
+    { nome: "Torno — iniciantes", diaSemana: 2, inicio: "19:00", fim: "21:00", vagas: 8, mensalidade: 38000, vencimento: 10, alunos: [0, 1, 2, 3, 4, 5, 6] },
+    { nome: "Modelagem manual", diaSemana: 4, inicio: "14:00", fim: "16:30", vagas: 10, mensalidade: 32000, vencimento: 5, alunos: [7, 8, 9, 10, 11, 12] },
+    { nome: "Torno — intermediário", diaSemana: 6, inicio: "09:00", fim: "12:00", vagas: 6, mensalidade: 45000, vencimento: 10, alunos: [13, 14, 15, 16, 19] },
+  ];
+  const turmas: TurmaDemo[] = [];
+  for (const definicao of definicoes) {
+    const id = await idDe(
+      `insert into turmas (nome, dia_semana, inicio, fim, vagas, mensalidade_centavos, dia_vencimento, publica, criado_por)
+       values ($1, $2, $3, $4, $5, $6, $7, true, $8) returning id`,
+      [definicao.nome, definicao.diaSemana, definicao.inicio, definicao.fim, definicao.vagas, definicao.mensalidade, definicao.vencimento, usuarioId],
+    );
+    const datas = datasDaTurma({ diaDaSemana: definicao.diaSemana, aPartirDe: dia(-84), semanas: 16 });
+    const turma: TurmaDemo = { id, nome: definicao.nome, diaSemana: definicao.diaSemana, inicio: definicao.inicio, fim: definicao.fim, vagas: definicao.vagas, mensalidade: definicao.mensalidade, vencimento: definicao.vencimento, datas: [], alunos: [] };
+    for (const data of datas) {
+      // Uma aula da modelagem foi cancelada (falta de energia) há duas semanas.
+      const cancelada = definicao.diaSemana === 4 && data >= dia(-17) && data < dia(-10);
+      const eventoId = await idDe(
+        `insert into eventos (tipo, data, inicio, fim, turma_id, vagas, publico, cancelado_em, cancelado_por, criado_por)
+         values ('turma', $1, $2, $3, $4, $5, true, $6, $7, $8) returning id`,
+        [data, definicao.inicio, definicao.fim, id, definicao.vagas, cancelada ? momento(somarDias(data, -1), "18:00") : null, cancelada ? usuarioId : null, usuarioId],
+      );
+      turma.datas.push({ id: eventoId, data, cancelada });
+    }
+    for (const [posicao, indice] of definicao.alunos.entries()) {
+      // A maioria entrou antes da janela; uma entrou no meio do mês passado; uma saiu há três semanas.
+      const entrou = posicao === definicao.alunos.length - 1 ? dia(-40) : dia(-120);
+      const saiu = posicao === 1 && definicao.diaSemana === 2 ? dia(-21) : null;
+      await cliente.query(
+        "insert into turma_alunos (turma_id, cliente_id, entrou_em, saiu_em) values ($1, $2, $3, $4)",
+        [id, clientes[indice].id, entrou, saiu],
+      );
+      turma.alunos.push({ clienteId: clientes[indice].id, nome: clientes[indice].nome, entrou, saiu });
+    }
+    turmas.push(turma);
+  }
+
+  // Inscrições de aluno em cada data (do dia em que entrou até sair), com presença nas que passaram.
+  const comDireito: { clienteId: string; turma: TurmaDemo }[] = [];
+  for (const turma of turmas) {
+    for (const data of turma.datas) {
+      if (data.cancelada) {
+        continue;
+      }
+      for (const aluno of turma.alunos) {
+        if (data.data < aluno.entrou || (aluno.saiu && data.data > aluno.saiu)) {
+          continue;
+        }
+        let presenca: "veio" | "faltou" | null = null;
+        let direito = false;
+        if (data.data < HOJE) {
+          presenca = chance(0.86) ? "veio" : "faltou";
+          direito = presenca === "faltou" && chance(0.6);
+          if (direito) {
+            comDireito.push({ clienteId: aluno.clienteId, turma });
+          }
+        }
+        await cliente.query(
+          `insert into inscricoes (evento_id, cliente_id, tipo, presenca, direito_a_repor, criado_por)
+           values ($1, $2, 'aluno', $3::presenca, $4, $5)`,
+          [data.id, aluno.clienteId, presenca, direito, usuarioId],
+        );
+      }
+    }
+  }
+  // Duas reposições marcadas em datas futuras de outra turma.
+  for (const reposicao of comDireito.slice(0, 2)) {
+    const outra = turmas.find((turma) => turma.id !== reposicao.turma.id && !turma.alunos.some((aluno) => aluno.clienteId === reposicao.clienteId));
+    const data = outra?.datas.find((candidata) => candidata.data > HOJE && !candidata.cancelada);
+    if (data) {
+      await cliente.query(
+        `insert into inscricoes (evento_id, cliente_id, tipo, criado_por) values ($1, $2, 'reposicao', $3)
+         on conflict (evento_id, cliente_id) do nothing`,
+        [data.id, reposicao.clienteId, usuarioId],
+      );
+    }
+  }
+  // Aulas experimentais: uma paga semana passada, uma marcada para a próxima.
+  const torno = turmas[0];
+  const experimentalPassada = torno.datas.filter((data) => data.data < HOJE).at(-1);
+  const experimentalFutura = torno.datas.find((data) => data.data > HOJE);
+  if (experimentalPassada) {
+    const pessoa = clientes[20];
+    const inscricaoId = await idDe(
+      `insert into inscricoes (evento_id, cliente_id, tipo, presenca, cobrar, valor_centavos, criado_por)
+       values ($1, $2, 'experimental', 'veio', true, 8000, $3) returning id`,
+      [experimentalPassada.id, pessoa.id, usuarioId],
+    );
+    agendar(experimentalPassada.data, "21:00", async () => {
+      const venda = await lancarDocumento({
+        tipo: "venda", data: experimentalPassada.data, hora: "21:00", pessoaNome: pessoa.nome, clienteId: pessoa.id,
+        linhas: [{ descricao: "Aula experimental — Torno", categoria: "Aulas e oficinas", valorCentavos: 8000 }],
+        parcelas: [{ vencimento: experimentalPassada.data, valorCentavos: 8000, forma: "pix", pagoEm: experimentalPassada.data }],
+      });
+      await cliente.query("update inscricoes set documento_id = $1 where id = $2", [venda.id, inscricaoId]);
+    });
+  }
+  if (experimentalFutura) {
+    await cliente.query(
+      `insert into inscricoes (evento_id, cliente_id, tipo, criado_por) values ($1, $2, 'experimental', $3)`,
+      [experimentalFutura.id, clientes[21].id, usuarioId],
+    );
+  }
+
+  // Oficinas avulsas: uma que já aconteceu (paga), duas por vir (parte paga).
+  const oficinas = [
+    { titulo: "Oficina de pintura em peças de biscoito", data: dia(-13), inicio: "14:00", fim: "17:00", vagas: 10, preco: 12000, inscritas: [3, 8, 10, 17, 18, 21, 22, 23], pagas: 8, presencas: true },
+    { titulo: "Oficina de Natal: enfeites de cerâmica", data: dia(3), inicio: "15:00", fim: "18:00", vagas: 8, preco: 15000, inscritas: [0, 5, 9, 12, 17, 22], pagas: 4, presencas: false },
+    { titulo: "Raku ao ar livre", data: dia(10), inicio: "09:00", fim: "13:00", vagas: 6, preco: 22000, inscritas: [13, 14, 23, 19], pagas: 1, presencas: false },
+  ];
+  for (const oficina of oficinas) {
+    const eventoId = await idDe(
+      `insert into eventos (tipo, data, inicio, fim, titulo, vagas, preco_centavos, publico, criado_por)
+       values ('avulsa', $1, $2, $3, $4, $5, $6, true, $7) returning id`,
+      [oficina.data, oficina.inicio, oficina.fim, oficina.titulo, oficina.vagas, oficina.preco, usuarioId],
+    );
+    for (const [posicao, indice] of oficina.inscritas.entries()) {
+      const pessoa = clientes[indice];
+      const inscricaoId = await idDe(
+        `insert into inscricoes (evento_id, cliente_id, tipo, presenca, cobrar, valor_centavos, criado_por)
+         values ($1, $2, 'oficina', $3::presenca, true, $4, $5) returning id`,
+        [eventoId, pessoa.id, oficina.presencas ? (chance(0.9) ? "veio" : "faltou") : null, oficina.preco, usuarioId],
+      );
+      if (posicao < oficina.pagas) {
+        const pagoEm = minimo(somarDias(oficina.data, -inteiro(1, 9)), HOJE);
+        agendar(pagoEm, "12:00", async () => {
+          const venda = await lancarDocumento({
+            tipo: "venda", data: pagoEm, hora: "12:00", pessoaNome: pessoa.nome, clienteId: pessoa.id,
+            linhas: [{ descricao: `${oficina.titulo}`, categoria: item("sistema:inscricao_oficina").categoriaVenda ?? "Aulas e oficinas", itemId: item("sistema:inscricao_oficina").id, valorCentavos: oficina.preco }],
+            parcelas: [{ vencimento: pagoEm, valorCentavos: oficina.preco, forma: formaDoBalcao(), pagoEm }],
+          });
+          await cliente.query("update inscricoes set documento_id = $1 where id = $2", [venda.id, inscricaoId]);
+        });
+      }
+    }
+    if (oficina.presencas) {
+      // As peças de biscoito pintadas saíram do estoque para a oficina.
+      agendar(oficina.data, "13:30", () => baixar("peca:biscoito", oficina.inscritas.length * 1000, oficina.data, "13:30", "aula", { nota: oficina.titulo }));
+    }
+  }
+
+  // Dia fechado: Natal.
+  await cliente.query(
+    `insert into eventos (tipo, data, titulo, publico, criado_por) values ('fechado', $1, $2, false, $3)`,
+    [`${HOJE.slice(0, 4)}-12-25`, "Natal — ateliê e café fechados", usuarioId],
+  );
+
+  // Uso livre do ateliê: três encerrados (cobrados), uma reserva por vir.
+  const precoHora = item("sistema:uso_livre_hora").precoCentavos ?? 3000;
+  const usos = [
+    { pessoa: clientes[2], data: dia(-20), chegada: "14:00", saida: "17:10", horas: 3 },
+    { pessoa: clientes[14], data: dia(-9), chegada: "09:30", saida: "11:20", horas: 2 },
+    { pessoa: clientes[8], data: dia(-4), chegada: "15:00", saida: "18:00", horas: 3 },
+  ];
+  for (const uso of usos) {
+    const valor = uso.horas * precoHora;
+    const usoId = await idDe(
+      `insert into usos_livres
+         (cliente_id, data, chegada_prevista, horas_previstas, pessoas, estado, chegada, saida, horas_cheias,
+          preco_hora_centavos, valor_centavos, criado_por)
+       values ($1, $2, $3, $4, 1, 'encerrado', $3, $5, $4, $6, $7, $8) returning id`,
+      [uso.pessoa.id, uso.data, uso.chegada, uso.horas, uso.saida, precoHora, valor, usuarioId],
+    );
+    agendar(uso.data, "18:30", async () => {
+      const venda = await lancarDocumento({
+        tipo: "venda", data: uso.data, hora: "18:30", pessoaNome: uso.pessoa.nome, clienteId: uso.pessoa.id,
+        linhas: [{ descricao: item("sistema:uso_livre_hora").nome, categoria: item("sistema:uso_livre_hora").categoriaVenda ?? "Uso do espaço", itemId: item("sistema:uso_livre_hora").id, quantidade: uso.horas, valorCentavos: valor }],
+        parcelas: [{ vencimento: uso.data, valorCentavos: valor, forma: formaDoBalcao(), pagoEm: uso.data }],
+      });
+      await cliente.query("update usos_livres set documento_id = $1 where id = $2", [venda.id, usoId]);
+    });
+  }
+  await cliente.query(
+    `insert into usos_livres (cliente_id, data, chegada_prevista, horas_previstas, pessoas, criado_por)
+     values ($1, $2, '15:00', 2, 2, $3)`,
+    [clientes[16].id, dia(2), usuarioId],
+  );
+
+  // Mensalidades dos últimos dois meses e do mês corrente; as antigas pagas, as do mês em parte.
+  const mesAtual = mesDe(HOJE);
+  for (const turma of turmas) {
+    for (const delta of [-2, -1, 0]) {
+      const mes = mesVizinho(mesAtual, delta);
+      const datasDoMes = turma.datas.filter((data) => mesDe(data.data) === mes && !data.cancelada).map((data) => data.data);
+      for (const aluno of turma.alunos) {
+        if (aluno.saiu && aluno.saiu < primeiroDia(mes)) {
+          continue;
+        }
+        if (aluno.entrou > `${mes}-31`) {
+          continue;
+        }
+        const valor = valorProporcional({ valorCentavos: turma.mensalidade, datasDoMes, entrouEm: aluno.entrou });
+        if (valor.tipo === "nenhuma") {
+          continue;
+        }
+        const vencimento = vencimentoDaMensalidade(turma.vencimento, mes);
+        const mensalidadeId = await idDe(
+          `insert into mensalidades (turma_id, cliente_id, mes, valor_centavos, aulas_restantes, aulas_no_mes, vencimento)
+           values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+          [turma.id, aluno.clienteId, primeiroDia(mes), valor.valorCentavos, valor.tipo === "proporcional" ? valor.restantes : null, valor.tipo === "proporcional" ? valor.noMes : null, vencimento],
+        );
+        const paga = delta === -2 ? true : delta === -1 ? chance(0.88) : vencimento <= HOJE ? chance(0.7) : chance(0.3);
+        if (!paga) {
+          continue;
+        }
+        const pagoEm = minimo(somarDias(vencimento, inteiro(-3, 3)), HOJE);
+        agendar(pagoEm, "19:00", async () => {
+          const venda = await lancarDocumento({
+            tipo: "venda", data: pagoEm, hora: "19:00", pessoaNome: aluno.nome, clienteId: aluno.clienteId,
+            linhas: [{ descricao: `Mensalidade — ${turma.nome}`, categoria: item("sistema:mensalidade").categoriaVenda ?? "Aulas e oficinas", itemId: item("sistema:mensalidade").id, valorCentavos: valor.valorCentavos }],
+            parcelas: [{ vencimento, valorCentavos: valor.valorCentavos, forma: chance(0.7) ? "pix" : "cartao", pagoEm }],
+          });
+          await cliente.query("update mensalidades set documento_id = $1 where id = $2", [venda.id, mensalidadeId]);
+        });
+      }
+    }
+    // Material das aulas que aconteceram: argila e um pouco de esmalte por aula.
+    for (const data of turma.datas) {
+      if (data.cancelada || data.data >= HOJE) {
+        continue;
+      }
+      const argila = turma.nome.startsWith("Torno") ? 6000 : 4000;
+      agendar(data.data, turma.inicio, () => baixar("mat:argila", argila, data.data, turma.inicio, "aula", { nota: turma.nome }));
+      if (chance(0.5)) {
+        agendar(data.data, turma.inicio, () => baixar("mat:esm_branco", 300, data.data, turma.inicio, "aula", { nota: turma.nome }));
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 7. Caixa — o balcão do café e da loja, despesas, contas fixas, a pagar e a receber
+// ---------------------------------------------------------------------------------------------
+
+const ITENS_DO_CAFE = ["cafe_coado", "espresso", "cappuccino", "pao_de_queijo", "bolo_mandioca", "suco_caja", "cha_capim", "empadao", "agua"];
+const PECAS_DO_BALCAO: ChavePeca[] = ["caneca", "xicara", "prato_raso", "prato_sobremesa", "cumbuca", "vaso", "bowl", "copo", "incensario", "acucareiro", "biscoito"];
+const NOMES_DO_BALCAO = ["Turista de Brasília", "Turista de Goiânia", "Seu Joaquim", "Dona Lurdes", "Carla (pousada vizinha)", "Grupo da excursão"];
+
+async function vendaDoBalcao(data: string, hora: string): Promise<void> {
+  const linhasDaVenda: LinhaDoDocumento[] = [];
+  const saidas: { chave: string; quantidade: number; indice: number; area: string }[] = [];
+  const quantos = inteiro(1, 3);
+  for (let n = 0; n < quantos; n += 1) {
+    const sorte = sorteio();
+    if (sorte < 0.62) {
+      const chave = `cafe:${escolher(ITENS_DO_CAFE)}`;
+      const quantidade = inteiro(1, 3);
+      linhasDaVenda.push({ descricao: item(chave).nome, categoria: "Bebidas e comidas", itemId: item(chave).id, quantidade, valorCentavos: quantidade * (item(chave).precoCentavos ?? 900) });
+    } else if (sorte < 0.92) {
+      const chavePeca = escolher(PECAS_DO_BALCAO);
+      const chave = `peca:${chavePeca}`;
+      const quantidade = chance(0.8) ? 1 : 2;
+      if (saldo(chave) < quantidade * 1000 || linhasDaVenda.some((linha) => linha.itemId === item(chave).id)) {
+        continue;
+      }
+      saidas.push({ chave, quantidade, indice: linhasDaVenda.length, area: categoria(peca(chavePeca).categoriaVenda).area });
+      linhasDaVenda.push({ descricao: item(chave).nome, categoria: peca(chavePeca).categoriaVenda, itemId: item(chave).id, quantidade, valorCentavos: quantidade * peca(chavePeca).precoCentavos });
+    } else {
+      const chave = escolher(["loja:caderno", "loja:avental", "loja:kit_pinceis"]);
+      // A revenda é reposta pelo fornecedor quando chega ao mínimo (as peças da casa vêm da Produção).
+      await garantirSaldo(chave, 1000, data);
+      if (saldo(chave) < 1000 || linhasDaVenda.some((linha) => linha.itemId === item(chave).id)) {
+        continue;
+      }
+      saidas.push({ chave, quantidade: 1, indice: linhasDaVenda.length, area: "loja" });
+      linhasDaVenda.push({ descricao: item(chave).nome, categoria: "Materiais e papelaria", itemId: item(chave).id, quantidade: 1, valorCentavos: item(chave).precoCentavos ?? 4500 });
+    }
+  }
+  if (linhasDaVenda.length === 0) {
+    return;
+  }
+  const total = linhasDaVenda.reduce((soma, linha) => soma + linha.valorCentavos, 0);
+  const venda = await lancarDocumento({
+    tipo: "venda", data, hora, pessoaNome: chance(0.15) ? escolher(NOMES_DO_BALCAO) : null,
+    linhas: linhasDaVenda,
+    parcelas: [{ vencimento: data, valorCentavos: total, forma: formaDoBalcao(), pagoEm: data }],
+  });
+  for (const saida of saidas) {
+    await movimentar({
+      chave: saida.chave, origem: "venda", tipo: "saida", movimento: { tipo: "saida", milesimos: saida.quantidade * 1000 },
+      area: saida.area, documentoId: venda.id, documentoLinhaId: venda.linhaIds[saida.indice], quando: momento(data, hora),
+    });
+  }
+}
+
+async function criarCaixa(): Promise<void> {
+  // Balcão: o café abre de quarta a domingo; de 2 a 6 vendas por dia aberto, mais no fim de semana.
+  for (let deslocamento = -90; deslocamento <= 0; deslocamento += 1) {
+    const data = dia(deslocamento);
+    const semana = diaDaSemanaDe(data);
+    if (semana === 1 || semana === 2) {
+      continue;
+    }
+    const vendas = semana === 0 || semana === 6 ? inteiro(4, 7) : inteiro(2, 4);
+    for (let n = 0; n < (deslocamento === 0 ? 2 : vendas); n += 1) {
+      const hora = `${String(inteiro(9, 17)).padStart(2, "0")}:${String(inteiro(0, 59)).padStart(2, "0")}`;
+      agendar(data, hora, () => vendaDoBalcao(data, hora));
+    }
+    // Consumo semanal da cafeteria e embalagens (às quartas).
+    if (semana === 3) {
+      agendar(data, "08:15", () => baixar("mat:cafe_grao", 1800, data, "08:15", "cafeteria", { nota: "Consumo da semana" }));
+      agendar(data, "08:16", () => baixar("mat:leite", 11000, data, "08:16", "cafeteria", { nota: "Consumo da semana" }));
+      agendar(data, "08:17", () => baixar("mat:polvilho", 3000, data, "08:17", "cafeteria", { nota: "Pão de queijo da semana" }));
+      agendar(data, "08:18", () => baixar("mat:queijo", 1500, data, "08:18", "cafeteria", { nota: "Pão de queijo da semana" }));
+      agendar(data, "08:19", () => baixar("mat:embalagem", 45000, data, "08:19", "atelie", { nota: "Embalar peças vendidas" }));
+    }
+  }
+  agendar(dia(-38), "10:00", () => baixar("mat:pincel_aula", 3000, dia(-38), "10:00", "perda", { nota: "Pincéis estragados na oficina" }));
+  agendar(dia(-26), "10:00", () => baixar("mat:oxido", 120000, dia(-26), "10:00", "atelie", { nota: "Teste de esmalte ferrugem" }));
+
+  // Contas fixas, com os lançamentos dos meses da janela.
+  const fixas = [
+    { nome: "Aluguel do casarão", categoria: "Aluguel", valor: 420000, dia: 5 },
+    { nome: "Energia (Equatorial)", categoria: "Água e luz", valor: 68000, dia: 12 },
+    { nome: "Água (Saneago)", categoria: "Água e luz", valor: 14000, dia: 15 },
+    { nome: "Internet fibra", categoria: "Internet e sistemas", valor: 15000, dia: 20 },
+    { nome: "Contabilidade", categoria: "Contabilidade", valor: 55000, dia: 8 },
+    { nome: "Pró-labore dos sócios", categoria: "Pró-labore", valor: 300000, dia: 5 },
+  ];
+  const mesAtual = mesDe(HOJE);
+  for (const fixa of fixas) {
+    const contaId = await idDe(
+      `insert into contas_fixas (nome, categoria_id, valor_esperado_centavos, dia_vencimento) values ($1, $2, $3, $4) returning id`,
+      [fixa.nome, categoria(fixa.categoria).id, fixa.valor, fixa.dia],
+    );
+    for (const delta of [-3, -2, -1, 0]) {
+      const mes = mesVizinho(mesAtual, delta);
+      const vencimento = `${mes}-${String(fixa.dia).padStart(2, "0")}`;
+      if (vencimento < dia(-95)) {
+        continue;
+      }
+      // A conta deste mês da contabilidade ficou para trás (vencida); as que vencem depois de hoje, a pagar.
+      const atrasada = delta === 0 && fixa.categoria === "Contabilidade";
+      const paga = vencimento < HOJE && !atrasada;
+      const valor = fixa.categoria === "Água e luz" ? Math.round(fixa.valor * (0.85 + sorteio() * 0.35)) : fixa.valor;
+      agendar(minimo(vencimento, HOJE), "09:00", () =>
+        lancarDocumento({
+          tipo: "despesa", data: vencimento, hora: "09:00", titulo: fixa.nome, contaFixaId: contaId, mesReferencia: primeiroDia(mes),
+          linhas: [{ descricao: fixa.nome, categoria: fixa.categoria, valorCentavos: valor }],
+          parcelas: [{ vencimento, valorCentavos: valor, forma: fixa.categoria === "Pró-labore" ? "pix" : "pix", pagoEm: paga ? vencimento : null }],
+        }).then(() => undefined),
+      );
+    }
+  }
+
+  // Outras despesas: divulgação mensal, ferramentas, um torno novo parcelado (a pagar).
+  for (const delta of [-2, -1, 0]) {
+    const data = `${mesVizinho(mesAtual, delta)}-03`;
+    if (data > HOJE) {
+      continue;
+    }
+    agendar(data, "11:00", () =>
+      lancarDocumento({
+        tipo: "despesa", data, hora: "11:00", titulo: "Impulsionamento no Instagram",
+        linhas: [{ descricao: "Impulsionamento no Instagram", categoria: "Divulgação", valorCentavos: 15000 }],
+        parcelas: [{ vencimento: data, valorCentavos: 15000, forma: "cartao", pagoEm: data }],
+      }).then(() => undefined),
+    );
+  }
+  agendar(dia(-47), "14:00", () =>
+    lancarDocumento({
+      tipo: "despesa", data: dia(-47), hora: "14:00", pessoaNome: fornecedores.get("ferramentas")?.nome, fornecedorId: fornecedores.get("ferramentas")?.id,
+      linhas: [{ descricao: "Estecas, tornetas e esponjas", categoria: "Ferramentas e utensílios", valorCentavos: 38700 }],
+      parcelas: [{ vencimento: dia(-47), valorCentavos: 38700, forma: "cartao", pagoEm: dia(-47) }],
+    }).then(() => undefined),
+  );
+  agendar(dia(-20), "16:00", () =>
+    lancarDocumento({
+      tipo: "despesa", data: dia(-20), hora: "16:00", titulo: "Torno elétrico novo (3x)",
+      linhas: [{ descricao: "Torno elétrico de 1/2 cv", categoria: "Equipamento e obra", valorCentavos: 690000 }],
+      parcelas: [
+        { vencimento: dia(-20), valorCentavos: 230000, forma: "pix", pagoEm: dia(-20), rotulo: "1/3" },
+        { vencimento: dia(10), valorCentavos: 230000, forma: "pix", pagoEm: null, rotulo: "2/3" },
+        { vencimento: dia(40), valorCentavos: 230000, forma: "pix", pagoEm: null, rotulo: "3/3" },
+      ],
+    }).then(() => undefined),
+  );
+  agendar(dia(-5), "17:00", () =>
+    lancarDocumento({
+      tipo: "despesa", data: dia(-5), hora: "17:00", titulo: "Conserto da máquina de espresso",
+      linhas: [{ descricao: "Troca da borracha do grupo e limpeza", categoria: "Ferramentas e utensílios", valorCentavos: 32000 }],
+      parcelas: [{ vencimento: dia(-2), valorCentavos: 32000, forma: "pix", pagoEm: null, rotulo: "boleto" }],
+    }).then(() => undefined),
+  );
+  // A receber: venda "fiado" para o empório vizinho.
+  agendar(dia(-6), "11:15", async () => {
+    await garantirSaldo("peca:caneca", 6000, dia(-6));
+    const quantidade = Math.min(6, Math.floor(saldo("peca:caneca") / 1000));
+    if (quantidade <= 0) {
+      return;
+    }
+    const valor = quantidade * peca("caneca").precoCentavos;
+    const venda = await lancarDocumento({
+      tipo: "venda", data: dia(-6), hora: "11:15", pessoaNome: "Empório Goiano",
+      linhas: [{ descricao: item("peca:caneca").nome, categoria: "Peças prontas", itemId: item("peca:caneca").id, quantidade, valorCentavos: valor }],
+      parcelas: [{ vencimento: dia(5), valorCentavos: valor, forma: "pix", pagoEm: null, rotulo: "acerto" }],
+    });
+    await movimentar({
+      chave: "peca:caneca", origem: "venda", tipo: "saida", movimento: { tipo: "saida", milesimos: quantidade * 1000 },
+      area: "pecas", documentoId: venda.id, documentoLinhaId: venda.linhaIds[0], quando: momento(dia(-6), "11:15"),
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// 8. Lembretes e anotações da casa
+// ---------------------------------------------------------------------------------------------
+
+async function criarLembretes(): Promise<void> {
+  const lista: { texto: string; para: number | null; meu: boolean; feito?: number }[] = [
+    { texto: "Ligar para a Pousada Flor do Ipê e cobrar o sinal do jogo de jantar", para: 0, meu: true },
+    { texto: "Encomendar esmalte celadon antes de acabar", para: -1, meu: true },
+    { texto: "Separar as peças da oficina de Natal", para: 2, meu: false },
+    { texto: "Pagar a contabilidade (venceu dia 8)", para: -2, meu: true },
+    { texto: "Fotografar os vasos da coleção de Natal para o Instagram", para: 4, meu: false },
+    { texto: "Conferir o termopar do forno grande", para: null, meu: false },
+    { texto: "Trocar o filtro da máquina de espresso", para: -6, meu: true, feito: -5 },
+    { texto: "Entregar as moringas da Dra. Helena", para: 3, meu: true },
+    { texto: "Responder o orçamento do Restaurante Santa Dica", para: 1, meu: false },
+    { texto: "Comprar cones pirométricos", para: -3, meu: false, feito: -10 },
+  ];
+  for (const lembrete of lista) {
+    await cliente.query(
+      `insert into lembretes (texto, para_quando, quem, criado_em, criado_por, feito_em, feito_por)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        lembrete.texto,
+        lembrete.para === null ? null : dia(lembrete.para),
+        lembrete.meu ? usuarioId : null,
+        momento(dia(Math.min(lembrete.para ?? -3, 0) - 2), "09:00"),
+        usuarioId,
+        lembrete.feito !== undefined ? momento(dia(lembrete.feito), "17:00") : null,
+        lembrete.feito !== undefined ? usuarioId : null,
+      ],
+    );
+  }
+  const texto = [
+    "Combinados da casa (dados de demonstração)",
+    "",
+    "- Forno grande: biscoito às segundas, esmalte às quintas. Avisar no grupo antes de abrir.",
+    "- Peças de alunas ficam na prateleira de baixo, com o nome a lápis no fundo.",
+    "- Café: moer só o do dia. Leite chega até as 9h.",
+    "- Encomenda só entra na produção depois do sinal.",
+    "- Fechamento do caixa às 18h, conferir as vendas no cartão.",
+  ].join("\n");
+  await cliente.query(
+    `insert into anotacoes_da_casa (linha_unica, texto, salvo_por) values (true, $1, $2)
+     on conflict (linha_unica) do update set texto = excluded.texto, salvo_por = excluded.salvo_por`,
+    [texto, usuarioId],
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// 9. Fim da história: os itens "acabando" ficam abaixo do mínimo hoje
+// ---------------------------------------------------------------------------------------------
+
+async function deixarAcabando(): Promise<void> {
+  for (const [chave, alvo] of itens) {
+    if (!alvo.acabando) {
+      continue;
+    }
+    const meta = Math.round(alvo.minimoMilesimos * 0.35);
+    const excesso = saldo(chave) - meta;
+    if (excesso > 0) {
+      const destino: DestinoDeSaida = chave === "mat:leite" ? "cafeteria" : "atelie";
+      await movimentar({
+        chave, origem: "manual", tipo: "saida", movimento: { tipo: "saida", milesimos: excesso }, destino,
+        nota: chave === "mat:leite" ? "Consumo do fim de semana" : "Usado no ateliê", quando: momento(dia(-1), "18:00"),
+      });
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Resumo
+// ---------------------------------------------------------------------------------------------
+
+async function resumo(): Promise<void> {
+  const consultas: [string, string][] = [
+    ["Produção — ordens", "select count(*) from ordens_producao"],
+    ["  aguardando o sinal", "select count(*) from ordens_producao where status = 'aguardando_sinal'"],
+    ["  ativas", "select count(*) from ordens_producao where status = 'ativa'"],
+    ["  concluídas", "select count(*) from ordens_producao where status = 'concluida'"],
+    ["  canceladas", "select count(*) from ordens_producao where status = 'cancelada'"],
+    ["  encomenda / casa", "select count(*) filter (where tipo = 'encomenda') || ' / ' || count(*) filter (where tipo = 'casa') from ordens_producao"],
+    ["  entrega prometida vencida (abertas)", "select count(*) from ordens_producao where status = 'ativa' and entrega_prometida < (now() at time zone 'America/Sao_Paulo')::date"],
+    ["Produção — peças (linhas / unidades)", "select count(*) || ' / ' || coalesce(sum(quantidade + a_mais), 0) from ordem_pecas"],
+    ["Produção — etapas (feitas / total)", "select count(feita_em) || ' / ' || count(*) from ordem_etapas"],
+    ["Fichas de precificação (linha / exclusivas)", "select count(*) filter (where not exclusiva) || ' / ' || count(*) filter (where exclusiva) from fichas_precificacao"],
+    ["Orçamentos", "select count(*) || ' (' || string_agg(distinct status::text, ', ') || ')' from orcamentos"],
+    ["Fornos / queimas / contagens / vendas de queima", "select (select count(*) from fornos) || ' / ' || (select count(*) from queimas) || ' / ' || (select count(*) from queima_contagens) || ' / ' || (select count(*) from queima_vendas)"],
+    ["Manutenções de forno", "select count(*) from manutencoes"],
+    ["Catálogo (itens sem chave do sistema)", "select count(*) from itens_catalogo where chave_do_sistema is null"],
+    ["Estoque — movimentações", "select count(*) from movimentacoes_estoque"],
+    ["Estoque — itens abaixo do mínimo", "select count(*) from (select i.id from itens_catalogo i join movimentacoes_estoque m on m.item_id = i.id where i.estoque_minimo_milesimos > 0 group by i.id, i.estoque_minimo_milesimos having sum(m.quantidade_milesimos) < i.estoque_minimo_milesimos) baixo"],
+    ["Fornecedores", "select count(*) from fornecedores"],
+    ["Logins avulsos", "select count(*) from logins_avulsos"],
+    ["Agenda — clientes / turmas / alunos", "select (select count(*) from clientes) || ' / ' || (select count(*) from turmas) || ' / ' || (select count(*) from turma_alunos)"],
+    ["Agenda — eventos / inscrições / presenças", "select (select count(*) from eventos) || ' / ' || (select count(*) from inscricoes) || ' / ' || (select count(presenca) from inscricoes)"],
+    ["Agenda — mensalidades (pagas / total)", "select count(documento_id) || ' / ' || count(*) from mensalidades"],
+    ["Agenda — usos livres", "select count(*) from usos_livres"],
+    ["Caixa — vendas / despesas", "select count(*) filter (where tipo = 'venda') || ' / ' || count(*) filter (where tipo = 'despesa') from documentos"],
+    ["Caixa — parcelas a receber (em aberto)", "select count(*) from parcelas p join documentos d on d.id = p.documento_id where d.tipo = 'venda' and p.pago_em is null"],
+    ["Caixa — parcelas a pagar (em aberto)", "select count(*) from parcelas p join documentos d on d.id = p.documento_id where d.tipo = 'despesa' and p.pago_em is null"],
+    ["Caixa — contas fixas", "select count(*) from contas_fixas"],
+    ["Caixa — vendido nos últimos 30 dias (R$)", "select to_char(coalesce(sum(p.valor_centavos), 0) / 100.0, 'FM999G999D00') from parcelas p join documentos d on d.id = p.documento_id where d.tipo = 'venda' and p.pago_em >= (now() at time zone 'America/Sao_Paulo')::date - 30"],
+    ["Lembretes (abertos / feitos)", "select count(*) filter (where feito_em is null) || ' / ' || count(*) filter (where feito_em is not null) from lembretes"],
+  ];
+  console.log("\nResumo do banco depois da semeadura (contado no banco):");
+  for (const [rotulo, consulta] of consultas) {
+    const linha = await uma<Record<string, unknown>>(consulta);
+    console.log(`  ${rotulo.padEnd(48, ".")} ${String(Object.values(linha)[0])}`);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Principal
+// ---------------------------------------------------------------------------------------------
+
+async function bancoTemDadoDeUso(): Promise<string[]> {
+  const tabelas = ["ordens_producao", "documentos", "orcamentos", "fornos", "turmas", "clientes", "fornecedores", "movimentacoes_estoque", "lembretes", "fichas_precificacao"];
+  const comDado: string[] = [];
+  for (const tabela of tabelas) {
+    const linha = await uma<{ existe: boolean }>(`select exists (select 1 from ${tabela}) as existe`);
+    if (linha.existe) {
+      comDado.push(tabela);
+    }
+  }
+  const itensSoltos = await uma<{ existe: boolean }>("select exists (select 1 from itens_catalogo where chave_do_sistema is null) as existe");
+  if (itensSoltos.existe) {
+    comDado.push("itens_catalogo");
+  }
+  return comDado;
+}
+
+async function main(): Promise<void> {
+  const argumentos = process.argv.slice(2);
+  const desconhecidos = argumentos.filter((argumento) => argumento !== "--limpar");
+  if (desconhecidos.length > 0) {
+    console.error(USO);
+    console.error(`  - Argumento que este comando não conhece: ${desconhecidos.join(" ")}.`);
+    process.exit(1);
+  }
+  const limpar = argumentos.includes("--limpar");
+
+  console.log(`Semeando a demonstração em ${destinoSemCredenciais(URL_DO_BANCO)} — hoje em Brasília: ${HOJE}.`);
+  cliente = new Client({ connectionString: URL_DO_BANCO });
+  await cliente.connect();
+  try {
+    await cliente.query("begin");
+    if (limpar) {
+      console.log("Limpando os dados de uso (db/limpeza/limpeza-geral.sql)...");
+      await cliente.query(readFileSync(path.join("db", "limpeza", "limpeza-geral.sql"), "utf8"));
+    } else {
+      const comDado = await bancoTemDadoDeUso();
+      if (comDado.length > 0) {
+        throw new Recusa(
+          `Recusado: o banco já tem dados (${comDado.join(", ")}). Para apagar os dados de uso e semear a demonstração de novo, rode:\n` +
+            "  npm run semear-demo -- --limpar",
+        );
+      }
+    }
+    await prepararConta();
+    await carregarCategorias();
+    await prepararConfiguracao();
+    await criarCatalogo();
+    await criarFornecedores();
+    await criarLogins();
+    estoqueDePartida();
+    await criarAgenda();
+    await criarQueimas();
+    await criarOrdens();
+    agendarOrcamentosSoltos();
+    await criarCaixa();
+    await criarLembretes();
+    console.log(`Gravando a linha do tempo (${tarefas.length} acontecimentos)...`);
+    await executarLinhaDoTempo();
+    await deixarAcabando();
+    await cliente.query("commit");
+  } catch (erro) {
+    await cliente.query("rollback").catch(() => {});
+    await cliente.end();
+    if (erro instanceof Recusa) {
+      console.error(erro.message);
+      process.exit(1);
+    }
+    throw erro;
+  }
+  try {
+    await resumo();
+  } finally {
+    await cliente.end();
+  }
+  console.log(`\nPronto. Rode \`npm run dev\` e entre em http://localhost:3000/gestao com:`);
+  console.log(`  e-mail: ${EMAIL_DEMO}`);
+  console.log(`  senha:  ${SENHA_DEMO}   (credencial de teste, só neste banco local)`);
+  console.log(`Último orçamento do ano: ORC-${contadorOrcamento.ano}-${String(contadorOrcamento.ultimo).padStart(3, "0")}.`);
+}
+
+main().catch((erro) => {
+  console.error("Falha ao semear a demonstração (nada foi gravado):", erro);
+  process.exitCode = 1;
+});
