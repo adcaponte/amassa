@@ -1,6 +1,12 @@
 # Ideia: esmaltação registrada e catálogo argila + esmalte
 
-Estado (11/12/2026): **as três entregas feitas no `main` local, NÃO publicadas** — a entrega 3 é a quick
+Estado (11/12/2026, manhã): **as três entregas e os ajustes do teste do Theo (quick 261211-cj7) feitos no
+`main` local, NÃO publicados.** Quatro migrações por aplicar em produção — `0033_esmaltacao` (editada antes de
+publicar: sem o tipo), `0034_plano-das-pecas`, `0035_combinacoes` e `0036_categorias-de-material` —, todas
+automáticas pelo detector (provado no `test:migracoes`); aplicadas só no banco local de demonstração, que foi
+zerado e re-semeado (evidência: `/api/health/esmaltacao` = 200 no `next dev` local; `origin/main` em
+`743bb39`, sem `git fetch`). *Até a 261211-cj7 esta linha dizia:* "Estado (11/12/2026): **as três entregas
+feitas no `main` local, NÃO publicadas** — a entrega 3 é a quick
 261211-1tx (fotos por linha do plano no card Peças, ficha da combinação argila + esmalte com capa e
 observações, página "Combinações"; tabelas `combinacoes` e `combinacao_fotos`, migração
 `0035_combinacoes`, automática pelo detector). As três migrações (0033, 0034, 0035) estão aplicadas só no banco
@@ -68,6 +74,24 @@ registre qual esmalte vai em qual peça, gasto previsto × real, e um catálogo 
 
 ### Entregas
 1. Tipo (argila, esmalte, reagente, insumo) e código no item do estoque; caminho de ordem que
-   começa no biscoito (esmaltação → queima de esmalte → entrega).
+   começa no biscoito (esmaltação → queima de esmalte → entrega). *(O tipo foi trocado por categorias em
+   11/12/2026 — ver "Ajustes depois do teste do Theo", abaixo.)*
 2. "Planejar" nas Peças + Material usado por argila/esmalte + "quantidade medida".
 3. Fotos por linha, ficha da combinação com capa, página Combinações.
+
+## Ajustes depois do teste do Theo (chat, 11/12/2026) — quick 261211-cj7
+
+- **O "Tipo" do material saiu; no lugar, categorias de compra.** O Theo: "posso escolher até no aluguel
+  esse tipo" — em vez de um campo à parte, a categoria "Argila, esmalte e insumos" (custo · peças) se
+  dividiu em **"Argila · Peças"**, **"Esmalte · Peças"** e **"Insumo · Peças"**, no mesmo seletor de
+  categoria. **Reagente é Esmalte.** O código continua no item: opcional, texto curto (MA, B07...).
+- As três são achadas pela `chave_do_sistema` (`argila`, `esmalte`, `insumo_pecas`), nunca pelo nome. A
+  migração `0036_categorias-de-material` renomeia a categoria antiga para "Insumo" (a mesma linha — o que
+  já está nela em produção continua lá) e cria "Argila" e "Esmalte". O tipo `tipo_material` saiu da 0033
+  antes de publicar.
+- **Planejar:** o seletor de argila lista só itens da categoria Argila; o de esmalte, só Esmalte (o Theo
+  via "peças etc." no de esmalte). Sem item na categoria, a dica de cadastrar em Estoque → Novo material.
+- **Material usado mais enxuto:** a situação ("faltam 1,6 kg do previsto") na mesma linha do nome e da
+  conta; "Baixa parcial"/"Baixa total" um pouco menores (altura de 44px mantida).
+- **Depois do push:** passar os itens de argila e de esmalte que já existem em produção (hoje em "Argila,
+  esmalte e insumos", que vira "Insumo") para Argila ou Esmalte, em Cadastros → Catálogo.
