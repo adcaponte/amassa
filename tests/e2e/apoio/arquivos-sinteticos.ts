@@ -171,3 +171,11 @@ export async function pngTransparente(largura: number, altura: number): Promise<
     .png()
     .toBuffer();
 }
+
+// Quick 261211-1tx: uma "foto" JPEG de verdade (o `sharp` abre), toda de uma cor — as fotos das
+// combinações no e2e. Cores diferentes dão bytes diferentes; nada versionado.
+export async function jpegDeCor(largura: number, altura: number, cor: { r: number; g: number; b: number }): Promise<Buffer> {
+  return sharp({ create: { width: largura, height: altura, channels: 3, background: cor } })
+    .jpeg({ quality: 80 })
+    .toBuffer();
+}
