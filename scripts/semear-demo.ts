@@ -8,6 +8,12 @@
 // Guarda: antes de qualquer coisa, recusa se o host do `DATABASE_URL` não for `localhost`,
 // `127.0.0.1` ou `::1` (`scripts/demo/banco-local.ts`, com teste). Nunca roda contra produção.
 //
+// Quick 261211-1tx: as fotos das combinações argila + esmalte (fichas MAB07, LOB07, MAA25…) são imagens
+// SINTÉTICAS (um prato em degradê na cor de cada esmalte sobre a cor da argila, feito com o sharp), gravadas
+// na pasta que o app usa (`lib/combinacoes/caminho-fotos.ts`, a mesma do `npm run dev`) só DEPOIS do commit,
+// com nomes determinísticos — semear de novo regrava os mesmos arquivos. O `--limpar` apaga do disco as fotos
+// das combinações que o banco tinha antes e que a demonstração nova não recria (nenhum arquivo vaza).
+//
 // `--limpar` roda `db/limpeza/limpeza-geral.sql` — a MESMA limpeza do Roteiro 24 — dentro da mesma
 // transação da semeadura: apaga vendas, despesas, ordens, orçamentos, catálogo (menos os itens do
 // sistema), fornos, agenda, clientes, fornecedores, estoque e lembretes; guarda usuários, categorias,
@@ -23,10 +29,12 @@
 //
 // A conta de demonstração é criada (ou tem a senha redefinida) com o hash do próprio sistema; as
 // outras contas do banco local não são tocadas.
-import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { Client } from "pg";
+import sharp from "sharp";
 
 import { datasDaTurma, diaDaSemanaDe } from "../lib/agenda/turma";
 import { valorProporcional, vencimentoDaMensalidade } from "../lib/agenda/mensalidade";
@@ -43,6 +51,7 @@ import {
   type TipoOrdem,
 } from "../lib/producao/etapas";
 import { materialPrevisto, previstoComPlano } from "../lib/producao/material";
+import { caminhoDaFotoDeCombinacao, diretorioDeFotosDeCombinacao } from "../lib/combinacoes/caminho-fotos";
 
 import { destinoSemCredenciais, ehBancoLocal } from "./demo/banco-local";
 
@@ -983,7 +992,13 @@ type OrdemDemo = {
   baixasDeEsmalte?: [string, number][];
   // Baixas de "outro material" (reagente por cima) — [chave do item, gramas].
   baixasDeOutro?: [string, number][];
+  // Quick 261211-1tx: fotos das peças prontas, por linha do plano — vão para a ficha da combinação.
+  fotos?: FotoDemo[];
 };
+
+// Uma foto de uma linha do plano: a peça (posição) e a linha (posição) da ordem, quantos dias antes da
+// conclusão, a hora, a observação e a variante da imagem sintética.
+type FotoDemo = { peca: number; linha: number; diasAntes: number; hora: string; observacao?: string; variante: number };
 
 const ORDENS: OrdemDemo[] = [
   // --- Aguardando o sinal (orçamento aprovado, cliente ainda não pagou) ---
@@ -1057,17 +1072,40 @@ const ORDENS: OrdemDemo[] = [
   { nome: "Travessas e bowls — vitrine de verão", tipo: "casa", status: "ativa", inicio: -12, feitas: 1, passaram: 5, pecas: [{ peca: "travessa", quantidade: 4, cor: "Palha" }, { peca: "bowl", quantidade: 6, aMais: 1, cor: "Verde lago" }] },
 
   // --- Concluídas ---
-  { nome: "Canecas Cerrado — novembro", tipo: "casa", status: "concluida", concluida: -12, atraso: 2, pecas: [{ peca: "caneca", quantidade: 36, aMais: 4, perdidas: 3, cor: "Verde menta" }] },
-  { nome: "Pratos rasos — reposição da loja", tipo: "casa", status: "concluida", concluida: -30, pecas: [{ peca: "prato_raso", quantidade: 20, aMais: 2, perdidas: 1, cor: "Transparente" }] },
+  // Quick 261211-1tx: as concluídas com plano ganharam fotos das peças prontas (fichas das combinações).
+  { nome: "Canecas Cerrado — novembro", tipo: "casa", status: "concluida", concluida: -12, atraso: 2,
+    pecas: [{ peca: "caneca", quantidade: 36, aMais: 4, perdidas: 3, cor: "Verde lago", plano: [[0, "MA", "B07"], [12, "LO", "B07"], [10, "MA", "B13"]] }],
+    fotos: [
+      { peca: 0, linha: 0, diasAntes: 2, hora: "16:10", observacao: "Duas demãos por imersão. Saiu escuro no fundo e claro nas bordas.", variante: 0 },
+      { peca: 0, linha: 0, diasAntes: 2, hora: "16:12", observacao: "Com Laguna R40 pincelado na borda: ficou azulado.", variante: 1 },
+      { peca: 0, linha: 1, diasAntes: 2, hora: "16:15", observacao: "Na Londres o verde fica mais fechado.", variante: 0 },
+      { peca: 0, linha: 2, diasAntes: 2, hora: "16:20", observacao: "Duas demãos; uma bolha numa caneca.", variante: 0 },
+    ] },
+  { nome: "Pratos rasos — reposição da loja", tipo: "casa", status: "concluida", concluida: -30,
+    pecas: [{ peca: "prato_raso", quantidade: 20, aMais: 2, perdidas: 1, cor: "Transparente", plano: [[0, "BE", "T00"], [8, "MA", "A25"]] }],
+    fotos: [
+      { peca: 0, linha: 0, diasAntes: 1, hora: "15:00", observacao: "Transparente fino, a argila aparece toda.", variante: 0 },
+      { peca: 0, linha: 1, diasAntes: 1, hora: "15:05", variante: 0 },
+    ] },
   { nome: "Bowls grandes — feira de Pirenópolis", tipo: "casa", status: "concluida", concluida: -55, atraso: 3, pecas: [{ peca: "bowl", quantidade: 12, perdidas: 2, cor: "Palha" }, { peca: "cumbuca", quantidade: 16, aMais: 2, perdidas: 1, cor: "Maiólica" }] },
   { nome: "Canecas — Café da Cavalhada (1º pedido)", tipo: "encomenda", status: "concluida", concluida: -20, atraso: 3, cliente: "Café da Cavalhada", entrega: -18,
     orcamento: { data: -62, aprovado: -57, plano: "sinal" },
-    pecas: [{ peca: "caneca", quantidade: 24, aMais: 2, perdidas: 1, cor: "Uva", personalizacao: "Logo do café" }] },
+    pecas: [{ peca: "caneca", quantidade: 24, aMais: 2, perdidas: 1, cor: "Uva", personalizacao: "Logo do café", plano: [[0, "LO", "B30"]] }],
+    fotos: [{ peca: 0, linha: 0, diasAntes: 3, hora: "17:00", observacao: "Três demãos. O uva escorreu um pouco perto do pé.", variante: 0 }] },
   { nome: "Jogo de mesa — Família Siqueira", tipo: "encomenda", status: "concluida", concluida: -8, atraso: 2, cliente: "Marta Siqueira", entrega: -6,
     orcamento: { data: -50, aprovado: -45, plano: "avista" },
-    pecas: [{ peca: "prato_raso", quantidade: 6, aMais: 1, perdidas: 0, cor: "Verde lago" }, { peca: "cumbuca", quantidade: 6, perdidas: 1, cor: "Verde lago" }] },
+    pecas: [
+      { peca: "prato_raso", quantidade: 6, aMais: 1, perdidas: 0, cor: "Verde lago", plano: [[0, "MA", "B07"]] },
+      { peca: "cumbuca", quantidade: 6, perdidas: 1, cor: "Verde lago", plano: [[0, "LO", "B07"]] },
+    ],
+    fotos: [
+      { peca: 0, linha: 0, diasAntes: 2, hora: "10:30", observacao: "O mais bonito até agora: verde uniforme.", variante: 2 },
+      { peca: 1, linha: 0, diasAntes: 2, hora: "10:35", variante: 1 },
+    ] },
   { nome: "Peças para pintar — oficinas de outubro", tipo: "casa", caminho: "biscoito", status: "concluida", concluida: -60, atraso: 1, pecas: [{ peca: "biscoito", quantidade: 40, perdidas: 2 }] },
-  { nome: "Xícaras — reposição de outubro", tipo: "casa", status: "concluida", concluida: -40, atraso: 1, pecas: [{ peca: "xicara", quantidade: 18, aMais: 2, perdidas: 2, cor: "Linho" }] },
+  { nome: "Xícaras — reposição de outubro", tipo: "casa", status: "concluida", concluida: -40, atraso: 1,
+    pecas: [{ peca: "xicara", quantidade: 18, aMais: 2, perdidas: 2, cor: "Linho", plano: [[0, "MA", "A25"]] }],
+    fotos: [{ peca: 0, linha: 0, diasAntes: 1, hora: "09:40", observacao: "Acetinado, toque de pedra.", variante: 1 }] },
 
   // --- Canceladas ---
   { nome: "Luminárias — Arquiteta Paula", tipo: "encomenda", status: "cancelada", cancelada: -15, cliente: "Paula Rezende Arquitetura", entrega: 20,
@@ -1543,6 +1581,152 @@ async function criarOrdens(): Promise<void> {
   for (const criada of criadas) {
     agendarMaterialDaOrdem(criada);
   }
+  agendarFotosDasCombinacoes(criadas);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Quick 261211-1tx — fichas das combinações e fotos sintéticas
+// ---------------------------------------------------------------------------------------------
+
+// A cor da argila crua (o fundo e a borda que o esmalte deixa aparecer) e a de cada esmalte. Só para a
+// imagem sintética parecer o que é — nada disso vai para o banco.
+const COR_DA_ARGILA: Record<CodigoArgila, string> = { MA: "#efe4cc", LO: "#b8b0a6", BE: "#f6f5f0" };
+const COR_DO_ESMALTE: Record<string, string> = {
+  B07: "#3f7f78", B06: "#8fcab2", B13: "#c9472f", B30: "#5c3a60", B32: "#d8c38c", B75: "#2f5e8e",
+  A25: "#d9cfbc", A08: "#a8825c",
+};
+
+// Observação geral e capa escolhida de algumas fichas (a capa é a variante da foto, pela ordem de envio).
+const OBSERVACOES_DAS_FICHAS: Record<string, string> = {
+  MAB07: "Com Laguna R40 por cima fica azulado nas bordas. Duas demãos bastam.",
+  LOB30: "Na Londres o uva fica quase preto — bom para peça de presente.",
+};
+// MAB07: a capa escolhida é a 1ª foto enviada (não a mais recente, que seria o padrão).
+const CAPA_ESCOLHIDA: Record<string, number> = { MAB07: 0 };
+
+// Um nome uuid.jpg determinístico (o mesmo a cada semeadura): sha256 de uma chave, no formato v4.
+function arquivoDeterministico(chave: string): string {
+  const h = createHash("sha256").update(`amuleto-demo-combinacao:${chave}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}.jpg`;
+}
+
+// O prato visto de cima: fundo na cor da argila, o prato em degradê do esmalte (centro mais claro, borda mais
+// escura), um aro fino da argila onde o esmalte "quebra" e um brilho. A variante muda luz, ângulo e forma.
+async function imagemDaCombinacao(argila: CodigoArgila, esmalte: string, variante: number): Promise<{ buffer: Buffer; largura: number; altura: number }> {
+  const fundo = COR_DA_ARGILA[argila];
+  const cor = esmalte === "T00" ? fundo : (COR_DO_ESMALTE[esmalte] ?? "#888888");
+  const largura = 960;
+  const altura = 960;
+  const luzX = [38, 62, 45][variante % 3];
+  const luzY = [35, 40, 60][variante % 3];
+  const ry = [330, 300, 340][variante % 3];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${largura}" height="${altura}">
+  <defs>
+    <radialGradient id="esmalte" cx="${luzX}%" cy="${luzY}%" r="70%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="35%" stop-color="${cor}"/>
+      <stop offset="100%" stop-color="${cor}" stop-opacity="0.75"/>
+    </radialGradient>
+    <linearGradient id="mesa" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8a6a4f"/><stop offset="100%" stop-color="#5e4634"/>
+    </linearGradient>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#mesa)"/>
+  <ellipse cx="480" cy="${490 + variante * 6}" rx="360" ry="${ry + 10}" fill="#000000" opacity="0.18"/>
+  <ellipse cx="480" cy="480" rx="360" ry="${ry + 10}" fill="${fundo}"/>
+  <ellipse cx="480" cy="480" rx="345" ry="${ry - 4}" fill="url(#esmalte)"/>
+  <ellipse cx="480" cy="480" rx="220" ry="${Math.round((ry - 4) * 0.62)}" fill="none" stroke="#000000" stroke-opacity="0.08" stroke-width="10"/>
+  <ellipse cx="${luzX * 9.6}" cy="${luzY * 9.6}" rx="70" ry="28" fill="#ffffff" opacity="0.28" transform="rotate(-25 ${luzX * 9.6} ${luzY * 9.6})"/>
+</svg>`;
+  const buffer = await sharp(Buffer.from(svg)).jpeg({ quality: 78 }).toBuffer();
+  return { buffer, largura, altura };
+}
+
+// As fotos que a semeadura gravou no banco e que vão para o disco depois do commit.
+const fotosParaGravar: { arquivo: string; buffer: Buffer }[] = [];
+
+function agendarFotosDasCombinacoes(criadas: OrdemCriada[]): void {
+  let sequencia = 0;
+  for (const criada of criadas) {
+    const { spec, feitas } = criada;
+    if (!spec.fotos || spec.status !== "concluida") continue;
+    const concluidaEm = feitas[feitas.length - 1].feitaEm;
+    for (const foto of spec.fotos) {
+      const plano = spec.pecas[foto.peca]?.plano?.[foto.linha];
+      if (!plano || !plano[1] || !plano[2]) {
+        throw new Error(`Foto da demo sem argila e esmalte em ${spec.nome} (peça ${foto.peca}, linha ${foto.linha}).`);
+      }
+      const argila = plano[1];
+      const esmalte = plano[2];
+      const data = somarDias(concluidaEm, -foto.diasAntes);
+      const ordemDaFoto = sequencia;
+      sequencia += 1;
+      agendar(data, foto.hora, async () => {
+        const linha = await uma<{ id: string; argila: string; esmalte: string; descricao: string }>(
+          `select l.id, l.argila_item_id as argila, l.esmalte_item_id as esmalte, p.descricao
+             from ordem_peca_linhas l join ordem_pecas p on p.id = l.ordem_peca_id
+            where p.ordem_id = $1 and p.posicao = $2 and l.posicao = $3`,
+          [criada.id, foto.peca, foto.linha],
+        );
+        await cliente.query(
+          "insert into combinacoes (argila_item_id, esmalte_item_id, criado_em, atualizado_em) values ($1, $2, $3, $3) on conflict (argila_item_id, esmalte_item_id) do nothing",
+          [linha.argila, linha.esmalte, momento(data, foto.hora)],
+        );
+        const fichaId = await idDe("select id from combinacoes where argila_item_id = $1 and esmalte_item_id = $2", [linha.argila, linha.esmalte]);
+        const imagem = await imagemDaCombinacao(argila, esmalte, foto.variante);
+        const arquivo = arquivoDeterministico(`${ordemDaFoto}:${argila}${esmalte}:${foto.variante}`);
+        await cliente.query(
+          `insert into combinacao_fotos (combinacao_id, ordem_id, ordem_peca_linha_id, descricao_peca, arquivo, bytes, largura_px, altura_px, observacao, anexado_por, criado_em, atualizado_em)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)`,
+          [fichaId, criada.id, linha.id, linha.descricao, arquivo, imagem.buffer.length, imagem.largura, imagem.altura, foto.observacao ?? null, usuarioId, momento(data, foto.hora)],
+        );
+        fotosParaGravar.push({ arquivo, buffer: imagem.buffer });
+      });
+    }
+  }
+}
+
+// Depois da linha do tempo: a observação geral e a capa escolhida de algumas fichas (pelo código).
+async function ajustarFichasDaDemo(): Promise<void> {
+  const fichas = await linhas<{ id: string; codigo: string }>(
+    `select c.id, a.codigo || e.codigo as codigo from combinacoes c
+       join itens_catalogo a on a.id = c.argila_item_id join itens_catalogo e on e.id = c.esmalte_item_id`,
+  );
+  for (const ficha of fichas) {
+    const observacoes = OBSERVACOES_DAS_FICHAS[ficha.codigo];
+    if (observacoes) {
+      await cliente.query("update combinacoes set observacoes = $2 where id = $1", [ficha.id, observacoes]);
+    }
+    const indiceDaCapa = CAPA_ESCOLHIDA[ficha.codigo];
+    if (indiceDaCapa !== undefined) {
+      await cliente.query(
+        `update combinacoes set capa_foto_id = (
+           select id from combinacao_fotos where combinacao_id = $1 order by criado_em, id offset $2 limit 1)
+         where id = $1`,
+        [ficha.id, indiceDaCapa],
+      );
+    }
+  }
+}
+
+// Depois do commit: grava as imagens e apaga as fotos de combinação que existiam antes e não voltaram.
+function gravarFotosNoDisco(arquivosAntigos: readonly string[]): void {
+  mkdirSync(diretorioDeFotosDeCombinacao(), { recursive: true });
+  for (const foto of fotosParaGravar) {
+    writeFileSync(caminhoDaFotoDeCombinacao(foto.arquivo), foto.buffer);
+  }
+  const novos = new Set(fotosParaGravar.map((foto) => foto.arquivo));
+  let apagados = 0;
+  for (const arquivo of arquivosAntigos) {
+    if (novos.has(arquivo)) continue;
+    try {
+      unlinkSync(caminhoDaFotoDeCombinacao(arquivo));
+      apagados += 1;
+    } catch (erro) {
+      if ((erro as NodeJS.ErrnoException).code !== "ENOENT") throw erro;
+    }
+  }
+  console.log(`Fotos das combinações: ${fotosParaGravar.length} gravadas em ${diretorioDeFotosDeCombinacao()}${apagados > 0 ? `, ${apagados} antigas apagadas` : ""}.`);
 }
 
 // Orçamentos que não viraram ordem: rascunhos, enviados esperando resposta e recusados.
@@ -2223,6 +2407,7 @@ async function resumo(): Promise<void> {
     ["  entrega prometida vencida (abertas)", "select count(*) from ordens_producao where status = 'ativa' and entrega_prometida < (now() at time zone 'America/Sao_Paulo')::date"],
     ["Produção — peças (linhas / unidades)", "select count(*) || ' / ' || coalesce(sum(quantidade + a_mais), 0) from ordem_pecas"],
     ["Produção — linhas de plano (peças planejadas)", "select count(*) || ' (' || count(distinct ordem_peca_id) || ')' from ordem_peca_linhas"],
+    ["Combinações — fichas / fotos (com capa escolhida)", "select (select count(*) from combinacoes) || ' / ' || (select count(*) from combinacao_fotos) || ' (' || (select count(capa_foto_id) from combinacoes) || ')'"],
     ["Produção — etapas (feitas / total)", "select count(feita_em) || ' / ' || count(*) from ordem_etapas"],
     ["Fichas de precificação (linha / exclusivas)", "select count(*) filter (where not exclusiva) || ' / ' || count(*) filter (where exclusiva) from fichas_precificacao"],
     ["Orçamentos", "select count(*) || ' (' || string_agg(distinct status::text, ', ') || ')' from orcamentos"],
@@ -2284,8 +2469,11 @@ async function main(): Promise<void> {
   console.log(`Semeando a demonstração em ${destinoSemCredenciais(URL_DO_BANCO)} — hoje em Brasília: ${HOJE}.`);
   cliente = new Client({ connectionString: URL_DO_BANCO });
   await cliente.connect();
+  let arquivosAntigos: string[] = [];
   try {
     await cliente.query("begin");
+    // As fotos de combinação que o banco tem agora — se a demonstração nova não as recriar, saem do disco.
+    arquivosAntigos = (await linhas<{ arquivo: string }>("select arquivo from combinacao_fotos")).map((linha) => linha.arquivo);
     if (limpar) {
       console.log("Limpando os dados de uso (db/limpeza/limpeza-geral.sql)...");
       await cliente.query(readFileSync(path.join("db", "limpeza", "limpeza-geral.sql"), "utf8"));
@@ -2313,6 +2501,7 @@ async function main(): Promise<void> {
     await criarLembretes();
     console.log(`Gravando a linha do tempo (${tarefas.length} acontecimentos)...`);
     await executarLinhaDoTempo();
+    await ajustarFichasDaDemo();
     await deixarAcabando();
     await cliente.query("commit");
   } catch (erro) {
@@ -2324,6 +2513,7 @@ async function main(): Promise<void> {
     }
     throw erro;
   }
+  gravarFotosNoDisco(arquivosAntigos);
   try {
     await resumo();
   } finally {
