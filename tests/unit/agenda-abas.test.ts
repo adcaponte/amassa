@@ -115,7 +115,7 @@ describe("abaDaAgendaDaUrl", () => {
     expect(abaDaAgendaDaUrl(undefined)).toBe("agenda");
   });
 
-  it.each(["agenda", "pessoas", "receber", "site", "numeros"] as const)("“%s” → a mesma aba", (aba) => {
+  it.each(["agenda", "pessoas", "receber", "fichas", "site", "numeros"] as const)("“%s” → a mesma aba", (aba) => {
     expect(abaDaAgendaDaUrl(aba)).toBe(aba);
   });
 
@@ -123,8 +123,8 @@ describe("abaDaAgendaDaUrl", () => {
     expect(abaDaAgendaDaUrl(valor)).toBe("agenda");
   });
 
-  it("plano 15: a união completa, na ordem da tela — Agenda · Pessoas · A receber | No site · Números", () => {
-    expect([...ABAS_DA_AGENDA]).toEqual(["agenda", "pessoas", "receber", "site", "numeros"]);
+  it("plano 15 e quick 261211-fa2: a união completa, na ordem da tela — Agenda · Pessoas · Receber | Fichas · No site · Números", () => {
+    expect([...ABAS_DA_AGENDA]).toEqual(["agenda", "pessoas", "receber", "fichas", "site", "numeros"]);
   });
 
   it("lista repetida (?aba=a&aba=b) → agenda", () => {

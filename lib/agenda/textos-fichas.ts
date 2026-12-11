@@ -94,7 +94,10 @@ export function frasePontoDeEquilibrio(sePagaAPartirDe: number | null, vagas: nu
 
 // O editor.
 export const TITULO_NOVA_FICHA = "Nova ficha de evento";
-export const ROTULO_VOLTAR_FICHAS = "Fichas";
+export const ROTULO_VOLTAR_FICHAS = "Voltar às fichas";
+export const TITULO_ERRO_FICHA = "Não deu para abrir a ficha";
+export const FRASE_ERRO_CARREGAR_FICHA = "Não deu para carregar esta ficha. Confira a conexão e tente de novo.";
+export const ROTULO_TENTAR_DE_NOVO = "Tentar de novo";
 export const ROTULO_NOME_DA_FICHA = "Nome";
 export const PLACEHOLDER_NOME_DA_FICHA = "Ex.: Aula de aquarela";
 export const ROTULO_TIPO_DA_FICHA = "Tipo";
@@ -110,7 +113,8 @@ export const ROTULO_EXTRA_POR_PESSOA = "Por pessoa a mais (R$)";
 export const TITULO_MATERIAL_DA_FICHA = "Material por pessoa";
 export const DICA_MATERIAL_DA_FICHA =
   "Do Estoque, pelo custo médio de hoje. Material durável (pincel, avental) divide o custo pelo número de usos.";
-export const ROTULO_MAIS_MATERIAL_DA_FICHA = "+ Material do estoque";
+// O "+" é o ícone ao lado do texto.
+export const ROTULO_MAIS_MATERIAL_DA_FICHA = "Material do estoque";
 export const ROTULO_QUANTIDADE_POR_PESSOA = "Quantidade por pessoa";
 export const ROTULO_DURAVEL = "Durável";
 export const ROTULO_NUMERO_DE_USOS = "Número de usos";
@@ -119,7 +123,7 @@ export const FRASE_ITEM_FORA_DA_LISTA = "Este material não está mais no Estoqu
 export const TEXTO_SEM_MATERIAL_NA_FICHA = "Nenhum material ainda.";
 export const TITULO_OUTROS_CUSTOS = "Outros custos";
 export const DICA_OUTROS_CUSTOS = "Deslocamento, professora convidada, monitora… uma vez por evento ou por pessoa.";
-export const ROTULO_MAIS_OUTRO_CUSTO = "+ Outro custo";
+export const ROTULO_MAIS_OUTRO_CUSTO = "Outro custo";
 export const ROTULO_DESCRICAO_DO_CUSTO = "Descrição";
 export const ROTULO_VALOR_DO_CUSTO = "Valor (R$)";
 export const TEXTO_SEM_OUTRO_CUSTO = "Nenhum outro custo.";
@@ -134,6 +138,7 @@ export const ROTULO_ARQUIVAR_FICHA = "Arquivar ficha";
 export const ROTULO_DESARQUIVAR_FICHA = "Desarquivar";
 export const ROTULO_APAGAR_FICHA = "Apagar ficha";
 export const ROTULO_APAGAR_DE_VEZ = "Apagar de vez";
+export const ROTULO_APAGANDO_FICHA = "Apagando…";
 export const ROTULO_CANCELAR = "Cancelar";
 
 export function rotuloTaxaDoCartao(pontosBase: number): string {
@@ -158,6 +163,14 @@ export function textoCustoDaLinha(centavos: string): string {
 
 // O painel do resultado (D-07).
 export const TITULO_RESULTADO = "Resultado";
+export const FRASE_SEM_VAGAS_PARA_A_CONTA = "Escreva as vagas (de 1 a 999) para ver a conta.";
+export const FRASE_ESCOLHA_O_TIPO_DA_FICHA = "Escolha o tipo da ficha.";
+export const ARIA_TIPO_DA_FICHA = "Tipo da ficha";
+export const ARIA_COMO_COBRA = "Como cobra";
+export const ARIA_TAXA_ESTIMADA = "Como a pessoa costuma pagar";
+export function ariaBaseDoCusto(indice: number): string {
+  return `O custo ${indice + 1} vale por evento ou por pessoa`;
+}
 export function tituloLotado(vagas: number): string {
   return `Com ${textoPessoas(vagas)} (lotado)`;
 }

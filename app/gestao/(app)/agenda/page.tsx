@@ -33,6 +33,8 @@ import {
   turmasPorCliente,
   ultimasVindas,
 } from "@/lib/agenda/consultas";
+import { listarFichasEvento } from "@/lib/agenda/consultas-fichas";
+import { paraFichaDeConta, resumoDaFicha } from "@/lib/agenda/ficha-evento";
 import { garantirMensalidadesDoMesNaRequisicao } from "@/lib/agenda/mensalidades-da-requisicao";
 import { mesDaData } from "@/lib/agenda/mensalidade";
 import { numerosDoMes } from "@/lib/agenda/numeros";
@@ -59,7 +61,10 @@ import {
   TITULO_AGENDA,
   toastLancadoNaVenda,
 } from "@/lib/agenda/textos";
+import { obterTaxaDoCartao } from "@/lib/cadastros/consultas";
 import { listarClientes, obterCliente, type ClienteDaLista } from "@/lib/clientes/consultas";
+import type { EstadoDoItem } from "@/lib/estoque/custo";
+import { listarSaldosDaRequisicao } from "@/lib/estoque/consultas";
 import { quantosDaUrl } from "@/lib/clientes/lista";
 import { obterDocumentoParaAviso } from "@/lib/financeiro/consultas";
 import { agoraEmBrasilia, hojeEmBrasilia } from "@/lib/financeiro/formato";
@@ -73,6 +78,7 @@ import { AbasDaAgenda } from "@/components/amassa/agenda/abas-da-agenda";
 import { AvisoDaAgenda } from "@/components/amassa/agenda/aviso-da-agenda";
 import { BarraDaAgenda } from "@/components/amassa/agenda/barra-da-agenda";
 import { FolhaLancar } from "@/components/amassa/agenda/folha-lancar";
+import { EsqueletoDasFichas, ListaFichas, type FichaNaLista } from "@/components/amassa/agenda/lista-fichas";
 import { EsqueletoDoMes, GradeDoMes } from "@/components/amassa/agenda/grade-do-mes";
 import { EsqueletoDoNoSite, MolduraNoSite } from "@/components/amassa/agenda/moldura-no-site";
 import { EsqueletoDosNumeros, NumerosDaAgenda } from "@/components/amassa/agenda/numeros-da-agenda";
@@ -119,7 +125,8 @@ function urlDaAgenda(consulta: string): string {
 // `?lancar=1&dia=` (a folha "Lançar na agenda") é lido pelo cliente (`FolhaLancar`), que abre e
 // fecha por `pushState`. `?aba=` escolhe a aba (05-04): "agenda" (padrão — a semana ou o mês),
 // "pessoas" (`?busca=`, `?quantos=`, `?pessoa=` — a ficha aberta) ou "receber" (plano 11 — o que
-// falta receber e o "Recebi agora"), "site" (plano 15 — o que vai ao ar no site, ao vivo) ou "numeros"
+// falta receber e o "Recebi agora"), "fichas" (quick 261211-fa2 — as fichas de evento, com a sobra lotada
+// calculada AQUI, no servidor), "site" (plano 15 — o que vai ao ar no site, ao vivo) ou "numeros"
 // (plano 14 — o mês até hoje, só leitura).
 export default async function PaginaAgenda({
   searchParams,
@@ -153,7 +160,13 @@ export default async function PaginaAgenda({
         </div>
       ) : (
       <div className="flex max-w-3xl flex-col gap-4 px-6 pt-6 pb-6 md:px-8">
-        {aba === "numeros" ? (
+        {aba === "fichas" ? (
+          // Fichas (quick 261211-fa2, D-01) espera o banco atrás do esqueleto DELA (cabeçalho + 3 cartões); a
+          // leitura que falha cai no `error.tsx` da página, como Números e Pessoas.
+          <Suspense fallback={<EsqueletoDasFichas />}>
+            <FichasCarregadas />
+          </Suspense>
+        ) : aba === "numeros" ? (
           // Números (AGE-19) espera o banco atrás do esqueleto DELA (4 quadros + 7 barras); a leitura que
           // falha cai no `error.tsx` da página, como Pessoas.
           <Suspense fallback={<EsqueletoDosNumeros />}>
@@ -245,6 +258,43 @@ async function NumerosCarregados({ hoje }: { hoje: string }) {
   const mes = hoje.slice(0, 7);
   const numeros = numerosDoMes(await dadosDosNumeros(mes, hoje), hoje);
   return <NumerosDaAgenda numeros={numeros} mes={mes} />;
+}
+
+// A aba Fichas (quick 261211-fa2): as fichas, os saldos do Estoque (a MESMA consulta em `cache` da
+// requisição) e a taxa do cartão, em paralelo; a sobra lotada de cada ficha é a do puro `resumoDaFicha`
+// (D-07, D-09) — a mesma conta do painel do editor. Só leitura (D-02). A página já chamou `exigirUsuario()`.
+async function FichasCarregadas() {
+  const [fichas, saldos, taxaCartaoPontosBase] = await Promise.all([
+    listarFichasEvento(),
+    listarSaldosDaRequisicao(),
+    obterTaxaDoCartao(),
+  ]);
+  const estados = new Map<string, EstadoDoItem>(
+    saldos.map((saldo) => [
+      saldo.id,
+      {
+        saldoMilesimos: saldo.saldoMilesimos,
+        valorCentavos: saldo.valorCentavos,
+        ultimaEntradaComPreco: saldo.ultimaEntradaComPreco,
+      },
+    ]),
+  );
+  const naLista: FichaNaLista[] = fichas.map((ficha) => {
+    const conta = paraFichaDeConta(ficha, estados);
+    const resumo = resumoDaFicha(conta, taxaCartaoPontosBase);
+    return {
+      id: ficha.id,
+      nome: ficha.nome,
+      tipo: ficha.tipo,
+      vagas: ficha.vagas,
+      preco: conta.preco,
+      sobraLotadaCentavos: resumo.lotado.sobraCentavos,
+      margemLotadaPontosBase: resumo.lotado.margemPontosBase,
+      materiaisSemCusto: resumo.materiaisSemCusto,
+      arquivada: ficha.arquivadaEm !== null,
+    };
+  });
+  return <ListaFichas fichas={naLista} />;
 }
 
 // A volta do “Lançar na Venda” (plano 12): `?aba=receber&aviso=lancado&documento={id}` — o número da venda

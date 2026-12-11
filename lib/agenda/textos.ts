@@ -253,6 +253,8 @@ export const ROTULO_ABA_PESSOAS = "Pessoas";
 export const ROTULO_ABA_RECEBER = "Receber";
 export const ROTULO_ABA_NUMEROS = "Números";
 export const ROTULO_ABA_SITE = "No site";
+// Quick 261211-fa2 (D-01): as fichas de evento. O resto dos textos da aba mora em `textos-fichas.ts`.
+export const ROTULO_ABA_FICHAS = "Fichas";
 
 // A aba "No site" (05-UI-SPEC.md §"Aba No site", §Estados vazios; UI-D18, D-11).
 export const DICA_NO_SITE =

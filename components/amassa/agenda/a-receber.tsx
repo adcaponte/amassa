@@ -118,12 +118,15 @@ export function EsqueletoPelaAba({
   numeros,
   site,
   pessoas,
+  fichas,
 }: {
   padrao: ReactNode;
   numeros?: ReactNode;
   site?: ReactNode;
   // IN-06 da revisão B: a aba Pessoas carregando não desenha a semana.
   pessoas?: ReactNode;
+  // Quick 261211-fa2: a aba Fichas carregando mostra o cabeçalho + 3 cartões.
+  fichas?: ReactNode;
 }) {
   const parametros = useSearchParams();
   const aba = abaDaAgendaDaUrl(parametros.get("aba") ?? undefined);
@@ -135,6 +138,9 @@ export function EsqueletoPelaAba({
   }
   if (aba === "pessoas" && pessoas !== undefined) {
     return pessoas;
+  }
+  if (aba === "fichas" && fichas !== undefined) {
+    return fichas;
   }
   return aba === "numeros" && numeros !== undefined ? numeros : padrao;
 }

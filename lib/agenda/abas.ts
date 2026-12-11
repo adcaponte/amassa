@@ -55,9 +55,10 @@ export function mesDaUrl(valor: ValorDaUrl, hoje: string): string {
 
 // As abas da Agenda (05-UI-SPEC.md §Rotas; UI-D1), a união completa: "agenda" (a semana/o mês,
 // padrão), "pessoas" (o cadastro de clientes, D-01), "receber" (o que falta receber — plano 11,
-// AGE-15), "site" (o que vai ao ar no site, ao vivo — plano 15, AGE-18, UI-D18) e "numeros" (o mês até
+// AGE-15), "fichas" (as fichas de evento — quick 261211-fa2, D-01: o modelo de preço de cada tipo de
+// evento), "site" (o que vai ao ar no site, ao vivo — plano 15, AGE-18, UI-D18) e "numeros" (o mês até
 // hoje, só leitura — plano 14, AGE-19). Na ordem da tela.
-export const ABAS_DA_AGENDA = ["agenda", "pessoas", "receber", "site", "numeros"] as const;
+export const ABAS_DA_AGENDA = ["agenda", "pessoas", "receber", "fichas", "site", "numeros"] as const;
 export type AbaDaAgenda = (typeof ABAS_DA_AGENDA)[number];
 
 export function abaDaAgendaDaUrl(valor: ValorDaUrl): AbaDaAgenda {

@@ -7,7 +7,7 @@ import { medirCaixa } from "./apoio/medir-caixa";
 import { hojeNoAtelie, somarDiasAoHoje } from "./apoio/semear-financeiro";
 
 // Plano 05-15, Tarefa 3 (AGE-18, UI-D18, UI-D1): a aba "No site" mostra, ao vivo, o mesmo calendário
-// que o visitante vê — e as cinco abas da Agenda quebram em 3 + 2 no celular. O caso "sem evento
+// que o visitante vê — e as seis abas da Agenda quebram em 3 + 3 no celular (cinco em 3 + 2 até a quick 261211-fa2). O caso "sem evento
 // público" da aba é condição GLOBAL do banco e fica na caminhada do portão (plano 16). Cada projeto
 // usa o próprio dia reservado (48+) e acha o próprio evento pelo dia. Nomes `[e2e]`.
 //
@@ -93,19 +93,21 @@ test.describe("agenda no site", () => {
     expect(new URL(href ?? "").searchParams.get("text")).toBe(`Oi! Quero reservar: ${titulo} (${formatarDiaMes(dia)}).`);
   });
 
-  test("(b) as cinco abas: a 320px, 3 + 2 sem rolagem lateral; a 1280px, uma fileira", async ({ page }) => {
+  test("(b) as seis abas: a 320px, 3 + 3 sem rolagem lateral; a 1280px, uma fileira", async ({ page }) => {
     await fazerLogin(page);
 
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto("/gestao/agenda");
     await expect(page.getByTestId("agenda-carregando")).toBeHidden();
     const abas = page.locator(`[data-testid="abas-da-agenda"] >> visible=true`).first();
-    await expect(abas.getByRole("tab")).toHaveText(["Agenda", "Pessoas", /^Receber/, "No site", "Números"]);
+    await expect(abas.getByRole("tab")).toHaveText(["Agenda", "Pessoas", /^Receber/, "Fichas", "No site", "Números"]);
     const primeira = await topoDe(page, "aba-agenda");
     expect(await topoDe(page, "aba-pessoas")).toBe(primeira);
     expect(await topoDe(page, "aba-receber")).toBe(primeira);
-    const segunda = await topoDe(page, "aba-site");
+    // Quick 261211-fa2: "Fichas" abre a segunda fileira, junto de "No site" e "Números".
+    const segunda = await topoDe(page, "aba-fichas");
     expect(segunda).toBeGreaterThan(primeira);
+    expect(await topoDe(page, "aba-site")).toBe(segunda);
     expect(await topoDe(page, "aba-numeros")).toBe(segunda);
     const [largura, visivel] = await page.evaluate(() => [
       document.documentElement.scrollWidth,
@@ -116,7 +118,7 @@ test.describe("agenda no site", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/gestao/agenda");
     const topo = await topoDe(page, "aba-agenda");
-    for (const outra of ["aba-pessoas", "aba-receber", "aba-site", "aba-numeros"]) {
+    for (const outra of ["aba-pessoas", "aba-receber", "aba-fichas", "aba-site", "aba-numeros"]) {
       expect(await topoDe(page, outra)).toBe(topo);
     }
   });
