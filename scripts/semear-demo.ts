@@ -329,6 +329,25 @@ function saldo(chave: string): number {
   return (estados.get(item(chave).id) ?? ESTADO_VAZIO).saldoMilesimos;
 }
 
+// Os esmaltes e reagentes que a casa já usa (Theo, chat, 10/12/2026): código, nome, tipo e se começa
+// acabando (para o banner do Estoque ter o que mostrar).
+const ESMALTES_DA_CASA: readonly [string, string, "esmalte" | "reagente", boolean][] = [
+  ["R25", "Maldivas", "reagente", false],
+  ["R64", "Búzios", "reagente", false],
+  ["R10", "Bahamas", "reagente", false],
+  ["R28", "Olho de tigre", "reagente", false],
+  ["R40", "Laguna", "reagente", true],
+  ["B07", "Verde lago", "esmalte", false],
+  ["B06", "Verde menta", "esmalte", true],
+  ["B30", "Uva", "esmalte", false],
+  ["B13", "Pitanga", "esmalte", false],
+  ["B32", "Palha", "esmalte", false],
+  ["B75", "Maiólica", "esmalte", false],
+  ["A25", "Linho", "esmalte", false],
+  ["A08", "Camurça", "esmalte", false],
+  ["T00", "Transparente", "esmalte", false],
+];
+
 async function criarItem(
   chave: string,
   dados: {
@@ -342,14 +361,17 @@ async function criarItem(
     atalhoCompra?: boolean;
     minimoMilesimos?: number;
     observacoes?: string;
+    // Quick 261211-0fm (0033): o tipo e o código do material.
+    tipoMaterial?: "argila" | "esmalte" | "reagente" | "insumo";
+    codigo?: string;
   } & Omit<Partial<Item>, "id" | "nome" | "precoCentavos" | "categoriaVenda" | "categoriaCompra">,
 ): Promise<Item> {
   const id = await idDe(
     `insert into itens_catalogo
        (nome, categoria_venda_id, preco_venda_centavos, aparece_na_venda, atalho_venda,
         controla_estoque, unidade, categoria_compra_id, atalho_compra, estoque_minimo_milesimos,
-        observacoes)
-     values ($1, $2, $3, $4, $5, $6, $7::unidade_estoque, $8, $9, $10, $11) returning id`,
+        observacoes, tipo_material, codigo)
+     values ($1, $2, $3, $4, $5, $6, $7::unidade_estoque, $8, $9, $10, $11, $12::tipo_material, $13) returning id`,
     [
       dados.nome,
       dados.categoriaVenda ? categoria(dados.categoriaVenda).id : null,
@@ -362,6 +384,8 @@ async function criarItem(
       dados.atalhoCompra ?? false,
       dados.minimoMilesimos ?? 0,
       dados.observacoes ?? null,
+      dados.tipoMaterial ?? null,
+      dados.codigo ?? null,
     ],
   );
   const novo: Item = {
@@ -763,17 +787,32 @@ async function criarCatalogo(): Promise<void> {
     fornecedor: "ferramentas", pacoteMilesimos: 12000, pacoteCentavos: 38400,
   });
 
-  // Materiais: só estoque.
+  // Materiais: só estoque. Argilas e esmaltes com o tipo e o código da casa (quick 261211-0fm, decisões
+  // do Theo em 10–11/12/2026): argilas MA, LO, BE; esmaltes B (brilhante), A (acetinado), T
+  // (transparente); reagentes R. As chaves `mat:argila` (Marfim) e `mat:argila_be` (Branco everest, a
+  // das xícaras) substituem a antiga "Argila de alta temperatura (grês)" e a "Massa de porcelana".
   const materiais: [string, Parameters<typeof criarItem>[1]][] = [
-    ["argila", { nome: "Argila de alta temperatura (grês)", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 60000, fornecedor: "ceramica", pacoteMilesimos: 100000, pacoteCentavos: 52000, atalhoCompra: true }],
-    ["porcelana", { nome: "Massa de porcelana", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 20000, fornecedor: "ceramica", pacoteMilesimos: 40000, pacoteCentavos: 38000 }],
-    ["esm_cobalto", { nome: "Esmalte azul cobalto", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 2000, fornecedor: "esmaltes", pacoteMilesimos: 5000, pacoteCentavos: 41000 }],
-    ["esm_celadon", { nome: "Esmalte celadon", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 2000, fornecedor: "esmaltes", pacoteMilesimos: 5000, pacoteCentavos: 36000, acabando: true }],
-    ["esm_branco", { nome: "Esmalte branco acetinado", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 3000, fornecedor: "esmaltes", pacoteMilesimos: 10000, pacoteCentavos: 59000 }],
-    ["esm_mel", { nome: "Esmalte mel", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 2000, fornecedor: "esmaltes", pacoteMilesimos: 5000, pacoteCentavos: 33000 }],
-    ["oxido", { nome: "Óxido de ferro vermelho", unidade: "g", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 500000, fornecedor: "esmaltes", pacoteMilesimos: 1000000, pacoteCentavos: 8500 }],
-    ["cone", { nome: "Cone pirométrico 6", unidade: "un", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 20000, fornecedor: "ferramentas", pacoteMilesimos: 50000, pacoteCentavos: 21000, acabando: true }],
-    ["embalagem", { nome: "Papel de seda para embalar peças", unidade: "un", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 100000, fornecedor: "embalagens", pacoteMilesimos: 500000, pacoteCentavos: 9500 }],
+    ["argila", { nome: "Marfim", tipoMaterial: "argila", codigo: "MA", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 60000, fornecedor: "ceramica", pacoteMilesimos: 100000, pacoteCentavos: 52000, atalhoCompra: true }],
+    ["argila_lo", { nome: "Londres", tipoMaterial: "argila", codigo: "LO", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 25000, fornecedor: "ceramica", pacoteMilesimos: 50000, pacoteCentavos: 31000 }],
+    ["argila_be", { nome: "Branco everest", tipoMaterial: "argila", codigo: "BE", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 20000, fornecedor: "ceramica", pacoteMilesimos: 40000, pacoteCentavos: 38000 }],
+    ...ESMALTES_DA_CASA.map(([codigo, nome, tipo, acabando]): [string, Parameters<typeof criarItem>[1]] => [
+      `esm_${codigo.toLowerCase()}`,
+      {
+        nome,
+        tipoMaterial: tipo,
+        codigo,
+        unidade: "kg",
+        categoriaCompra: "Argila, esmalte e insumos",
+        minimoMilesimos: tipo === "reagente" ? 300 : 1000,
+        fornecedor: "esmaltes",
+        pacoteMilesimos: tipo === "reagente" ? 1000 : 5000,
+        pacoteCentavos: tipo === "reagente" ? 18000 : 36000,
+        acabando,
+      },
+    ]),
+    ["oxido", { nome: "Óxido de ferro vermelho", tipoMaterial: "reagente", unidade: "g", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 500000, fornecedor: "esmaltes", pacoteMilesimos: 1000000, pacoteCentavos: 8500 }],
+    ["cone", { nome: "Cone pirométrico 6", tipoMaterial: "insumo", unidade: "un", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 20000, fornecedor: "ferramentas", pacoteMilesimos: 50000, pacoteCentavos: 21000, acabando: true }],
+    ["embalagem", { nome: "Papel de seda para embalar peças", tipoMaterial: "insumo", unidade: "un", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 100000, fornecedor: "embalagens", pacoteMilesimos: 500000, pacoteCentavos: 9500 }],
     ["pincel_aula", { nome: "Pincel para aula", unidade: "un", categoriaCompra: "Material de aula", minimoMilesimos: 10000, fornecedor: "ferramentas", pacoteMilesimos: 20000, pacoteCentavos: 24000 }],
     ["cafe_grao", { nome: "Café em grão (torra média)", unidade: "kg", categoriaCompra: "Insumos da cafeteria", minimoMilesimos: 3000, fornecedor: "torrefacao", pacoteMilesimos: 5000, pacoteCentavos: 42000, atalhoCompra: true }],
     ["leite", { nome: "Leite integral", unidade: "l", categoriaCompra: "Insumos da cafeteria", minimoMilesimos: 12000, fornecedor: "laticinio", pacoteMilesimos: 24000, pacoteCentavos: 13000, acabando: true }],
@@ -855,11 +894,11 @@ function estoqueDePartida(): void {
       });
     }
   });
-  agendar(dia(-93), "09:00", () => comprar(dia(-93), "09:00", "ceramica", [{ chave: "mat:argila", pacotes: 2 }, { chave: "mat:porcelana", pacotes: 1 }]));
+  agendar(dia(-93), "09:00", () => comprar(dia(-93), "09:00", "ceramica", [{ chave: "mat:argila", pacotes: 2 }, { chave: "mat:argila_lo", pacotes: 1 }, { chave: "mat:argila_be", pacotes: 1 }]));
   agendar(dia(-93), "09:30", () =>
     comprar(dia(-93), "09:30", "esmaltes", [
-      { chave: "mat:esm_cobalto", pacotes: 1 }, { chave: "mat:esm_celadon", pacotes: 1 },
-      { chave: "mat:esm_branco", pacotes: 1 }, { chave: "mat:esm_mel", pacotes: 1 }, { chave: "mat:oxido", pacotes: 1 },
+      ...ESMALTES_DA_CASA.map(([codigo]) => ({ chave: `mat:esm_${codigo.toLowerCase()}`, pacotes: 1 })),
+      { chave: "mat:oxido", pacotes: 1 },
     ]),
   );
   agendar(dia(-92), "09:00", () =>
@@ -879,17 +918,10 @@ function estoqueDePartida(): void {
 // 4. PRODUÇÃO — ordens, etapas, peças, material e o que foi para o estoque
 // ---------------------------------------------------------------------------------------------
 
-const ESMALTE_DA_COR: Record<string, string> = {
-  "Azul cobalto": "mat:esm_cobalto",
-  Celadon: "mat:esm_celadon",
-  "Branco acetinado": "mat:esm_branco",
-  Mel: "mat:esm_mel",
-  "Terra de Pirenópolis": "mat:esm_mel",
-  Ferrugem: "mat:esm_mel",
-  "Verde musgo": "mat:esm_celadon",
-  "Cinza areia": "mat:esm_branco",
-  "Preto fosco": "mat:esm_cobalto",
-};
+// A cor da linha de peça é o nome do esmalte da casa (quick 261211-0fm); o item sai pelo nome.
+const ESMALTE_DA_COR: Record<string, string> = Object.fromEntries(
+  ESMALTES_DA_CASA.map(([codigo, nome]) => [nome, `mat:esm_${codigo.toLowerCase()}`]),
+);
 
 type PecaDaOrdem = {
   peca: ChavePeca;
@@ -924,66 +956,72 @@ const ORDENS: OrdemDemo[] = [
   // --- Aguardando o sinal (orçamento aprovado, cliente ainda não pagou) ---
   { nome: "Jogo de jantar — Pousada Flor do Ipê", tipo: "encomenda", status: "aguardando_sinal", cliente: "Pousada Flor do Ipê", entrega: 45,
     orcamento: { data: -10, aprovado: -7, plano: "sinal", frete: 8000, observacoes: "Entrega na pousada, Rua do Bonfim. Embalar cada prato em papel de seda." },
-    pecas: [{ peca: "prato_raso", quantidade: 24, aMais: 3, cor: "Terra de Pirenópolis" }, { peca: "prato_sobremesa", quantidade: 24, aMais: 3, cor: "Terra de Pirenópolis" }, { peca: "cumbuca", quantidade: 24, aMais: 2, cor: "Branco acetinado" }] },
+    pecas: [{ peca: "prato_raso", quantidade: 24, aMais: 3, cor: "Pitanga" }, { peca: "prato_sobremesa", quantidade: 24, aMais: 3, cor: "Pitanga" }, { peca: "cumbuca", quantidade: 24, aMais: 2, cor: "Linho" }] },
   { nome: "Canecas do casamento — Lúcia e Rafael", tipo: "encomenda", status: "aguardando_sinal", cliente: "Lúcia Andrade", entrega: 50,
     orcamento: { data: -6, aprovado: -4, plano: "sinal" },
-    pecas: [{ peca: "caneca", quantidade: 60, aMais: 6, cor: "Celadon", personalizacao: "Iniciais L & R e a data no fundo" }] },
+    pecas: [{ peca: "caneca", quantidade: 60, aMais: 6, cor: "Verde menta", personalizacao: "Iniciais L & R e a data no fundo" }] },
   { nome: "Xícaras — Café da Cavalhada", tipo: "encomenda", status: "aguardando_sinal", cliente: "Café da Cavalhada", entrega: 40,
     orcamento: { data: -3, aprovado: -1, plano: "avista" },
-    pecas: [{ peca: "xicara", quantidade: 30, aMais: 3, cor: "Preto fosco", personalizacao: "Logo do café carimbado no pires" }] },
+    pecas: [{ peca: "xicara", quantidade: 30, aMais: 3, cor: "Uva", personalizacao: "Logo do café carimbado no pires" }] },
 
   // --- Encomendas em andamento ---
   { nome: "Pratos do Restaurante Pireneus", tipo: "encomenda", status: "ativa", inicio: -34, feitas: 4, atraso: 2, cliente: "Restaurante Pireneus", entrega: -2,
     orcamento: { data: -40, aprovado: -35, plano: "sinal" },
-    pecas: [{ peca: "prato_raso", quantidade: 40, aMais: 4, cor: "Cinza areia" }, { peca: "prato_sobremesa", quantidade: 20, aMais: 2, cor: "Cinza areia" }] },
+    pecas: [{ peca: "prato_raso", quantidade: 40, aMais: 4, cor: "Transparente" }, { peca: "prato_sobremesa", quantidade: 20, aMais: 2, cor: "Transparente" }] },
   { nome: "Vasos da recepção — Hotel Casa Grande", tipo: "encomenda", status: "ativa", inicio: -22, feitas: 2, cliente: "Hotel Casa Grande", entrega: 12,
     orcamento: { data: -27, aprovado: -23, plano: "sinal", frete: 5000 },
-    pecas: [{ peca: "vaso", quantidade: 6, aMais: 1, cor: "Azul cobalto" }] },
+    pecas: [{ peca: "vaso", quantidade: 6, aMais: 1, cor: "Maiólica" }] },
   { nome: "Bowls para o Empório Goiano", tipo: "encomenda", status: "ativa", inicio: -8, feitas: 1, cliente: "Empório Goiano", entrega: 26,
-    pecas: [{ peca: "bowl", quantidade: 15, aMais: 2, cor: "Mel" }] },
+    pecas: [{ peca: "bowl", quantidade: 15, aMais: 2, cor: "Palha" }] },
   { nome: "Moringas de presente — Dra. Helena", tipo: "encomenda", status: "ativa", inicio: -28, feitas: 3, atraso: 1, cliente: "Helena Vasconcelos", entrega: 3,
     orcamento: { data: -33, aprovado: -29, plano: "avista" },
-    pecas: [{ peca: "moringa", quantidade: 4, aMais: 1, cor: "Verde musgo", personalizacao: "Nome de cada filha no copo" }] },
+    pecas: [{ peca: "moringa", quantidade: 4, aMais: 1, cor: "Verde lago", personalizacao: "Nome de cada filha no copo" }] },
   { nome: "Kit café da manhã — Ana Beatriz", tipo: "encomenda", status: "ativa", inicio: -3, feitas: 0, cliente: "Ana Beatriz Moura", entrega: 30,
-    pecas: [{ peca: "caneca", quantidade: 2, cor: "Celadon" }, { peca: "prato_sobremesa", quantidade: 2, cor: "Celadon" }, { peca: "acucareiro", quantidade: 1, cor: "Celadon" }] },
+    pecas: [{ peca: "caneca", quantidade: 2, cor: "Verde menta" }, { peca: "prato_sobremesa", quantidade: 2, cor: "Verde menta" }, { peca: "acucareiro", quantidade: 1, cor: "Verde menta" }] },
   { nome: "Travessas — Buffet Sabor do Cerrado", tipo: "encomenda", status: "ativa", inicio: -40, feitas: 5, atraso: 3, cliente: "Buffet Sabor do Cerrado", entrega: -5,
     orcamento: { data: -48, aprovado: -42, plano: "3x", frete: 6000 },
-    pecas: [{ peca: "travessa", quantidade: 8, aMais: 1, cor: "Branco acetinado" }] },
+    pecas: [{ peca: "travessa", quantidade: 8, aMais: 1, cor: "Linho" }] },
   { nome: "Incensários — Loja Alma Zen", tipo: "encomenda", caminho: "biscoito", status: "ativa", inicio: -23, feitas: 3, cliente: "Loja Alma Zen", entrega: 4,
     pecas: [{ peca: "incensario", quantidade: 50, aMais: 5 }] },
   { nome: "Copos do Bar do Largo", tipo: "encomenda", status: "ativa", inicio: -15, feitas: 1, passaram: 20, cliente: "Bar do Largo da Matriz", entrega: 20,
-    pecas: [{ peca: "copo", quantidade: 36, aMais: 4, cor: "Ferrugem", personalizacao: "Carimbo do bar na lateral" }] },
+    pecas: [{ peca: "copo", quantidade: 36, aMais: 4, cor: "Camurça", personalizacao: "Carimbo do bar na lateral" }] },
   { nome: "Cumbucas de açaí — Point da Matriz", tipo: "encomenda", status: "ativa", inicio: -45, feitas: 2, atraso: 4, cliente: "Point da Matriz", entrega: -10,
-    pecas: [{ peca: "cumbuca", quantidade: 20, aMais: 2, cor: "Azul cobalto" }] },
+    pecas: [{ peca: "cumbuca", quantidade: 20, aMais: 2, cor: "Maiólica" }] },
 
   // --- Produção da casa em andamento ---
-  { nome: "Fornada de canecas Cerrado — dezembro", tipo: "casa", status: "ativa", inicio: -6, feitas: 1, pecas: [{ peca: "caneca", quantidade: 40, aMais: 4, cor: "Celadon" }] },
-  { nome: "Pratos de sobremesa para a loja", tipo: "casa", status: "ativa", inicio: -23, feitas: 2, pecas: [{ peca: "prato_sobremesa", quantidade: 24, aMais: 2, cor: "Mel" }] },
-  { nome: "Xícaras com pires — estoque de verão", tipo: "casa", status: "ativa", inicio: -24, feitas: 3, passaram: 12, pecas: [{ peca: "xicara", quantidade: 30, aMais: 3, cor: "Branco acetinado" }] },
-  { nome: "Vasos Pireneus — coleção de Natal", tipo: "casa", status: "ativa", inicio: -30, feitas: 4, pecas: [{ peca: "vaso", quantidade: 10, aMais: 1, cor: "Azul cobalto" }, { peca: "vaso", quantidade: 6, cor: "Ferrugem" }] },
+  { nome: "Fornada de canecas Cerrado — dezembro", tipo: "casa", status: "ativa", inicio: -6, feitas: 1, pecas: [{ peca: "caneca", quantidade: 40, aMais: 4, cor: "Verde menta" }] },
+  { nome: "Pratos de sobremesa para a loja", tipo: "casa", status: "ativa", inicio: -23, feitas: 2, pecas: [{ peca: "prato_sobremesa", quantidade: 24, aMais: 2, cor: "Palha" }] },
+  { nome: "Xícaras com pires — estoque de verão", tipo: "casa", status: "ativa", inicio: -24, feitas: 3, passaram: 12, pecas: [{ peca: "xicara", quantidade: 30, aMais: 3, cor: "Linho" }] },
+  { nome: "Vasos Pireneus — coleção de Natal", tipo: "casa", status: "ativa", inicio: -30, feitas: 4, pecas: [{ peca: "vaso", quantidade: 10, aMais: 1, cor: "Maiólica" }, { peca: "vaso", quantidade: 6, cor: "Camurça" }] },
   { nome: "Incensários Folha — fornada de biscoito", tipo: "casa", caminho: "biscoito", status: "ativa", inicio: -2, feitas: 0, pecas: [{ peca: "incensario", quantidade: 60, aMais: 6 }] },
-  { nome: "Copos para o café da casa", tipo: "casa", status: "ativa", inicio: -50, feitas: 2, atraso: 5, pecas: [{ peca: "copo", quantidade: 24, aMais: 2, cor: "Terra de Pirenópolis" }] },
-  { nome: "Açucareiros com tampa", tipo: "casa", status: "ativa", inicio: -27, feitas: 4, pecas: [{ peca: "acucareiro", quantidade: 12, aMais: 2, cor: "Celadon" }] },
+  { nome: "Copos para o café da casa", tipo: "casa", status: "ativa", inicio: -50, feitas: 2, atraso: 5, pecas: [{ peca: "copo", quantidade: 24, aMais: 2, cor: "Pitanga" }] },
+  { nome: "Açucareiros com tampa", tipo: "casa", status: "ativa", inicio: -27, feitas: 4, pecas: [{ peca: "acucareiro", quantidade: 12, aMais: 2, cor: "Verde menta" }] },
   { nome: "Peças para pintar — oficinas de dezembro", tipo: "casa", caminho: "biscoito", status: "ativa", inicio: -22, feitas: 3, pecas: [{ peca: "biscoito", quantidade: 30, aMais: 3 }] },
-  { nome: "Travessas e bowls — vitrine de verão", tipo: "casa", status: "ativa", inicio: -12, feitas: 1, passaram: 5, pecas: [{ peca: "travessa", quantidade: 4, cor: "Mel" }, { peca: "bowl", quantidade: 6, aMais: 1, cor: "Verde musgo" }] },
+  // Quick 261211-0fm: peças compradas já em biscoito (o lote de 73 do Theo) — só esmaltação, queima de
+  // esmalte e entrega. Uma recém-começada, na esmaltação; uma encomenda já na queima de esmalte.
+  { nome: "Biscoito comprado — 73 peças para esmaltar", tipo: "casa", caminho: "comeca_no_biscoito", status: "ativa", inicio: -2, feitas: 0, passaram: 20,
+    pecas: [{ peca: "caneca", quantidade: 30, cor: "Verde lago" }, { peca: "prato_sobremesa", quantidade: 25, cor: "Linho" }, { peca: "cumbuca", quantidade: 18, cor: "Maiólica" }] },
+  { nome: "Pratos em biscoito — Pousada Vila do Sol", tipo: "encomenda", caminho: "comeca_no_biscoito", status: "ativa", inicio: -6, feitas: 1, cliente: "Pousada Vila do Sol", entrega: 6,
+    pecas: [{ peca: "prato_raso", quantidade: 12, aMais: 1, cor: "Pitanga" }] },
+  { nome: "Travessas e bowls — vitrine de verão", tipo: "casa", status: "ativa", inicio: -12, feitas: 1, passaram: 5, pecas: [{ peca: "travessa", quantidade: 4, cor: "Palha" }, { peca: "bowl", quantidade: 6, aMais: 1, cor: "Verde lago" }] },
 
   // --- Concluídas ---
-  { nome: "Canecas Cerrado — novembro", tipo: "casa", status: "concluida", concluida: -12, atraso: 2, pecas: [{ peca: "caneca", quantidade: 36, aMais: 4, perdidas: 3, cor: "Celadon" }] },
-  { nome: "Pratos rasos — reposição da loja", tipo: "casa", status: "concluida", concluida: -30, pecas: [{ peca: "prato_raso", quantidade: 20, aMais: 2, perdidas: 1, cor: "Cinza areia" }] },
-  { nome: "Bowls grandes — feira de Pirenópolis", tipo: "casa", status: "concluida", concluida: -55, atraso: 3, pecas: [{ peca: "bowl", quantidade: 12, perdidas: 2, cor: "Mel" }, { peca: "cumbuca", quantidade: 16, aMais: 2, perdidas: 1, cor: "Azul cobalto" }] },
+  { nome: "Canecas Cerrado — novembro", tipo: "casa", status: "concluida", concluida: -12, atraso: 2, pecas: [{ peca: "caneca", quantidade: 36, aMais: 4, perdidas: 3, cor: "Verde menta" }] },
+  { nome: "Pratos rasos — reposição da loja", tipo: "casa", status: "concluida", concluida: -30, pecas: [{ peca: "prato_raso", quantidade: 20, aMais: 2, perdidas: 1, cor: "Transparente" }] },
+  { nome: "Bowls grandes — feira de Pirenópolis", tipo: "casa", status: "concluida", concluida: -55, atraso: 3, pecas: [{ peca: "bowl", quantidade: 12, perdidas: 2, cor: "Palha" }, { peca: "cumbuca", quantidade: 16, aMais: 2, perdidas: 1, cor: "Maiólica" }] },
   { nome: "Canecas — Café da Cavalhada (1º pedido)", tipo: "encomenda", status: "concluida", concluida: -20, atraso: 3, cliente: "Café da Cavalhada", entrega: -18,
     orcamento: { data: -62, aprovado: -57, plano: "sinal" },
-    pecas: [{ peca: "caneca", quantidade: 24, aMais: 2, perdidas: 1, cor: "Preto fosco", personalizacao: "Logo do café" }] },
+    pecas: [{ peca: "caneca", quantidade: 24, aMais: 2, perdidas: 1, cor: "Uva", personalizacao: "Logo do café" }] },
   { nome: "Jogo de mesa — Família Siqueira", tipo: "encomenda", status: "concluida", concluida: -8, atraso: 2, cliente: "Marta Siqueira", entrega: -6,
     orcamento: { data: -50, aprovado: -45, plano: "avista" },
-    pecas: [{ peca: "prato_raso", quantidade: 6, aMais: 1, perdidas: 0, cor: "Verde musgo" }, { peca: "cumbuca", quantidade: 6, perdidas: 1, cor: "Verde musgo" }] },
+    pecas: [{ peca: "prato_raso", quantidade: 6, aMais: 1, perdidas: 0, cor: "Verde lago" }, { peca: "cumbuca", quantidade: 6, perdidas: 1, cor: "Verde lago" }] },
   { nome: "Peças para pintar — oficinas de outubro", tipo: "casa", caminho: "biscoito", status: "concluida", concluida: -60, atraso: 1, pecas: [{ peca: "biscoito", quantidade: 40, perdidas: 2 }] },
-  { nome: "Xícaras — reposição de outubro", tipo: "casa", status: "concluida", concluida: -40, atraso: 1, pecas: [{ peca: "xicara", quantidade: 18, aMais: 2, perdidas: 2, cor: "Branco acetinado" }] },
+  { nome: "Xícaras — reposição de outubro", tipo: "casa", status: "concluida", concluida: -40, atraso: 1, pecas: [{ peca: "xicara", quantidade: 18, aMais: 2, perdidas: 2, cor: "Linho" }] },
 
   // --- Canceladas ---
   { nome: "Luminárias — Arquiteta Paula", tipo: "encomenda", status: "cancelada", cancelada: -15, cliente: "Paula Rezende Arquitetura", entrega: 20,
-    pecas: [{ peca: "vaso", quantidade: 5, cor: "Branco acetinado", personalizacao: "Furo lateral para o fio" }] },
-  { nome: "Teste de esmalte ferrugem", tipo: "casa", status: "cancelada", inicio: -35, feitas: 2, cancelada: -12, pecas: [{ peca: "cumbuca", quantidade: 8, cor: "Ferrugem" }] },
+    pecas: [{ peca: "vaso", quantidade: 5, cor: "Linho", personalizacao: "Furo lateral para o fio" }] },
+  { nome: "Teste de esmalte ferrugem", tipo: "casa", status: "cancelada", inicio: -35, feitas: 2, cancelada: -12, pecas: [{ peca: "cumbuca", quantidade: 8, cor: "Camurça" }] },
 ];
 
 // As datas reais em que as etapas foram marcadas: a soma dos previstos a partir do início, com o
@@ -1208,13 +1246,17 @@ function agendarMaterialDaOrdem(criada: OrdemCriada): void {
     caminho,
   );
   const usaPorcelana = spec.pecas.some((linha) => linha.peca === "xicara");
-  const argila = usaPorcelana ? "mat:porcelana" : "mat:argila";
+  const argila = usaPorcelana ? "mat:argila_be" : "mat:argila";
   const fimDaProducao = feitas.find((feita) => feita.etapa === "producao")?.feitaEm;
   // Em produção ainda: baixou ~60% no dia seguinte ao início. Produção feita: baixou tudo.
   const diaArgila = minimo(somarDias(inicio, 1), HOJE);
   const parteArgila = fimDaProducao ? 1 : 0.6;
   agendar(diaArgila, "08:00", async () => {
     if (spec.status === "cancelada" && spec.cancelada !== undefined && diaArgila > dia(spec.cancelada)) {
+      return;
+    }
+    // "Começa no biscoito" (quick 261211-0fm): a peça chegou queimada — nenhuma argila sai.
+    if (previsto.argilaMg <= 0) {
       return;
     }
     await baixar(argila, Math.round((previsto.argilaMg * parteArgila) / 1000), diaArgila, "08:00", "encomenda", {
@@ -1225,7 +1267,7 @@ function agendarMaterialDaOrdem(criada: OrdemCriada): void {
   if (fimDaEsmaltacao && previsto.esmalteMg > 0) {
     // Um esmalte por cor das peças, na proporção das gramas de cada peça.
     for (const linha of spec.pecas) {
-      const esmalte = ESMALTE_DA_COR[linha.cor ?? "Branco acetinado"] ?? "mat:esm_branco";
+      const esmalte = ESMALTE_DA_COR[linha.cor ?? "Transparente"] ?? "mat:esm_t00";
       const mg = peca(linha.peca).esmalteG * 1000 * (linha.quantidade + (linha.aMais ?? 0));
       agendar(fimDaEsmaltacao, "11:00", () =>
         baixar(esmalte, Math.round(mg / 1000), fimDaEsmaltacao, "11:00", "encomenda", {
@@ -1363,13 +1405,13 @@ async function criarOrdens(): Promise<void> {
 // Orçamentos que não viraram ordem: rascunhos, enviados esperando resposta e recusados.
 function agendarOrcamentosSoltos(): void {
   const soltos: { status: "rascunho" | "enviado" | "recusado"; cliente: string; titulo: string; data: number; entrega: number; plano: "sinal" | "avista" | "3x"; pecas: PecaDaOrdem[]; observacoes?: string }[] = [
-    { status: "enviado", cliente: "Restaurante Santa Dica", titulo: "Pratos e cumbucas — Restaurante Santa Dica", data: -5, entrega: 40, plano: "sinal", pecas: [{ peca: "prato_raso", quantidade: 30, cor: "Ferrugem" }, { peca: "cumbuca", quantidade: 30, cor: "Ferrugem" }] },
+    { status: "enviado", cliente: "Restaurante Santa Dica", titulo: "Pratos e cumbucas — Restaurante Santa Dica", data: -5, entrega: 40, plano: "sinal", pecas: [{ peca: "prato_raso", quantidade: 30, cor: "Camurça" }, { peca: "cumbuca", quantidade: 30, cor: "Camurça" }] },
     { status: "enviado", cliente: "Camila Torres", titulo: "Lembrancinhas de batizado", data: -2, entrega: 35, plano: "avista", pecas: [{ peca: "incensario", quantidade: 40, personalizacao: "Nome do bebê e a data" }] },
-    { status: "enviado", cliente: "Pousada Recanto do Rio", titulo: "Canecas para os quartos", data: -9, entrega: 45, plano: "3x", pecas: [{ peca: "caneca", quantidade: 24, cor: "Verde musgo" }, { peca: "acucareiro", quantidade: 12, cor: "Verde musgo" }], observacoes: "Cliente pediu para ver amostra da cor antes." },
-    { status: "rascunho", cliente: "Coletivo Arte no Cerrado", titulo: "Vasos para exposição", data: -1, entrega: 60, plano: "sinal", pecas: [{ peca: "vaso", quantidade: 12, cor: "Preto fosco" }] },
-    { status: "rascunho", cliente: "Rodrigo Prado", titulo: "Jogo de café para presente", data: 0, entrega: 30, plano: "avista", pecas: [{ peca: "xicara", quantidade: 6, cor: "Azul cobalto" }, { peca: "acucareiro", quantidade: 1, cor: "Azul cobalto" }] },
+    { status: "enviado", cliente: "Pousada Recanto do Rio", titulo: "Canecas para os quartos", data: -9, entrega: 45, plano: "3x", pecas: [{ peca: "caneca", quantidade: 24, cor: "Verde lago" }, { peca: "acucareiro", quantidade: 12, cor: "Verde lago" }], observacoes: "Cliente pediu para ver amostra da cor antes." },
+    { status: "rascunho", cliente: "Coletivo Arte no Cerrado", titulo: "Vasos para exposição", data: -1, entrega: 60, plano: "sinal", pecas: [{ peca: "vaso", quantidade: 12, cor: "Uva" }] },
+    { status: "rascunho", cliente: "Rodrigo Prado", titulo: "Jogo de café para presente", data: 0, entrega: 30, plano: "avista", pecas: [{ peca: "xicara", quantidade: 6, cor: "Maiólica" }, { peca: "acucareiro", quantidade: 1, cor: "Maiólica" }] },
     { status: "recusado", cliente: "Hamburgueria do Lago", titulo: "Pratos rasos personalizados", data: -30, entrega: 15, plano: "sinal", pecas: [{ peca: "prato_raso", quantidade: 50, personalizacao: "Logo em relevo" }] },
-    { status: "recusado", cliente: "Fernanda Lopes", titulo: "Moringa sob medida", data: -18, entrega: 25, plano: "avista", pecas: [{ peca: "moringa", quantidade: 1, cor: "Celadon" }] },
+    { status: "recusado", cliente: "Fernanda Lopes", titulo: "Moringa sob medida", data: -18, entrega: 25, plano: "avista", pecas: [{ peca: "moringa", quantidade: 1, cor: "Verde menta" }] },
   ];
   for (const solto of soltos) {
     agendar(dia(solto.data), "15:00", async () => {
@@ -1774,7 +1816,7 @@ async function criarAgenda(): Promise<void> {
       const argila = turma.nome.startsWith("Torno") ? 6000 : 4000;
       agendar(data.data, turma.inicio, () => baixar("mat:argila", argila, data.data, turma.inicio, "aula", { nota: turma.nome }));
       if (chance(0.5)) {
-        agendar(data.data, turma.inicio, () => baixar("mat:esm_branco", 300, data.data, turma.inicio, "aula", { nota: turma.nome }));
+        agendar(data.data, turma.inicio, () => baixar("mat:esm_t00", 300, data.data, turma.inicio, "aula", { nota: turma.nome }));
       }
     }
   }
@@ -1961,7 +2003,7 @@ async function criarCaixa(): Promise<void> {
 async function criarLembretes(): Promise<void> {
   const lista: { texto: string; para: number | null; meu: boolean; feito?: number }[] = [
     { texto: "Ligar para a Pousada Flor do Ipê e cobrar o sinal do jogo de jantar", para: 0, meu: true },
-    { texto: "Encomendar esmalte celadon antes de acabar", para: -1, meu: true },
+    { texto: "Encomendar Verde menta (B06) antes de acabar", para: -1, meu: true },
     { texto: "Separar as peças da oficina de Natal", para: 2, meu: false },
     { texto: "Pagar a contabilidade (venceu dia 8)", para: -2, meu: true },
     { texto: "Fotografar os vasos da coleção de Natal para o Instagram", para: 4, meu: false },
