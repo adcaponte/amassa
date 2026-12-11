@@ -82,3 +82,103 @@ export async function fichaEventoNoBanco(id: string): Promise<FichaEventoNoBanco
     };
   });
 }
+
+// Quick 261211-guo (entrega 2 de 4): uma ficha do TIPO e do MODELO escolhidos, com uma linha de material — a
+// aula por pessoa (preço, vagas) ou o aniversário em pacote (pacote até N pessoas + extra por pessoa).
+export type FichaParaSemear =
+  | { nome: string; itemId: string; tipo: "aula_avulsa" | "oficina"; vagas: number; precoPessoaCentavos: number }
+  | {
+      nome: string;
+      itemId: string;
+      tipo: "aniversario" | "evento_contratado";
+      vagas: number;
+      pacoteCentavos: number;
+      pacoteAtePessoas: number;
+      extraPessoaCentavos: number;
+    };
+
+export async function semearFichaDeTipo(dados: FichaParaSemear): Promise<string> {
+  return comCliente(async (cliente) => {
+    const porPessoa = dados.tipo === "aula_avulsa" || dados.tipo === "oficina";
+    const { rows } = await cliente.query<{ id: string }>(
+      `insert into fichas_evento
+         (nome, tipo, vagas, modelo_preco, preco_pessoa_centavos, pacote_centavos, pacote_ate_pessoas,
+          extra_pessoa_centavos, meio_estimado)
+       values ($1, $2::tipo_ficha_evento, $3, $4::modelo_preco_ficha, $5, $6, $7, $8, 'pix') returning id`,
+      [
+        dados.nome,
+        dados.tipo,
+        dados.vagas,
+        porPessoa ? "por_pessoa" : "pacote",
+        "precoPessoaCentavos" in dados ? dados.precoPessoaCentavos : null,
+        "pacoteCentavos" in dados ? dados.pacoteCentavos : null,
+        "pacoteAtePessoas" in dados ? dados.pacoteAtePessoas : null,
+        "extraPessoaCentavos" in dados ? dados.extraPessoaCentavos : null,
+      ],
+    );
+    const fichaId = rows[0].id;
+    await cliente.query(
+      `insert into ficha_evento_materiais (ficha_evento_id, item_id, quantidade_milesimos, posicao)
+       values ($1, $2, 1000, 0)`,
+      [fichaId, dados.itemId],
+    );
+    return fichaId;
+  });
+}
+
+// O cliente do evento contratado (o mesmo auxiliar da Agenda — nome inventado com `[e2e]`).
+export { semearCliente as semearClienteDoEvento } from "./semear-agenda";
+
+export type EventoPelaFichaNoBanco = {
+  tipo: string;
+  fichaEventoId: string | null;
+  nomeNaCopia: string | null;
+  pessoasNaCopia: number | null;
+  tema: string | null;
+  vagas: number | null;
+  clienteId: string | null;
+  local: string | null;
+  endereco: string | null;
+  documentoId: string | null;
+  publico: boolean;
+};
+
+// O que o lançamento pela ficha gravou no evento (a cópia do dia é lida pelo nome e pelas pessoas).
+export async function eventoPelaFichaNoBanco(id: string): Promise<EventoPelaFichaNoBanco | null> {
+  return comCliente(async (cliente) => {
+    const { rows } = await cliente.query<EventoPelaFichaNoBanco>(
+      `select tipo::text as tipo, ficha_evento_id as "fichaEventoId", copia_da_ficha->>'nome' as "nomeNaCopia",
+              (copia_da_ficha->'previsto'->>'pessoas')::int as "pessoasNaCopia", tema, vagas,
+              cliente_id as "clienteId", local::text as local, endereco, documento_id as "documentoId", publico
+         from eventos where id = $1`,
+      [id],
+    );
+    return rows[0] ?? null;
+  });
+}
+
+export type ParcelaNoBanco = { numero: number; vencimento: string; valorCentavos: number; pago: boolean };
+
+// As parcelas da venda do contratado, na ordem.
+export async function parcelasDaVenda(documentoId: string): Promise<ParcelaNoBanco[]> {
+  return comCliente(async (cliente) => {
+    const { rows } = await cliente.query<ParcelaNoBanco>(
+      `select numero, to_char(vencimento, 'YYYY-MM-DD') as vencimento, valor_centavos as "valorCentavos",
+              pago_em is not null as pago
+         from parcelas where documento_id = $1 order by numero`,
+      [documentoId],
+    );
+    return rows;
+  });
+}
+
+// A venda foi cancelada? (`null` = não existe.)
+export async function vendaCanceladaNoBanco(documentoId: string): Promise<boolean | null> {
+  return comCliente(async (cliente) => {
+    const { rows } = await cliente.query<{ cancelada: boolean }>(
+      "select cancelado_em is not null as cancelada from documentos where id = $1",
+      [documentoId],
+    );
+    return rows[0]?.cancelada ?? null;
+  });
+}
