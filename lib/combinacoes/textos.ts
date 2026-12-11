@@ -34,6 +34,7 @@ export const ROTULO_SALVAR = "Salvar";
 export const ROTULO_SALVANDO = "Salvando…";
 export const ROTULO_CANCELAR = "Cancelar";
 export const ROTULO_EDITAR_OBSERVACAO = "Editar observação";
+export const ROTULO_ADICIONAR_OBSERVACAO = "Adicionar observação";
 export const ROTULO_USAR_COMO_CAPA = "Usar como capa";
 export const ROTULO_CAPA = "Capa";
 export const ROTULO_REMOVER_FOTO = "Remover foto";
@@ -69,7 +70,8 @@ export function tituloFolhaFotos(codigo: string): string {
 export const ROTULO_TIRAR_FOTO = "Tirar foto";
 export const ROTULO_ESCOLHER_DA_GALERIA = "Escolher da galeria";
 export const ROTULO_OBSERVACAO_FOTO = "Observação (opcional)";
-export const DICA_OBSERVACAO_FOTO = "Vai junto com as próximas fotos que você enviar daqui.";
+export const DICA_OBSERVACAO_FOTO =
+  "Vai junto com as próximas fotos que você enviar daqui. Para uma foto já enviada, use Adicionar observação embaixo dela.";
 export const ROTULO_ABRIR_FICHA = "Abrir a ficha da combinação";
 export const TEXTO_LINHA_SEM_FOTOS = "Nenhuma foto desta linha ainda.";
 export const ROTULO_FECHAR = "Fechar";

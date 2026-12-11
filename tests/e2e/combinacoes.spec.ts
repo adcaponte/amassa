@@ -110,6 +110,15 @@ test.describe("combinacoes", () => {
       "Duas demãos, com R40 por cima na borda",
     );
     await expect(folha.getByText("Duas demãos, com R40 por cima na borda")).toHaveCount(2);
+
+    // Observação escrita DEPOIS do envio (pedido do Theo, 11/12/2026): cada foto já enviada tem a sua.
+    const primeira = folha.getByTestId("folha-fotos-foto").first();
+    await primeira.getByTestId("folha-fotos-foto-editar-observacao").click();
+    await primeira.getByTestId("folha-fotos-foto-observacao-campo").fill("Escorreu um pouco no pé");
+    await primeira.getByTestId("folha-fotos-foto-observacao-salvar").click();
+    await expect(primeira.getByTestId("folha-fotos-foto-observacao")).toHaveText("Escorreu um pouco no pé");
+    await expect(folha.getByText("Duas demãos, com R40 por cima na borda")).toHaveCount(1);
+
     await folha.getByTestId("folha-fotos-abrir-ficha").click();
 
     await expect(page).toHaveURL(/\/gestao\/combinacoes\/[0-9a-f-]{36}$/);

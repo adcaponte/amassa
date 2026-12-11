@@ -31,6 +31,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Folha, FolhaCabecalho, FolhaCorpo, FolhaRodape } from "@/components/amassa/folha";
 
 import { ConfirmarRemoverFoto } from "./confirmar-remover-foto";
+import { ObservacaoDaFotoNaLinha } from "./observacao-da-foto-na-linha";
 
 export type FotosDaLinhaProps = {
   ordemId: string;
@@ -157,15 +158,10 @@ export function FotosDaLinha({ ordemId, linhaId, codigo, descricao, fotos, ficha
                       <p className="text-apoio text-tinta-fraca min-w-0 [overflow-wrap:anywhere]">
                         {formatarInstanteCurto(foto.criadoEm)}
                         {foto.codigo !== codigo ? ` · ${textoDeOutraCombinacao(foto.codigo)}` : null}
-                        {foto.observacao ? (
-                          <>
-                            <br />
-                            <span className="text-tinta">{foto.observacao}</span>
-                          </>
-                        ) : null}
                       </p>
                       <ConfirmarRemoverFoto fotoId={foto.id} />
                     </div>
+                    <ObservacaoDaFotoNaLinha fotoId={foto.id} observacao={foto.observacao} />
                   </li>
                 ))}
               </ul>
