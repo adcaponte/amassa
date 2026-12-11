@@ -49,6 +49,7 @@ import { Folha, FolhaCorpo, FolhaRodape } from "@/components/amassa/folha";
 import { ColocarAlguem } from "./colocar-alguem";
 import { DetalheContratado } from "./detalhe-contratado";
 import { FolhaBaixaDoEvento } from "./folha-baixa-do-evento";
+import { ResultadoDoEvento } from "./resultado-do-evento";
 import { CancelarEstaData } from "./confirmar-cancelar-data";
 import { LinhaInscrito } from "./linha-inscrito";
 import { naoFecharComOSeletorAberto } from "./seletor-pessoa";
@@ -287,9 +288,13 @@ export function FolhaEvento({
                   {ROTULO_ABRIR_BAIXA}
                 </Button>
               ) : baixa?.estado === "feita" ? (
-                <p data-testid="baixa-feita" className="text-apoio text-tinta-media font-semibold">
-                  {textoBaixaFeita(formatarDiaMes(baixa.baixaDia), baixa.pessoasVieram)}
-                </p>
+                <>
+                  <p data-testid="baixa-feita" className="text-apoio text-tinta-media font-semibold">
+                    {textoBaixaFeita(formatarDiaMes(baixa.baixaDia), baixa.pessoasVieram)}
+                  </p>
+                  {/* D-07 (Tarefa 2): previsto × realizado, o que saiu do Estoque e as contas lançadas. */}
+                  <ResultadoDoEvento baixa={baixa} />
+                </>
               ) : null}
               {/* Quick 261211-guo (D-09): o contratado não tem lista de inscritos nem "Colocar alguém" — no lugar,
                   o cliente, os convidados, onde, o valor e as parcelas da venda. */}

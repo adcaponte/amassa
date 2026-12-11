@@ -7,8 +7,12 @@ import {
   notaDaBaixa,
   parteDosDuraveisCentavos,
   pessoasSugeridas,
+  previstoXRealizado,
+  resultadoPorTipoDoMes,
   sugestaoDaBaixa,
+  tipoDoResultado,
   type EventoParaBaixa,
+  type RealizadoDoEvento,
 } from "@/lib/agenda/baixa-do-evento";
 import type { CopiaDaFicha } from "@/lib/agenda/evento-pela-ficha";
 
@@ -169,5 +173,88 @@ describe("notaDaBaixa e descricaoDaContaDoEvento", () => {
     const longa = descricaoDaContaDoEvento("m".repeat(120), "t".repeat(120), "2026-12-10", 160);
     expect([...longa].length).toBeLessThanOrEqual(160);
     expect(longa.endsWith(", 10/12/2026")).toBe(true);
+  });
+});
+
+// ——— Tarefa 2: previsto × realizado (D-07, DP-10) e Números por tipo (D-09, DP-11) ———
+
+function realizado(campos: Partial<RealizadoDoEvento> = {}): RealizadoDoEvento {
+  return {
+    pessoas: 6,
+    receitaCentavos: 30000,
+    aReceberCentavos: 0,
+    taxaCentavos: 0,
+    materialBaixadoCentavos: 2700,
+    parteDosDuraveisCentavos: 150,
+    despesasCentavos: 9000,
+    contasCanceladas: 0,
+    ...campos,
+  };
+}
+
+describe("previstoXRealizado (D-07, DP-10)", () => {
+  it("cada linha com previsto, realizado e diferença = realizado − previsto", () => {
+    const conta = previstoXRealizado({ copia: copia(), realizado: realizado() });
+    const porChave = Object.fromEntries(conta.linhas.map((linha) => [linha.chave, linha]));
+    expect(conta.linhas.map((linha) => linha.chave)).toEqual(["pessoas", "receita", "material", "outros", "taxa", "sobra"]);
+    expect(porChave.pessoas).toEqual({ chave: "pessoas", previsto: 8, realizado: 6, diferenca: -2 });
+    expect(porChave.receita).toEqual({ chave: "receita", previsto: 40000, realizado: 30000, diferenca: -10000 });
+    expect(porChave.material).toEqual({ chave: "material", previsto: 4000, realizado: 2850, diferenca: -1150 });
+    expect(porChave.outros).toEqual({ chave: "outros", previsto: 8000, realizado: 9000, diferenca: 1000 });
+    expect(porChave.taxa).toEqual({ chave: "taxa", previsto: 0, realizado: 0, diferenca: 0 });
+    expect(porChave.sobra).toEqual({ chave: "sobra", previsto: 28000, realizado: 18150, diferenca: -9850 });
+    expect(conta.porPessoa).toEqual({ chave: "sobraPorPessoa", previsto: 3500, realizado: 3025, diferenca: -475 });
+    expect(conta.parteDosDuraveisCentavos).toBe(150);
+  });
+
+  it("0 pessoas: sobra por pessoa realizada nula, sem dividir por zero", () => {
+    const conta = previstoXRealizado({ copia: copia(), realizado: realizado({ pessoas: 0 }) });
+    expect(conta.porPessoa.realizado).toBeNull();
+    expect(conta.porPessoa.diferenca).toBeNull();
+  });
+
+  it("cópia nula (contratado sem ficha): previsto nulo em tudo, realizado igual", () => {
+    const conta = previstoXRealizado({ copia: null, realizado: realizado() });
+    for (const linha of [...conta.linhas, conta.porPessoa]) {
+      expect(linha.previsto).toBeNull();
+      expect(linha.diferenca).toBeNull();
+    }
+    expect(conta.linhas.find((linha) => linha.chave === "sobra")?.realizado).toBe(18150);
+  });
+
+  it("a taxa realizada entra no custo", () => {
+    const conta = previstoXRealizado({ copia: copia(), realizado: realizado({ taxaCentavos: 1050 }) });
+    expect(conta.linhas.find((linha) => linha.chave === "sobra")?.realizado).toBe(17100);
+    expect(conta.linhas.find((linha) => linha.chave === "taxa")?.realizado).toBe(1050);
+  });
+});
+
+describe("tipoDoResultado", () => {
+  it("o tipo da cópia; contratado sem ficha conta como evento contratado", () => {
+    expect(tipoDoResultado("avulsa", copia())).toBe("aula_avulsa");
+    expect(tipoDoResultado("contratado", copia({ tipo: "aniversario" }))).toBe("aniversario");
+    expect(tipoDoResultado("contratado", null)).toBe("evento_contratado");
+  });
+});
+
+describe("resultadoPorTipoDoMes (D-09, DP-11)", () => {
+  it("linhas na ordem dos tipos de ficha, só os que têm evento, e o total", () => {
+    const resumo = resultadoPorTipoDoMes([
+      { tipo: "aula_avulsa", pessoas: 6, receitaCentavos: 30000, custosCentavos: 11850 },
+      { tipo: "evento_contratado", pessoas: 12, receitaCentavos: 90000, custosCentavos: 20000 },
+      { tipo: "aula_avulsa", pessoas: 4, receitaCentavos: 20000, custosCentavos: 5000 },
+    ]);
+    expect(resumo.linhas).toEqual([
+      { tipo: "aula_avulsa", eventos: 2, pessoas: 10, receitaCentavos: 50000, custosCentavos: 16850, sobraCentavos: 33150 },
+      { tipo: "evento_contratado", eventos: 1, pessoas: 12, receitaCentavos: 90000, custosCentavos: 20000, sobraCentavos: 70000 },
+    ]);
+    expect(resumo.total).toEqual({ eventos: 3, pessoas: 22, receitaCentavos: 140000, custosCentavos: 36850, sobraCentavos: 103150 });
+  });
+
+  it("lista vazia: sem linhas e total zerado", () => {
+    expect(resultadoPorTipoDoMes([])).toEqual({
+      linhas: [],
+      total: { eventos: 0, pessoas: 0, receitaCentavos: 0, custosCentavos: 0, sobraCentavos: 0 },
+    });
   });
 });

@@ -20,6 +20,7 @@ import {
   cobrancasDaPessoa,
   creditosDoCliente,
   dadosDosNumeros,
+  eventosComBaixaDoMes,
   lerAReceber,
   lerMes,
   lerSemana,
@@ -38,6 +39,7 @@ import { paraFichaDeConta, resumoDaFicha } from "@/lib/agenda/ficha-evento";
 import type { FichaResumida } from "@/lib/agenda/evento-pela-ficha";
 import { garantirMensalidadesDoMesNaRequisicao } from "@/lib/agenda/mensalidades-da-requisicao";
 import { mesDaData } from "@/lib/agenda/mensalidade";
+import { resultadoPorTipoDoMes } from "@/lib/agenda/baixa-do-evento";
 import { numerosDoMes } from "@/lib/agenda/numeros";
 import { agendaPublica } from "@/lib/agenda/publico/agenda";
 import { lerAgendaPublica } from "@/lib/agenda/publico/consultas";
@@ -255,10 +257,12 @@ async function AReceberCarregado({ hoje, quantasDispensadas }: { hoje: string; q
 // A aba Números (AGE-19): do dia 1 até hoje, no fuso do ateliê (`hoje` decidido acima, em Brasília). Só
 // leitura — nenhuma escrita, nem a mensalidade do mês (D-02 lista as telas que a criam; Números não conta
 // cobrança nenhuma). As contas são do puro `numerosDoMes`.
+// Quick 261211-jgz (D-09, DP-11): em paralelo, os eventos com baixa do mês → `resultadoPorTipoDoMes` (puro).
 async function NumerosCarregados({ hoje }: { hoje: string }) {
   const mes = hoje.slice(0, 7);
-  const numeros = numerosDoMes(await dadosDosNumeros(mes, hoje), hoje);
-  return <NumerosDaAgenda numeros={numeros} mes={mes} />;
+  const [dados, baixados] = await Promise.all([dadosDosNumeros(mes, hoje), eventosComBaixaDoMes(mes, hoje)]);
+  const numeros = numerosDoMes(dados, hoje);
+  return <NumerosDaAgenda numeros={numeros} mes={mes} eventosDoMes={resultadoPorTipoDoMes(baixados)} />;
 }
 
 // A aba Fichas (quick 261211-fa2): as fichas, os saldos do Estoque (a MESMA consulta em `cache` da

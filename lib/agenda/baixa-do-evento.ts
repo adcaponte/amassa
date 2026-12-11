@@ -7,10 +7,12 @@
 //   * quem aceita baixa e quem está pendente (D-01, DP-01, DP-09, DP-13);
 //   * quantas pessoas a folha sugere (D-02);
 //   * o material e os custos sugeridos pela cópia da ficha × pessoas, e a parte dos duráveis (D-03, D-04, DP-05);
-//   * a nota da saída do Estoque e a descrição da conta a pagar.
+//   * a nota da saída do Estoque e a descrição da conta a pagar;
+//   * previsto × realizado na folha do evento e o resultado do mês por tipo na aba Números (D-07, D-09; DP-10, DP-11).
 import { formatarDiaMes } from "@/lib/producao/calendario";
 
 import type { CopiaDaFicha } from "./evento-pela-ficha";
+import { dividirArredondando, TIPOS_DE_FICHA_EVENTO, type TipoDeFichaEvento } from "./ficha-evento";
 import type { Presenca, TipoEvento } from "./tipos";
 
 // DP-04: a categoria das contas da baixa ("Custos de eventos", custo · espaço), achada por esta chave — nunca pelo
@@ -157,4 +159,160 @@ export function descricaoDaContaDoEvento(descricao: string, titulo: string, data
   const corpo = `${descricao.normalize("NFC").trim()} — ${titulo.normalize("NFC").trim()}`;
   const cortado = [...corpo].slice(0, Math.max(0, limite - [...sufixo].length)).join("").trimEnd();
   return `${cortado}${sufixo}`;
+}
+
+// ——— Previsto × realizado (D-07, DP-10) ———
+
+// O realizado de um evento baixado, lido por `lib/agenda/consultas-baixa.ts`:
+//   pessoas = `pessoas_vieram`; receita = Σ parcelas das vendas NÃO canceladas ligadas ao evento (cada venda uma vez);
+//   aReceber = inscrições cobradas sem venda e não dispensadas (nota à parte, fora da receita); taxa = Σ taxa do cartão
+//   das parcelas dessas vendas; material = Σ |valor| das saídas com `evento_id`; duráveis = a parte da cópia × pessoas
+//   (DP-05); despesas = Σ das contas ligadas não canceladas.
+export type RealizadoDoEvento = {
+  pessoas: number;
+  receitaCentavos: number;
+  aReceberCentavos: number;
+  taxaCentavos: number;
+  materialBaixadoCentavos: number;
+  parteDosDuraveisCentavos: number;
+  despesasCentavos: number;
+  contasCanceladas: number;
+};
+
+export type ChaveDoComparativo = "pessoas" | "receita" | "material" | "outros" | "taxa" | "sobra" | "sobraPorPessoa";
+
+// `previsto` nulo = sem ficha (nada a comparar); `realizado` nulo só na sobra por pessoa com 0 pessoas ("—").
+export type LinhaDoComparativo = {
+  chave: ChaveDoComparativo;
+  previsto: number | null;
+  realizado: number | null;
+  diferenca: number | null;
+};
+
+export type PrevistoXRealizado = {
+  linhas: LinhaDoComparativo[];
+  porPessoa: LinhaDoComparativo;
+  parteDosDuraveisCentavos: number;
+  aReceberCentavos: number;
+  contasCanceladas: number;
+};
+
+// Custos realizados = material baixado + parte dos duráveis + contas lançadas + taxa do cartão.
+export function custosDoRealizado(realizado: RealizadoDoEvento): number {
+  return (
+    realizado.materialBaixadoCentavos +
+    realizado.parteDosDuraveisCentavos +
+    realizado.despesasCentavos +
+    realizado.taxaCentavos
+  );
+}
+
+export function sobraDoRealizado(realizado: RealizadoDoEvento): number {
+  return realizado.receitaCentavos - custosDoRealizado(realizado);
+}
+
+function linha(chave: ChaveDoComparativo, previsto: number | null, realizado: number | null): LinhaDoComparativo {
+  return {
+    chave,
+    previsto,
+    realizado,
+    diferenca: previsto === null || realizado === null ? null : realizado - previsto,
+  };
+}
+
+function porPessoa(sobra: number, pessoas: number): number | null {
+  return pessoas > 0 ? dividirArredondando(sobra, pessoas) : null;
+}
+
+// Previsto = `copia_da_ficha.previsto` como congelado no lançamento; realizado como acima. A mesma conta na folha do
+// evento e na aba Números.
+export function previstoXRealizado({
+  copia,
+  realizado,
+}: {
+  copia: CopiaDaFicha | null;
+  realizado: RealizadoDoEvento;
+}): PrevistoXRealizado {
+  const previsto = copia?.previsto ?? null;
+  const material = realizado.materialBaixadoCentavos + realizado.parteDosDuraveisCentavos;
+  const sobra = sobraDoRealizado(realizado);
+  return {
+    linhas: [
+      linha("pessoas", previsto?.pessoas ?? null, realizado.pessoas),
+      linha("receita", previsto?.receitaCentavos ?? null, realizado.receitaCentavos),
+      linha("material", previsto?.materialCentavos ?? null, material),
+      linha("outros", previsto?.outrosCentavos ?? null, realizado.despesasCentavos),
+      linha("taxa", previsto?.taxaCentavos ?? null, realizado.taxaCentavos),
+      linha("sobra", previsto?.sobraCentavos ?? null, sobra),
+    ],
+    porPessoa: linha(
+      "sobraPorPessoa",
+      previsto === null ? null : porPessoa(previsto.sobraCentavos, previsto.pessoas),
+      porPessoa(sobra, realizado.pessoas),
+    ),
+    parteDosDuraveisCentavos: realizado.parteDosDuraveisCentavos,
+    aReceberCentavos: realizado.aReceberCentavos,
+    contasCanceladas: realizado.contasCanceladas,
+  };
+}
+
+// ——— Resultado do mês por tipo de evento (D-09, DP-11) ———
+
+// O tipo da linha em Números: o tipo da ficha copiada; contratado sem ficha conta como "evento contratado".
+export function tipoDoResultado(tipo: TipoEvento, copia: CopiaDaFicha | null): TipoDeFichaEvento {
+  if (copia !== null) {
+    return copia.tipo;
+  }
+  return tipo === "contratado" ? "evento_contratado" : "aula_avulsa";
+}
+
+export type EventoDoMes = {
+  tipo: TipoDeFichaEvento;
+  pessoas: number;
+  receitaCentavos: number;
+  custosCentavos: number;
+};
+
+export type TotaisDoMes = {
+  eventos: number;
+  pessoas: number;
+  receitaCentavos: number;
+  custosCentavos: number;
+  sobraCentavos: number;
+};
+
+export type LinhaDoMes = TotaisDoMes & { tipo: TipoDeFichaEvento };
+
+export type ResultadoDoMes = { linhas: LinhaDoMes[]; total: TotaisDoMes };
+
+function zerado(): TotaisDoMes {
+  return { eventos: 0, pessoas: 0, receitaCentavos: 0, custosCentavos: 0, sobraCentavos: 0 };
+}
+
+function somar(totais: TotaisDoMes, evento: EventoDoMes): void {
+  totais.eventos += 1;
+  totais.pessoas += evento.pessoas;
+  totais.receitaCentavos += evento.receitaCentavos;
+  totais.custosCentavos += evento.custosCentavos;
+  totais.sobraCentavos += evento.receitaCentavos - evento.custosCentavos;
+}
+
+// Só eventos baixados entram (quem chama filtra). Linhas na ordem de `TIPOS_DE_FICHA_EVENTO`, só os tipos com evento.
+export function resultadoPorTipoDoMes(eventos: readonly EventoDoMes[]): ResultadoDoMes {
+  const porTipo = new Map<TipoDeFichaEvento, TotaisDoMes>();
+  const total = zerado();
+  for (const evento of eventos) {
+    const totais = porTipo.get(evento.tipo) ?? zerado();
+    somar(totais, evento);
+    porTipo.set(evento.tipo, totais);
+    somar(total, evento);
+  }
+  const linhas: LinhaDoMes[] = [];
+  for (const tipo of TIPOS_DE_FICHA_EVENTO) {
+    const totais = porTipo.get(tipo);
+    if (totais) {
+      linhas.push({ tipo, ...totais });
+    }
+  }
+  return { linhas, total };
 }

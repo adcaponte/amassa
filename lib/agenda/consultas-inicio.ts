@@ -3,7 +3,7 @@
 // Sem diretiva, como o antigo `consultas.ts`: leituras chamadas só por Server Components e pelas
 // ações, depois de `exigirUsuario()` (ver o comentário de topo do índice `consultas.ts`).
 
-import { and, asc, count, eq, gte, isNotNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { eventos, inscricoes, turmas, usosLivres } from "@/db/schema";
@@ -74,7 +74,46 @@ export type AgendaDeHoje = {
   restantes: number;
   // “Agora no espaço” (D-05, D-18): contagem, sem fração.
   agoraNoEspaco: number;
+  // Quick 261211-jgz (D-08, DP-09): eventos passados que aceitam baixa e ainda não a tiveram — os 5 mais recentes e
+  // o total (o "e mais N").
+  faltaDarBaixa: { itens: PendenteDeBaixa[]; total: number };
 };
+
+export type PendenteDeBaixa = { id: string; titulo: string; data: string; tipo: "avulsa" | "contratado" };
+
+export const PENDENTES_DE_BAIXA_NO_INICIO = 5;
+
+// DP-09: o filtro de `faltaDarBaixa` (lib/agenda/baixa-do-evento.ts) em SQL — avulsa com ficha ou contratado, data
+// ANTERIOR a hoje, não cancelado, sem baixa. O SQL espelha o puro; se um mudar, o outro muda junto.
+function filtroDePendentesDeBaixa(hoje: string) {
+  return and(
+    or(and(eq(eventos.tipo, "avulsa"), isNotNull(eventos.fichaEventoId)), sql`${eventos.tipo}::text = 'contratado'`),
+    lt(eventos.data, hoje),
+    isNull(eventos.canceladoEm),
+    isNull(eventos.baixaEm),
+  );
+}
+
+async function lerPendentesDeBaixa(hoje: string): Promise<AgendaDeHoje["faltaDarBaixa"]> {
+  const [itens, [contagem]] = await Promise.all([
+    db
+      .select({ id: eventos.id, titulo: eventos.titulo, data: eventos.data, tipo: eventos.tipo })
+      .from(eventos)
+      .where(filtroDePendentesDeBaixa(hoje))
+      .orderBy(desc(eventos.data), asc(eventos.id))
+      .limit(PENDENTES_DE_BAIXA_NO_INICIO),
+    db.select({ total: count() }).from(eventos).where(filtroDePendentesDeBaixa(hoje)),
+  ]);
+  return {
+    itens: itens.map((item) => ({
+      id: item.id,
+      titulo: item.titulo ?? "",
+      data: item.data,
+      tipo: item.tipo === "contratado" ? "contratado" : "avulsa",
+    })),
+    total: Number(contagem?.total ?? 0),
+  };
+}
 
 // O que acontece hoje no ateliê, para o Início. D-02 lista o Início entre as telas que fazem nascer a
 // mensalidade do mês: a escrita idempotente vem ANTES de ler (a página já chamou `exigirUsuario()`). As
@@ -115,6 +154,7 @@ export async function agendaDeHoje(hoje: string, agora: { data: string; minutos:
     .where(eq(eventos.data, hoje))
     .orderBy(asc(eventos.criadoEm), asc(eventos.id));
   const usosDeHoje = await usos;
+  const faltaDarBaixa = await lerPendentesDeBaixa(hoje);
 
   const dosEventos: LinhaDeHoje[] = linhasDoBanco.map((linha) => {
     if (linha.tipo === "fechado" || linha.inicio === null || linha.fim === null) {
@@ -194,6 +234,7 @@ export async function agendaDeHoje(hoje: string, agora: { data: string; minutos:
     linhas: ordenadas.slice(0, LINHAS_DA_AGENDA_DE_HOJE),
     restantes: Math.max(0, ordenadas.length - LINHAS_DA_AGENDA_DE_HOJE),
     agoraNoEspaco,
+    faltaDarBaixa,
   };
 }
 

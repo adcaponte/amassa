@@ -441,3 +441,44 @@ export const FRASE_QUANTIDADE_DA_BAIXA = "Escreva a quantidade que saiu, maior q
 export const FRASE_MATERIAIS_DEMAIS_NA_BAIXA = "No máximo 40 materiais numa baixa.";
 export const FRASE_CUSTOS_DEMAIS_NA_BAIXA = "No máximo 30 custos numa baixa.";
 export const FRASE_ESCOLHA_ITEM_DA_BAIXA = "Escolha o item do Estoque antes de acrescentar.";
+
+// ——— Previsto × realizado e Números por tipo (quick 261211-jgz, Tarefa 2) ———
+
+export const TITULO_PREVISTO_X_REALIZADO = "Previsto × realizado";
+export const ROTULO_PREVISTO = "Previsto";
+export const ROTULO_REALIZADO = "Realizado";
+export const ROTULO_DIFERENCA = "Diferença";
+export const ROTULO_TAXA_DO_CARTAO = "Taxa do cartão";
+export const FRASE_SEM_FICHA_SEM_PREVISTO = "Sem ficha: não há previsto para comparar.";
+export function textoParteDosDuraveis(parte: string): string {
+  return `inclui ${parte} de duráveis (parte deste evento)`;
+}
+export function textoAindaEmAReceber(valor: string): string {
+  return `Ainda em A receber: ${valor} (fora da receita até ser recebido).`;
+}
+export const TITULO_SAIU_DO_ESTOQUE = "Saiu do Estoque";
+export const FRASE_NADA_SAIU_DO_ESTOQUE = "Nenhum material saiu do Estoque nesta baixa.";
+export const TITULO_CONTAS_LANCADAS = "Contas lançadas no Caixa";
+export const FRASE_NENHUMA_CONTA_LANCADA = "Nenhuma conta foi lançada nesta baixa.";
+export function textoContaDoEvento(numero: number, valor: string, situacao: "a_pagar" | "paga" | "cancelada"): string {
+  const onde = situacao === "paga" ? "paga" : situacao === "cancelada" ? "cancelada no Caixa" : "a pagar no Caixa";
+  return `Conta nº ${numero} · ${valor} · ${onde}`;
+}
+export function rotuloAbrirConta(numero: number): string {
+  return `Abrir a conta nº ${numero} no Caixa`;
+}
+export const TITULO_EVENTOS_COM_BAIXA = "Eventos com baixa";
+export const FRASE_NENHUM_EVENTO_COM_BAIXA = "Nenhum evento com baixa neste mês.";
+export const NOTA_EVENTOS_COM_BAIXA =
+  "Só eventos com baixa feita, do dia 1 até hoje. Custos = material baixado, parte dos duráveis, contas lançadas e taxa do cartão.";
+export const ROTULO_TIPO_DE_EVENTO = "Tipo";
+export const ROTULO_EVENTOS = "Eventos";
+export const ROTULO_CUSTOS_LANCADOS = "Custos lançados";
+export const ROTULO_TOTAL = "Total";
+export const TITULO_FALTA_DAR_BAIXA = "Falta dar baixa";
+export function linhaFaltaDarBaixa(titulo: string, diaMes: string): string {
+  return `${titulo} · ${diaMes}`;
+}
+export function textoEMaisPendentes(quantos: number): string {
+  return quantos === 1 ? "e mais 1 evento" : `e mais ${quantos} eventos`;
+}

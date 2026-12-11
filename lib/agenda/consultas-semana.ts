@@ -20,7 +20,8 @@ import { listarSaldosDaRequisicao } from "@/lib/estoque/consultas";
 import { hojeEmBrasilia } from "@/lib/financeiro/formato";
 import { somarDias } from "@/lib/producao/calendario";
 
-import { eventoAceitaBaixa, pessoasSugeridas } from "./baixa-do-evento";
+import { eventoAceitaBaixa, pessoasSugeridas, previstoXRealizado, type PrevistoXRealizado } from "./baixa-do-evento";
+import { resultadosDosEventos, type ContaDoEvento, type MaterialBaixadoDoEvento } from "./consultas-baixa";
 import type { CopiaDaFicha } from "./evento-pela-ficha";
 
 import {
@@ -262,6 +263,12 @@ export type BaixaDoEvento =
       // O dia civil (em Brasília) em que a baixa foi dada.
       baixaDia: string;
       pessoasVieram: number;
+      // D-07, DP-10 (Tarefa 2): previsto × realizado, o que saiu do Estoque e as contas lançadas. `semFicha` = o
+      // contratado sem ficha (não há previsto para comparar).
+      semFicha: boolean;
+      resultado: PrevistoXRealizado;
+      materiais: MaterialBaixadoDoEvento[];
+      contas: ContaDoEvento[];
     };
 
 // D-01/D-02: aberta (com a sugestão de pessoas, a cópia e os itens do Estoque) quando a data chegou e o evento aceita
@@ -269,6 +276,7 @@ export type BaixaDoEvento =
 // cancelado). Os itens só são lidos no estado aberto.
 async function lerBaixaDoEvento(
   evento: {
+    id: string;
     tipo: TipoEvento;
     data: string;
     vagas: number | null;
@@ -282,7 +290,26 @@ async function lerBaixaDoEvento(
   hoje: string,
 ): Promise<BaixaDoEvento | null> {
   if (evento.baixaEm !== null) {
-    return { estado: "feita", baixaDia: hojeEmBrasilia(evento.baixaEm), pessoasVieram: evento.pessoasVieram ?? 0 };
+    const lido = (await resultadosDosEventos([evento.id])).get(evento.id);
+    const realizado = lido?.realizado ?? {
+      pessoas: evento.pessoasVieram ?? 0,
+      receitaCentavos: 0,
+      aReceberCentavos: 0,
+      taxaCentavos: 0,
+      materialBaixadoCentavos: 0,
+      parteDosDuraveisCentavos: 0,
+      despesasCentavos: 0,
+      contasCanceladas: 0,
+    };
+    return {
+      estado: "feita",
+      baixaDia: hojeEmBrasilia(evento.baixaEm),
+      pessoasVieram: evento.pessoasVieram ?? 0,
+      semFicha: evento.copiaDaFicha === null,
+      resultado: previstoXRealizado({ copia: evento.copiaDaFicha, realizado }),
+      materiais: lido?.materiais ?? [],
+      contas: lido?.contas ?? [],
+    };
   }
   const aberta = eventoAceitaBaixa(
     {

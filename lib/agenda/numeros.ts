@@ -3,8 +3,12 @@
 // (`lib/agenda/consultas.ts`) e o `hoje` da página. Só imports de puros; nenhuma linha alcança React,
 // Next, drizzle-orm, pg ou `@/db`, e nenhuma lê o relógio.
 //
-// §8 do briefing: Números nunca mostra dinheiro nem cruza o uso com o que ele rende ou gasta — são
-// horas, presença e pessoas. Os indicadores são os do protótipo (`prototipo.html` 285-288), com três
+// *Até a quick 261211-jgz:* "§8 do briefing: Números nunca mostra dinheiro nem cruza o uso com o que ele rende ou
+// gasta — são horas, presença e pessoas." Desde a quick 261211-jgz (DP-11; ideia aceita pelo Theo no chat em
+// 11/12/2026, `.planning/ideias/eventos-fichas-e-portfolio.md`): os QUADROS DE USO deste módulo continuam sem
+// dinheiro — horas, presença e pessoas —; o bloco novo "Eventos com baixa" mostra dinheiro (receita, gastos e sobra
+// do mês por tipo de evento, só dos eventos baixados), e a conta dele é `resultadoPorTipoDoMes`, em
+// `baixa-do-evento.ts`, não daqui (`numerosDoMes` não muda). Os indicadores são os do protótipo (`prototipo.html` 285-288), com três
 // ajustes de contrato: presença sem marcação é "—" e não 0% (UI-D22); "pessoas diferentes" conta
 // também o uso livre ainda no espaço (iniciado, não só encerrado); e o meio arredonda para cima.
 import { diasEntre } from "@/lib/producao/calendario";

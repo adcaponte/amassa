@@ -14,6 +14,7 @@
 //   consultas-uso-livre.ts o uso livre, o material, os itens do sistema e o preço da hora
 //   consultas-receber.ts   a receber, cobrança para a venda, dispensadas, situação de pagamento
 //   consultas-inicio.ts    a agenda de hoje do Início e os Números
+//   consultas-baixa.ts     o realizado dos eventos baixados (quick 261211-jgz)
 //   consultas-comum.ts     `hhmm` e o tipo `LeitorDeConsulta`, usados por vários dos acima
 //
 // Nenhum arquivo "use client" importa VALOR daqui nem de `consultas-*` — só `import type`.
@@ -103,4 +104,6 @@ export {
   agendaDeHoje,
   dadosDosNumeros,
 } from "./consultas-inicio";
-export type { LinhaDeHoje, AgendaDeHoje } from "./consultas-inicio";
+export type { LinhaDeHoje, AgendaDeHoje, PendenteDeBaixa } from "./consultas-inicio";
+export { resultadosDosEventos, eventosComBaixaDoMes } from "./consultas-baixa";
+export type { ContaDoEvento, MaterialBaixadoDoEvento, ResultadoLidoDoEvento } from "./consultas-baixa";

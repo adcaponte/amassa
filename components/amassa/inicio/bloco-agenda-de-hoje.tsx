@@ -14,7 +14,14 @@ import {
   tituloDoFechadoDeHoje,
   tituloDoUsoLivre,
 } from "@/lib/agenda/textos";
-import { linhaDoContratado } from "@/lib/agenda/textos-fichas";
+import { segundaDaSemana } from "@/lib/agenda/semana";
+import {
+  linhaFaltaDarBaixa,
+  linhaDoContratado,
+  textoEMaisPendentes,
+  TITULO_FALTA_DAR_BAIXA,
+} from "@/lib/agenda/textos-fichas";
+import { formatarDiaMes } from "@/lib/producao/calendario";
 import { TEXTOS_DOS_BLOCOS } from "@/lib/inicio/textos";
 import { rotaDeGestao } from "@/lib/rotas/gestao";
 import { cn } from "@/lib/utils";
@@ -185,6 +192,28 @@ export async function BlocoAgendaDeHoje({ hoje, agora }: BlocoAgendaDeHojeProps)
               ) : null}
             </div>
           )}
+          {/* Quick 261211-jgz (D-08, DP-09): eventos passados sem baixa — só aparece quando há pendência. */}
+          {resultado.faltaDarBaixa.total > 0 ? (
+            <div data-testid="inicio-falta-baixa" className="flex flex-col">
+              <h3 className="text-apoio text-atencao font-semibold">{TITULO_FALTA_DAR_BAIXA}</h3>
+              {resultado.faltaDarBaixa.itens.map((item) => (
+                <Link
+                  key={item.id}
+                  href={rotaDeGestao(`/agenda?semana=${segundaDaSemana(item.data)}&evento=${item.id}`)}
+                  data-testid="inicio-falta-baixa-linha"
+                  data-id={item.id}
+                  className="text-corpo text-tinta border-borda focus-visible:ring-ring md:hover:bg-superficie-2 flex min-h-[44px] items-center border-b py-2 break-words last:border-b-0 focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  {linhaFaltaDarBaixa(item.titulo, formatarDiaMes(item.data))}
+                </Link>
+              ))}
+              {resultado.faltaDarBaixa.total > resultado.faltaDarBaixa.itens.length ? (
+                <p data-testid="inicio-falta-baixa-mais" className="text-apoio text-tinta-fraca">
+                  {textoEMaisPendentes(resultado.faltaDarBaixa.total - resultado.faltaDarBaixa.itens.length)}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       )}
     </BlocoDoInicio>

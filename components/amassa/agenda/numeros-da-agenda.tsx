@@ -1,3 +1,4 @@
+import type { ResultadoDoMes } from "@/lib/agenda/baixa-do-evento";
 import type { NumerosDoMes } from "@/lib/agenda/numeros";
 import { nomeDoMes } from "@/lib/agenda/semana";
 import {
@@ -15,6 +16,20 @@ import {
   tituloDosNumeros,
   visitasDoUsoLivre,
 } from "@/lib/agenda/textos";
+import {
+  FRASE_NENHUM_EVENTO_COM_BAIXA,
+  NOTA_EVENTOS_COM_BAIXA,
+  ROTULO_CUSTOS_LANCADOS,
+  ROTULO_EVENTOS,
+  ROTULO_PESSOAS,
+  ROTULO_RECEITA,
+  ROTULO_SOBRA,
+  ROTULO_TIPO_DE_EVENTO,
+  ROTULO_TIPO_DE_FICHA,
+  ROTULO_TOTAL,
+  TITULO_EVENTOS_COM_BAIXA,
+} from "@/lib/agenda/textos-fichas";
+import { formatarReais } from "@/lib/financeiro/formato";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +37,79 @@ export type NumerosDaAgendaProps = {
   numeros: NumerosDoMes;
   // "AAAA-MM" — o mês de hoje.
   mes: string;
+  // Quick 261211-jgz (D-09, DP-11): o resultado do mês por tipo de evento, só dos eventos com baixa.
+  eventosDoMes: ResultadoDoMes;
 };
+
+// A sobra negativa leva o sinal "−" (nunca só a cor).
+function dinheiroComSinal(centavos: number): string {
+  return centavos < 0 ? `−${formatarReais(Math.abs(centavos))}` : formatarReais(centavos);
+}
+
+const CLASSE_DA_CELULA = "text-apoio py-2 pr-3 text-right tabular-nums whitespace-nowrap";
+
+// "Eventos com baixa" (DP-11): a única parte da aba com dinheiro. No celular, a tabela rola na horizontal dentro
+// do bloco, sem quebrar a página.
+function EventosComBaixa({ resultado }: { resultado: ResultadoDoMes }) {
+  return (
+    <section data-testid="numeros-eventos" className={CLASSE_DO_BLOCO} aria-labelledby="numeros-titulo-eventos">
+      <h2 id="numeros-titulo-eventos" className={CLASSE_DO_TITULO}>
+        {TITULO_EVENTOS_COM_BAIXA}
+      </h2>
+      {resultado.linhas.length === 0 ? (
+        <p data-testid="numeros-eventos-vazio" className="text-corpo text-tinta-fraca">
+          {FRASE_NENHUM_EVENTO_COM_BAIXA}
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[32rem] border-collapse">
+            <thead>
+              <tr className="border-borda border-b">
+                <th scope="col" className="text-apoio text-tinta-fraca py-2 pr-3 text-left font-semibold">
+                  {ROTULO_TIPO_DE_EVENTO}
+                </th>
+                {[ROTULO_EVENTOS, ROTULO_PESSOAS, ROTULO_RECEITA, ROTULO_CUSTOS_LANCADOS, ROTULO_SOBRA].map((rotulo) => (
+                  <th key={rotulo} scope="col" className="text-apoio text-tinta-fraca py-2 pr-3 text-right font-semibold">
+                    {rotulo}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {resultado.linhas.map((linha) => (
+                <tr key={linha.tipo} data-testid="numeros-eventos-linha" data-tipo={linha.tipo} className="border-borda border-b">
+                  <th scope="row" className="text-apoio text-tinta py-2 pr-3 text-left font-semibold">
+                    {ROTULO_TIPO_DE_FICHA[linha.tipo]}
+                  </th>
+                  <td className={cn(CLASSE_DA_CELULA, "text-tinta")}>{linha.eventos}</td>
+                  <td className={cn(CLASSE_DA_CELULA, "text-tinta")}>{linha.pessoas}</td>
+                  <td className={cn(CLASSE_DA_CELULA, "text-tinta")}>{formatarReais(linha.receitaCentavos)}</td>
+                  <td className={cn(CLASSE_DA_CELULA, "text-tinta")}>{formatarReais(linha.custosCentavos)}</td>
+                  <td className={cn(CLASSE_DA_CELULA, linha.sobraCentavos < 0 ? "text-erro font-semibold" : "text-tinta")}>
+                    {dinheiroComSinal(linha.sobraCentavos)}
+                  </td>
+                </tr>
+              ))}
+              <tr data-testid="numeros-eventos-total" className="font-semibold">
+                <th scope="row" className="text-apoio text-tinta py-2 pr-3 text-left font-semibold">
+                  {ROTULO_TOTAL}
+                </th>
+                <td className={cn(CLASSE_DA_CELULA, "text-tinta")}>{resultado.total.eventos}</td>
+                <td className={cn(CLASSE_DA_CELULA, "text-tinta")}>{resultado.total.pessoas}</td>
+                <td className={cn(CLASSE_DA_CELULA, "text-tinta")}>{formatarReais(resultado.total.receitaCentavos)}</td>
+                <td className={cn(CLASSE_DA_CELULA, "text-tinta")}>{formatarReais(resultado.total.custosCentavos)}</td>
+                <td className={cn(CLASSE_DA_CELULA, resultado.total.sobraCentavos < 0 ? "text-erro" : "text-tinta")}>
+                  {dinheiroComSinal(resultado.total.sobraCentavos)}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-apoio text-tinta-fraca">{NOTA_EVENTOS_COM_BAIXA}</p>
+    </section>
+  );
+}
 
 const CLASSE_DO_BLOCO = "bg-superficie border-borda flex flex-col gap-4 rounded-lg border p-4";
 const CLASSE_DO_TITULO = "text-titulo text-tinta";
@@ -78,9 +165,11 @@ function Quadro({
 // A aba Números (AGE-19; 05-UI-SPEC.md §"Aba Números", §"Números"): só leitura, do dia 1 até hoje no
 // fuso do ateliê. Quatro quadros não clicáveis — o quarto, "Pessoas no espaço", escuro como o saldo do
 // Caixa (`tiles-caixa.tsx`; par A16) — e as sete barras "Em que dia o espaço é mais usado", de segunda
-// a domingo, com o valor ESCRITO ao lado (a barra é `aria-hidden`; par A17). Nenhum valor em dinheiro
-// (§8 do briefing). Os números vêm prontos do puro `numerosDoMes`; nenhuma conta nasce aqui.
-export function NumerosDaAgenda({ numeros, mes }: NumerosDaAgendaProps) {
+// a domingo, com o valor ESCRITO ao lado (a barra é `aria-hidden`; par A17). *Até a quick 261211-jgz:* "Nenhum
+// valor em dinheiro (§8 do briefing)." Desde ela (DP-11), os quadros e as barras continuam sem dinheiro; o bloco
+// "Eventos com baixa" mostra receita, custos e sobra do mês por tipo de evento. Os números vêm prontos dos puros
+// `numerosDoMes` e `resultadoPorTipoDoMes`; nenhuma conta nasce aqui.
+export function NumerosDaAgenda({ numeros, mes, eventosDoMes }: NumerosDaAgendaProps) {
   const maior = Math.max(1, ...numeros.barras.map((barra) => barra.horas));
   return (
     <div data-testid="agenda-numeros" className="flex flex-col gap-6">
@@ -143,6 +232,8 @@ export function NumerosDaAgenda({ numeros, mes }: NumerosDaAgendaProps) {
         </ul>
         <p className="text-apoio text-tinta-fraca">{DICA_HORAS_PESSOA}</p>
       </section>
+
+      <EventosComBaixa resultado={eventosDoMes} />
     </div>
   );
 }

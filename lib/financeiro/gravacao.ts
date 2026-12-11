@@ -28,6 +28,7 @@ import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { db } from "@/db";
 import {
   correcoesDeDocumento,
+  despesasDoEvento,
   documentoLinhas,
   documentos,
   eventos,
@@ -592,6 +593,13 @@ export async function lancarCorrecaoNaTransacao(
     .from(queimaVendas)
     .where(eq(queimaVendas.documentoId, pedido.originalId))
     .limit(1);
+  // Quick 261211-jgz (DP-08): a conta lançada pela BAIXA de um evento NÃO bloqueia o Corrigir — corrigir o valor no
+  // Caixa é o caminho natural. Lida sem trava, como as outras origens; a nova herda o vínculo no passo (7b).
+  const [contaDoEvento] = await tx
+    .select({ eventoId: despesasDoEvento.eventoId })
+    .from(despesasDoEvento)
+    .where(eq(despesasDoEvento.documentoId, pedido.originalId))
+    .limit(1);
   const origem = motivoSemCorrecao({
     temAgenda: Boolean(inscricao || mensalidade || usoLivre || contratado),
     temQueima: Boolean(queima),
@@ -672,6 +680,11 @@ export async function lancarCorrecaoNaTransacao(
     corrigidoId: nova.id,
     criadoPor: pedido.usuarioId,
   });
+
+  // (7b) DP-08: a conta corrigida continua ligada ao evento da baixa — o vínculo nasce na MESMA transação da correção.
+  if (contaDoEvento) {
+    await tx.insert(despesasDoEvento).values({ documentoId: nova.id, eventoId: contaDoEvento.eventoId });
+  }
 
   return { numeroOriginal: original.numero, id: nova.id, numero: nova.numero };
 }

@@ -48,7 +48,7 @@ import {
 import { fichaServeParaAula } from "./evento-pela-ficha";
 import { copiaParaOEvento, lerFichaParaLancar } from "./ficha-para-lancar";
 import { planejarPresenca, type PresencaPlanejada } from "./presenca";
-import { FRASE_FICHA_INDISPONIVEL } from "./textos-fichas";
+import { FRASE_FICHA_INDISPONIVEL, FRASE_NAO_CANCELA_DEPOIS_DA_BAIXA } from "./textos-fichas";
 import { chaveDoEnvio, umaVezPorEnvio } from "./envios";
 import type { TipoInscricao } from "./tipos";
 import {
@@ -376,6 +376,11 @@ export async function cancelarData(entradaBruta: unknown): Promise<ResultadoDeAc
       }
       if (evento.tipo === "fechado") {
         throw new RecusaDaAgenda(FRASE_FECHADO_NAO_SE_CANCELA);
+      }
+      // Quick 261211-jgz (DP-07): evento com baixa não se cancela — o material saiu e as contas estão no Caixa. Sob a
+      // trava do evento; o check `eventos_baixa_nao_cancelada` está atrás.
+      if (evento.baixaEm !== null) {
+        throw new RecusaDaAgenda(FRASE_NAO_CANCELA_DEPOIS_DA_BAIXA);
       }
       publico = evento.publico;
       if (evento.cancelado === dados.cancelada) {
