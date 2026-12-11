@@ -366,8 +366,8 @@ async function abrirNovoMaterial(page: Page): Promise<Locator> {
 
 async function escolherCategoria(folha: Locator, nome: string) {
   const seletor = folha.getByTestId("novo-material-categoria");
-  // "Insumo · Peças" — com o separador, "Insumo" não casa "Insumos da cafeteria".
-  const valor = await seletor.locator("option", { hasText: `${nome} · ` }).first().getAttribute("value");
+  // "Peças · Insumo" (área na frente desde 11/12/2026) — ancorado no fim, "Insumo" não casa "Insumos da cafeteria".
+  const valor = await seletor.locator("option", { hasText: new RegExp(` · ${nome}$`) }).first().getAttribute("value");
   await seletor.selectOption(valor ?? "");
 }
 

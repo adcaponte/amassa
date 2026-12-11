@@ -502,7 +502,7 @@ export function dicaCategoriaDaCompra(area: string | null): string {
 }
 export const OPCAO_ESCOLHA = "Escolha…";
 export function opcaoCategoriaDaCompra(categoria: string, area: string): string {
-  return `${categoria} · ${area}`;
+  return `${area} · ${categoria}`;
 }
 export const ROTULO_ESTOQUE_MINIMO = "Estoque mínimo";
 export const DICA_ESTOQUE_MINIMO = "zero = nunca avisa";

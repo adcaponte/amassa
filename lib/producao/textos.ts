@@ -1074,7 +1074,7 @@ export const OPCAO_ESCOLHA_A_CATEGORIA_DA_COMPRA = "Escolha…";
 export const FRASE_SEM_CATEGORIA_DE_COMPRA_ATIVA =
   "Não há nenhuma categoria da compra ativa. Crie uma em Cadastros → Categorias e volte para concluir.";
 export function opcaoCategoriaDaCompraNaConclusao(categoria: string, area: string): string {
-  return `${categoria} · ${area}`;
+  return `${area} · ${categoria}`;
 }
 // As notas do fim da folha.
 const FRASE_PERDA_MEDIDA =

@@ -12,6 +12,7 @@ import {
   type DestinoDasExtras,
   type PecaDerivada,
 } from "@/lib/producao/conclusao";
+import { ordenarPorAreaENome } from "@/lib/cadastros/ordem-das-categorias";
 import { ROTULO_AREA } from "@/lib/cadastros/textos";
 import type { CategoriaDeCompraAtiva } from "@/lib/estoque/consultas";
 import type { CategoriaDeVenda } from "@/lib/precificacao/consultas";
@@ -490,7 +491,7 @@ export function SecaoPecaConclusao({
               className="border-borda-forte bg-superficie text-corpo text-tinta focus-visible:ring-ring min-h-[44px] w-full rounded-md border px-3 text-base focus-visible:ring-2 focus-visible:outline-none aria-invalid:border-erro"
             >
               <option value="">{OPCAO_ESCOLHA_A_CATEGORIA_DA_COMPRA}</option>
-              {categoriasDeCompra.map((categoria) => (
+              {ordenarPorAreaENome(categoriasDeCompra, (area) => ROTULO_AREA[area]).map((categoria) => (
                 <option key={categoria.id} value={categoria.id}>
                   {opcaoCategoriaDaCompraNaConclusao(categoria.nome, ROTULO_AREA[categoria.area])}
                 </option>

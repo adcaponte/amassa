@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 
 import { ROTULO_UNIDADE, type Unidade } from "@/lib/cadastros/catalogo";
+import { ordenarPorAreaENome } from "@/lib/cadastros/ordem-das-categorias";
 import { ROTULO_AREA } from "@/lib/financeiro/textos";
 import { rotaDeGestao } from "@/lib/rotas/gestao";
 import { criarMaterial, type MaterialCadastrado } from "@/lib/estoque/acoes";
@@ -313,7 +314,7 @@ export function FolhaNovoMaterial({ lista, aoCadastrar, aoFechar }: FolhaNovoMat
                       className={classeDoSeletor}
                     >
                       <option value="">{OPCAO_ESCOLHA}</option>
-                      {categorias.map((categoria) => (
+                      {ordenarPorAreaENome(categorias, (area) => ROTULO_AREA[area]).map((categoria) => (
                         <option key={categoria.id} value={categoria.id}>
                           {opcaoCategoriaDaCompra(categoria.nome, ROTULO_AREA[categoria.area])}
                         </option>

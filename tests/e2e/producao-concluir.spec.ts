@@ -341,7 +341,7 @@ test.describe("producao concluir", () => {
     await expect(seletor).toHaveAccessibleName("Categoria da compra");
     await expect(seletor.locator("option:checked")).toContainText("Produção da casa");
     const outra = await seletor
-      .locator("option", { hasText: new RegExp(`^${CATEGORIA_DE_COMPRA_ESCOLHIDA} · `) })
+      .locator("option", { hasText: new RegExp(` · ${CATEGORIA_DE_COMPRA_ESCOLHIDA}$`) })
       .getAttribute("value");
     expect(outra).toBeTruthy();
     await seletor.selectOption(outra!);
