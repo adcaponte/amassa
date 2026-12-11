@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ESTADO_VAZIO,
+  custoDaQuantidadeCentavos,
   custoMedioCentavosPorUnidade,
   movimentoDoEstorno,
   valorarMovimento,
@@ -614,5 +615,41 @@ describe("auditoria 08/10, aviso 1 — a entrada de R$ 0 não vira a referência
     expect(doacao.estadoDepois.saldoMilesimos).toBe(7000);
     expect(doacao.estadoDepois.valorCentavos).toBe(2100);
     expect(custoMedioCentavosPorUnidade(doacao.estadoDepois)).toBe(300);
+  });
+});
+
+// Quick 261211-fa2 (fichas de evento, D-05): o custo de uma quantidade ao custo médio atual.
+describe("custoDaQuantidadeCentavos", () => {
+  it("item em g a R$ 78/kg (saldo 1.000.000 milésimos, valor 7800): 20 g → 156", () => {
+    expect(custoDaQuantidadeCentavos(estado(1_000_000, 7800), 20_000)).toBe(156);
+  });
+
+  it("saldo zero usa a última entrada com preço", () => {
+    expect(custoDaQuantidadeCentavos(estado(0, 0, ENTRADA_DO_CASO_1), 1000)).toBe(420);
+  });
+
+  it("sem entrada nenhuma → null (o mesmo critério do custo médio por unidade)", () => {
+    expect(custoDaQuantidadeCentavos(ESTADO_VAZIO, 1000)).toBeNull();
+    expect(custoMedioCentavosPorUnidade(ESTADO_VAZIO)).toBeNull();
+  });
+
+  it("o divisor divide antes do único arredondamento", () => {
+    // 1 un a 100 c/un, 50 usos → 2 c; 1 un a 125 c/un, 50 usos → 2,5 → 3 (e não 2 × 1,25 arredondado antes).
+    expect(custoDaQuantidadeCentavos(estado(100_000, 10_000), 1000, 50)).toBe(2);
+    expect(custoDaQuantidadeCentavos(estado(100_000, 12_500), 1000, 50)).toBe(3);
+  });
+
+  it("meio-para-cima: x,5 → x+1", () => {
+    // 3 c por 2 un = 1,5 c/un → 1 un custa 2.
+    expect(custoDaQuantidadeCentavos(estado(2000, 3), 1000)).toBe(2);
+    // 0,5 un de um item a 1 c/un → 0,5 → 1.
+    expect(custoDaQuantidadeCentavos(estado(1000, 1), 500)).toBe(1);
+  });
+
+  it("milésimos e divisor precisam ser inteiros positivos", () => {
+    expect(() => custoDaQuantidadeCentavos(estado(1000, 100), 0)).toThrow(RangeError);
+    expect(() => custoDaQuantidadeCentavos(estado(1000, 100), 1.5)).toThrow(RangeError);
+    expect(() => custoDaQuantidadeCentavos(estado(1000, 100), 1000, 0)).toThrow(RangeError);
+    expect(() => custoDaQuantidadeCentavos(estado(1000, 100), 1000, 2.5)).toThrow(RangeError);
   });
 });

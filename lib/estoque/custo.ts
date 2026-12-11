@@ -230,3 +230,30 @@ export function custoMedioCentavosPorUnidade(estado: EstadoDoItem): number | nul
   }
   return null;
 }
+
+// Quick 261211-fa2 (fichas de evento, D-05): o custo de UMA quantidade do item ao custo médio ATUAL —
+// a mesma razão V/Q de `taxaCorrente` (ou a da última entrada com preço, com saldo zero), sem arredondar
+// o unitário: um único `arredondarRazao` sobre `milésimos × numerador ÷ (denominador × divisor)`. O
+// `divisor` é o número de usos de um material durável (pincel, avental): divide ANTES do arredondamento.
+// `null` quando não há custo conhecido — o mesmo critério de `custoMedioCentavosPorUnidade`.
+export function custoDaQuantidadeCentavos(
+  estado: EstadoDoItem,
+  milesimos: number,
+  divisor = 1,
+): number | null {
+  if (!Number.isSafeInteger(milesimos) || milesimos <= 0) {
+    throw new RangeError(
+      `custoDaQuantidadeCentavos: milésimos precisam ser inteiros positivos (recebido ${milesimos}).`,
+    );
+  }
+  if (!Number.isSafeInteger(divisor) || divisor <= 0) {
+    throw new RangeError(
+      `custoDaQuantidadeCentavos: o divisor precisa ser inteiro positivo (recebido ${divisor}).`,
+    );
+  }
+  if (estado.saldoMilesimos === 0 && !estado.ultimaEntradaComPreco) {
+    return null;
+  }
+  const taxa = taxaCorrente(estado);
+  return Number(arredondarRazao(BigInt(milesimos) * taxa.numerador, taxa.denominador * BigInt(divisor)));
+}
