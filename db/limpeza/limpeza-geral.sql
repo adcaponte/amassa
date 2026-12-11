@@ -15,7 +15,7 @@
 -- com `--confirmar --banco <nome>`, grava. Por isso aqui não há `begin`/`commit`.
 --
 -- As cinco listas (a guarda do bloco (a) as repete — é a mesma classificação):
---   APAGA (35) — esvaziadas por um TRUNCATE só;
+--   APAGA (38) — esvaziadas por um TRUNCATE só;
 --   SEMENTE (1) — anotacoes_da_casa volta à linha da semente da 0022;
 --   PARCIAL (1) — itens_catalogo perde só os itens SEM chave_do_sistema;
 --   ZERA (2) — configuracao_financeira (só o saldo inicial vai a 0; taxa do cartão e data ficam,
@@ -29,7 +29,10 @@
 --   11/12/2026 (quick 261211-1tx): `combinacoes` e `combinacao_fotos` (0035, a ficha argila + esmalte e as
 --   fotos) entraram em APAGA — as fotos apontam para a ordem e para a linha do plano, que saem, e a ficha nasce
 --   da primeira foto. Os ARQUIVOS moram em `fotos-orcamentos/combinacoes/`, que o Roteiro 24 já esvazia
---   (`find … -mindepth 1 -delete`). São 50 tabelas, 35 a apagar.
+--   (`find … -mindepth 1 -delete`). Eram 50 tabelas, 35 a apagar.
+--   11/12/2026 (quick 261211-fa2): `fichas_evento`, `ficha_evento_materiais` e `ficha_evento_custos` (0037, as
+--   fichas de evento da Agenda) entraram em APAGA — as linhas apontam para itens do catálogo, que saem (o mesmo
+--   destino de `fichas_precificacao`). São 53 tabelas, 38 a apagar.
 --
 -- Por que TRUNCATE e não DELETE: as restrições de soma do Financeiro são `constraint trigger`
 -- adiadas (0015: `conferir_soma_apos_linha`, `_apos_parcela`, `_apos_documento`) que um DELETE
@@ -55,7 +58,7 @@
 -- gravado se for diferente de 0).
 --
 -- Prova: `scripts/provar-limpeza-geral.mjs`, dentro de `npm run test:migracoes` (logo de
--- `npm run verificar` e do job `banco` da CI), num banco próprio com as 50 tabelas populadas.
+-- `npm run verificar` e do job `banco` da CI), num banco próprio com as 53 tabelas populadas.
 
 -- (a) Guarda: nada muda se o banco não for exatamente o que esta limpeza conhece.
 do $$
@@ -68,7 +71,7 @@ declare
     'ficha_tecnica', 'fichas_precificacao',
     'fornos', 'queimas', 'queima_contagens', 'queima_vendas', 'manutencoes',
     'turmas', 'turma_alunos', 'inscricoes', 'mensalidades', 'eventos', 'usos_livres',
-    'usos_livres_material',
+    'usos_livres_material', 'fichas_evento', 'ficha_evento_materiais', 'ficha_evento_custos',
     'clientes', 'fornecedores', 'fornecedor_anexos',
     'lembretes'
   ];
@@ -93,9 +96,9 @@ declare
 begin
   classificadas := apaga || semente || parcial || zera || fica;
 
-  if array_length(apaga, 1) <> 35 or array_length(classificadas, 1) <> 50 then
+  if array_length(apaga, 1) <> 38 or array_length(classificadas, 1) <> 53 then
     raise exception using message =
-      'Recusado: as listas desta limpeza não somam 35 tabelas a apagar e 50 ao todo — o arquivo foi '
+      'Recusado: as listas desta limpeza não somam 38 tabelas a apagar e 53 ao todo — o arquivo foi '
       || 'editado sem revisar a classificação. Nada foi apagado.';
   end if;
 
@@ -174,6 +177,7 @@ truncate table
   ficha_tecnica, fichas_precificacao,
   fornos, queimas, queima_contagens, queima_vendas, manutencoes,
   turmas, turma_alunos, inscricoes, mensalidades, eventos, usos_livres, usos_livres_material,
+  fichas_evento, ficha_evento_materiais, ficha_evento_custos,
   clientes, fornecedores, fornecedor_anexos,
   lembretes,
   contadores_orcamento
@@ -209,7 +213,7 @@ declare
     'ficha_tecnica', 'fichas_precificacao',
     'fornos', 'queimas', 'queima_contagens', 'queima_vendas', 'manutencoes',
     'turmas', 'turma_alunos', 'inscricoes', 'mensalidades', 'eventos', 'usos_livres',
-    'usos_livres_material',
+    'usos_livres_material', 'fichas_evento', 'ficha_evento_materiais', 'ficha_evento_custos',
     'clientes', 'fornecedores', 'fornecedor_anexos',
     'lembretes',
     'contadores_orcamento'

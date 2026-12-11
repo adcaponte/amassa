@@ -87,6 +87,11 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // prova de fora que o app publicado enxerga a migração 0035 (`combinacoes` e `combinacao_fotos`). O
   // corpo é só `{ status }` (e um `motivo` fixo no erro): nunca código, foto, arquivo ou nome de banco.
   "app/api/health/combinacoes/route.ts",
+  // Decidida na quick 261211-fa2 (11/12/2026): pública de propósito, no molde de
+  // `/api/health/combinacoes` — prova de fora que o app publicado enxerga a migração 0037
+  // (`fichas_evento`, `ficha_evento_materiais` e `ficha_evento_custos`). O corpo é só `{ status }` (e
+  // um `motivo` fixo no erro): nunca nome de ficha, preço, material ou nome de banco.
+  "app/api/health/fichas-evento/route.ts",
   "app/api/auth/[...nextauth]/route.ts",
 ];
 

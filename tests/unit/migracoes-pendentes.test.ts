@@ -238,6 +238,16 @@ describe("fotografia do histórico de db/migrations", () => {
       motivos: [],
     });
   });
+  // Quick 261211-fa2: CREATE TYPE (três), CREATE TABLE (três), ADD CONSTRAINT (com `ON DELETE cascade` das
+  // linhas para a ficha e `ON DELETE set null` em criado_por), CREATE INDEX, gatilho (drop if exists +
+  // create) e grant. O "ON DELETE cascade" é regra de chave estrangeira, não um DROP … CASCADE.
+  it("a 0037_fichas-de-evento.sql é automática", () => {
+    expect(classificarSql(readFileSync(join(pasta, "0037_fichas-de-evento.sql"), "utf8"))).toEqual({
+      destrutiva: false,
+      motivos: [],
+    });
+  });
+
 });
 
 describe("migracoesPendentes (a regra do migrador do Drizzle)", () => {

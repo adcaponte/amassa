@@ -2294,6 +2294,152 @@ export const usosLivresMaterial = pgTable(
 );
 
 // ---------------------------------------------------------------------------------------------
+// Quick 261211-fa2 (0037, fichas de evento — entrega 1 de 4; decisões do Theo no chat de 11/12/2026,
+// `.planning/ideias/eventos-fichas-e-portfolio.md`). A FICHA é o modelo de preço de um tipo de evento
+// (D-01: mora na Agenda, aba "Fichas"): o preço (D-04), o material por pessoa escolhido do Estoque (D-05,
+// valorado AO VIVO pelo custo médio atual — nada congelado aqui; a entrega 2 congela a cópia no evento),
+// os outros custos (D-06) e o meio de pagamento estimado (D-08). A conta mora em `lib/agenda/ficha-evento.ts`.
+// D-02: estas três tabelas não escrevem em Estoque nem no Financeiro — só apontam para `itens_catalogo`.
+// `id` estável e "arquivar em vez de apagar" deixam a entrega 2 pendurar o evento na ficha sem migração nova.
+
+// D-03: "evento contratado" (a Agenda já tem "dia fechado" no tipo do evento).
+export const tipoFichaEvento = pgEnum("tipo_ficha_evento", [
+  "aula_avulsa",
+  "oficina",
+  "aniversario",
+  "evento_contratado",
+]);
+// D-04: preço por pessoa (com mínimo opcional) OU pacote até N pessoas + valor por pessoa a mais.
+export const modeloPrecoFicha = pgEnum("modelo_preco_ficha", ["por_pessoa", "pacote"]);
+// D-06: o outro custo vale uma vez por evento ou uma vez por pessoa.
+export const baseCustoFicha = pgEnum("base_custo_ficha", ["evento", "pessoa"]);
+
+export const fichasEvento = pgTable(
+  "fichas_evento",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    nome: text("nome").notNull(),
+    tipo: tipoFichaEvento("tipo").notNull(),
+    vagas: integer("vagas").notNull(),
+    observacao: text("observacao"),
+    modeloPreco: modeloPrecoFicha("modelo_preco").notNull(),
+    precoPessoaCentavos: integer("preco_pessoa_centavos"),
+    minimoPessoas: integer("minimo_pessoas"),
+    pacoteCentavos: integer("pacote_centavos"),
+    pacoteAtePessoas: integer("pacote_ate_pessoas"),
+    extraPessoaCentavos: integer("extra_pessoa_centavos"),
+    // D-08: Pix e dinheiro não pagam taxa; cartão usa a taxa de `configuracao_financeira`.
+    meioEstimado: formaPagamento("meio_estimado").notNull().default("pix"),
+    // Nula = ativa. Arquivar tira da lista principal sem apagar (a entrega 2 vai apontar para a ficha).
+    arquivadaEm: timestamp("arquivada_em", { withTimezone: true }),
+    criadoPor: uuid("criado_por").references(() => usuarios.id, { onDelete: "set null" }),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    check("fichas_evento_nome_comprimento", sql`length(trim(${tabela.nome})) between 1 and 120`),
+    check("fichas_evento_vagas_faixa", sql`${tabela.vagas} between 1 and 999`),
+    check(
+      "fichas_evento_observacao_comprimento",
+      sql`${tabela.observacao} is null or length(trim(${tabela.observacao})) between 1 and 500`,
+    ),
+    check(
+      "fichas_evento_dinheiro_faixa",
+      sql`(${tabela.precoPessoaCentavos} is null or ${tabela.precoPessoaCentavos} between 0 and 1000000000)
+        and (${tabela.pacoteCentavos} is null or ${tabela.pacoteCentavos} between 0 and 1000000000)
+        and (${tabela.extraPessoaCentavos} is null or ${tabela.extraPessoaCentavos} between 0 and 1000000000)`,
+    ),
+    check(
+      "fichas_evento_pessoas_faixa",
+      sql`(${tabela.minimoPessoas} is null or ${tabela.minimoPessoas} between 1 and 999)
+        and (${tabela.pacoteAtePessoas} is null or ${tabela.pacoteAtePessoas} between 1 and 999)`,
+    ),
+    check(
+      "fichas_evento_modelo_coerente",
+      sql`(${tabela.modeloPreco} = 'por_pessoa'
+          and ${tabela.precoPessoaCentavos} is not null and ${tabela.precoPessoaCentavos} >= 1
+          and ${tabela.pacoteCentavos} is null and ${tabela.pacoteAtePessoas} is null and ${tabela.extraPessoaCentavos} is null)
+        or (${tabela.modeloPreco} = 'pacote'
+          and ${tabela.pacoteCentavos} is not null and ${tabela.pacoteCentavos} >= 1
+          and ${tabela.pacoteAtePessoas} is not null and ${tabela.pacoteAtePessoas} >= 1
+          and ${tabela.extraPessoaCentavos} is not null and ${tabela.extraPessoaCentavos} >= 0
+          and ${tabela.precoPessoaCentavos} is null and ${tabela.minimoPessoas} is null)`,
+    ),
+    index("fichas_evento_arquivada_idx").on(tabela.arquivadaEm),
+  ],
+);
+
+// Uma linha de material POR PESSOA (D-05). `quantidade_milesimos` na unidade do item; durável (pincel,
+// avental) divide o custo pelos `usos`. As linhas são parte da ficha: `on delete cascade`. O item não
+// tem `on delete` — itens do catálogo não se apagam (desativam).
+export const fichaEventoMateriais = pgTable(
+  "ficha_evento_materiais",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    fichaEventoId: uuid("ficha_evento_id")
+      .notNull()
+      .references(() => fichasEvento.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => itensCatalogo.id),
+    quantidadeMilesimos: integer("quantidade_milesimos").notNull(),
+    duravel: boolean("duravel").notNull().default(false),
+    usos: integer("usos"),
+    posicao: integer("posicao").notNull(),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    unique("ficha_evento_materiais_item_uk").on(tabela.fichaEventoId, tabela.itemId),
+    check(
+      "ficha_evento_materiais_quantidade_faixa",
+      sql`${tabela.quantidadeMilesimos} between 1 and 999999000`,
+    ),
+    check(
+      "ficha_evento_materiais_duravel_com_usos",
+      sql`${tabela.duravel} = (${tabela.usos} is not null)`,
+    ),
+    check(
+      "ficha_evento_materiais_usos_faixa",
+      sql`${tabela.usos} is null or ${tabela.usos} between 2 and 100000`,
+    ),
+    check("ficha_evento_materiais_posicao_nao_negativa", sql`${tabela.posicao} >= 0`),
+    index("ficha_evento_materiais_ficha_idx").on(tabela.fichaEventoId, tabela.posicao),
+    index("ficha_evento_materiais_item_idx").on(tabela.itemId),
+  ],
+);
+
+// Um outro custo da ficha (D-06): deslocamento, professora convidada, monitora… por evento ou por pessoa.
+export const fichaEventoCustos = pgTable(
+  "ficha_evento_custos",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    fichaEventoId: uuid("ficha_evento_id")
+      .notNull()
+      .references(() => fichasEvento.id, { onDelete: "cascade" }),
+    descricao: text("descricao").notNull(),
+    valorCentavos: integer("valor_centavos").notNull(),
+    base: baseCustoFicha("base").notNull(),
+    posicao: integer("posicao").notNull(),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    check(
+      "ficha_evento_custos_descricao_comprimento",
+      sql`length(trim(${tabela.descricao})) between 1 and 120`,
+    ),
+    check("ficha_evento_custos_valor_faixa", sql`${tabela.valorCentavos} between 1 and 1000000000`),
+    check("ficha_evento_custos_posicao_nao_negativa", sql`${tabela.posicao} >= 0`),
+    index("ficha_evento_custos_ficha_idx").on(tabela.fichaEventoId, tabela.posicao),
+  ],
+);
+
+// ---------------------------------------------------------------------------------------------
 // Fase 06.2 — Fornecedores (migração 0028_fornecedores). Cadastros → Fornecedores: quem vende para
 // o ateliê, como falar com ele, em que condições, e os arquivos dele. Consulta — nada aqui vira
 // número. O único vínculo com o resto do sistema é `documentos.fornecedor_id` (D-04, acima).

@@ -5,7 +5,8 @@
 // `provarRemocaoEmBancoProprio`), nem o de produção (recusa o nome `amassa`).
 //
 // O que ela prova, na ordem:
-//   - as 50 tabelas do schema public populadas (medido, não confiado; 48 até a quick 261211-1tx, que pôs
+//   - as 53 tabelas do schema public populadas (medido, não confiado; 50 até a quick 261211-fa2, que pôs
+//     `fichas_evento`, `ficha_evento_materiais` e `ficha_evento_custos` em APAGA; 48 até a quick 261211-1tx, que pôs
 //     `combinacoes` e `combinacao_fotos` em APAGA; 47 até a quick 261211-0zn, que pôs
 //     `ordem_peca_linhas` em APAGA; 46 até a quick 261209-fxm,
 //     09/12/2026, que pôs `logins_avulsos` em FICA);
@@ -40,6 +41,8 @@ const APAGA = [
   "ficha_tecnica", "fichas_precificacao",
   "fornos", "queimas", "queima_contagens", "queima_vendas", "manutencoes",
   "turmas", "turma_alunos", "inscricoes", "mensalidades", "eventos", "usos_livres", "usos_livres_material",
+  // Quick 261211-fa2 (0037): as fichas de evento da Agenda — as linhas apontam para itens do catálogo, que saem.
+  "fichas_evento", "ficha_evento_materiais", "ficha_evento_custos",
   "clientes", "fornecedores", "fornecedor_anexos",
   "lembretes",
 ];
@@ -222,7 +225,7 @@ async function categoria(cliente, nome) {
   return umId(cliente, "select id from categorias where nome = $1", [nome]);
 }
 
-// Pelo menos uma linha válida em cada uma das 50 tabelas, com os casos de borda: a cadeia queima →
+// Pelo menos uma linha válida em cada uma das 53 tabelas, com os casos de borda: a cadeia queima →
 // contagem → venda; uma correção entre duas vendas; um orçamento aprovado com linha, projeto, foto
 // e revisão, ligado a venda e a ordem; ordem com etapas e peças; turma, aluno, evento, inscrição,
 // mensalidade, uso livre com material e a movimentação ligada a ele; um estorno (o vínculo do livro
@@ -450,6 +453,31 @@ async function semear(cliente) {
     anexado_por: usuarioId,
   });
   await cliente.query("update combinacoes set capa_foto_id = $1 where id = $2", [fotoDaCombinacao.id, combinacao.id]);
+  // Quick 261211-fa2: uma ficha de evento com uma linha de material (na argila, item SEM chave — sai junto) e
+  // um outro custo. A cascata não importa aqui: o TRUNCATE único esvazia as três.
+  const fichaDeEvento = await inserir(cliente, "fichas_evento", {
+    nome: "Ficha de evento de prova",
+    tipo: "oficina",
+    vagas: 8,
+    modelo_preco: "por_pessoa",
+    preco_pessoa_centavos: 9000,
+    minimo_pessoas: 4,
+    meio_estimado: "cartao",
+    criado_por: usuarioId,
+  });
+  await inserir(cliente, "ficha_evento_materiais", {
+    ficha_evento_id: fichaDeEvento.id,
+    item_id: argila.id,
+    quantidade_milesimos: 500,
+    posicao: 0,
+  });
+  await inserir(cliente, "ficha_evento_custos", {
+    ficha_evento_id: fichaDeEvento.id,
+    descricao: "Custo de prova",
+    valor_centavos: 3000,
+    base: "evento",
+    posicao: 0,
+  });
   const orcamento = await inserir(cliente, "orcamentos", {
     ano: anoEmBrasilia(),
     sequencial: 7,
@@ -680,7 +708,7 @@ async function provar(url, bancoDaProva) {
       `A semeadura deixou tabela vazia (a prova não cobriria): ${vaziasNoInicio.join(", ")}`,
     );
     const totalDeTabelas = (await tabelasDoPublic(cliente)).length;
-    afirmar(totalDeTabelas === 50, `O schema public deveria ter 50 tabelas, tem ${totalDeTabelas}.`);
+    afirmar(totalDeTabelas === 53, `O schema public deveria ter 53 tabelas, tem ${totalDeTabelas}.`);
 
     // (a)
     let conteudo = await impressao(cliente);
@@ -711,7 +739,7 @@ async function provar(url, bancoDaProva) {
     afirmarIgual(conteudo, await impressao(cliente), "(c) recusa do --banco, o banco");
     caso("(c) --confirmar sem --banco e com --banco de outro banco recusa e não grava:");
 
-    // Agora sim, as 50 com linha.
+    // Agora sim, as 53 com linha.
     const vaziasAntes = await tabelasVazias(cliente);
     afirmar(vaziasAntes.length === 0, `Tabela vazia antes da limpeza: ${vaziasAntes.join(", ")}`);
 
@@ -798,7 +826,7 @@ async function provar(url, bancoDaProva) {
       afirmar(rows[0].is_called === false, `(f) a numeração ${sequencia} deveria voltar a 1.`);
     }
     afirmarIgual(estrutura, await impressaoDaEstrutura(cliente), "(f) a limpeza, a estrutura");
-    caso("(f) --confirmar apaga as 35 + contador, folha à semente, 6 itens idênticos, FICA idêntica, saldo 0, estrutura igual:");
+    caso("(f) --confirmar apaga as 38 + contador, folha à semente, 6 itens idênticos, FICA idêntica, saldo 0, estrutura igual:");
 
     // (g) as consultas das rotas de saúde
     const consultasDeSaude = {
@@ -821,6 +849,9 @@ async function provar(url, bancoDaProva) {
       "/api/health/combinacoes":
         "select (select capa_foto_id from combinacoes limit 1), " +
         "(select ordem_peca_linha_id from combinacao_fotos limit 1), (select descricao_peca from combinacao_fotos limit 1)",
+      "/api/health/fichas-evento":
+        "select (select modelo_preco from fichas_evento limit 1), (select arquivada_em from fichas_evento limit 1), " +
+        "(select usos from ficha_evento_materiais limit 1), (select base from ficha_evento_custos limit 1)",
       "/api/health/esmaltacao":
         "select (select codigo from itens_catalogo limit 1), 'comeca_no_biscoito'::caminho_ordem, " +
         "(select count(*) from categorias where chave_do_sistema in ('argila', 'esmalte', 'insumo_pecas'))",
@@ -965,7 +996,7 @@ async function main() {
     }
   }
 
-  console.log(`Limpeza geral provada: 50 tabelas, ${casos} casos.`);
+  console.log(`Limpeza geral provada: 53 tabelas, ${casos} casos.`);
 }
 
 main().catch((erro) => {
