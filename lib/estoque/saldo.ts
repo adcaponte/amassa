@@ -16,6 +16,7 @@ import { ROTULO_UNIDADE, type Unidade } from "@/lib/cadastros/catalogo";
 import { formatarQuantidade, formatarReais } from "@/lib/financeiro/formato";
 
 import { custoMedioCentavosPorUnidade, valorarMovimento, type EntradaComPreco } from "./custo";
+import type { TipoMaterial } from "./tipo-material";
 import {
   PREFIXO_LINHA_NEGATIVOS,
   PREVIA_NEGATIVO,
@@ -48,6 +49,10 @@ export type SaldoParaLista = {
   readonly ultimaEntradaComPreco: EntradaComPreco | null;
   // Houve alguma entrada (não estorno), de qualquer valor — inclusive R$ 0 (quick 261008-pmi).
   readonly teveEntrada: boolean;
+  // Quick 261211-0fm (0033) — opcionais aqui para os testes antigos continuarem valendo; o
+  // `SaldoDoItem` da consulta sempre os traz (nulos no item comum).
+  readonly tipoMaterial?: TipoMaterial | null;
+  readonly codigo?: string | null;
 };
 
 // A ordem fixa das áreas do Financeiro (04.4-UI-SPEC.md), nas pílulas e em todo agrupamento.
@@ -138,6 +143,8 @@ export type FiltroDaLista = {
   // "Acabando" traz os abaixo do mínimo E os de saldo negativo, cada um com o seu chip (UI-D7).
   acabando: boolean;
   situacao: FiltroDeSituacao;
+  // Quick 261211-0fm: `null`/ausente = "Todos os tipos".
+  tipo?: TipoMaterial | null;
 };
 
 // Roda no cliente, sobre a lista já carregada (dezenas de itens — UI-SPEC, Assunção 8). Só
@@ -160,10 +167,15 @@ export function filtrarSaldos<T extends SaldoParaLista>(
     if (filtro.acabando && alertaDoItem(item) === "ok") {
       return false;
     }
+    if (filtro.tipo && item.tipoMaterial !== filtro.tipo) {
+      return false;
+    }
     if (termo !== "") {
       const casaNome = normalizarBusca(item.nome).includes(termo);
       const casaCategoria = normalizarBusca(item.categoriaCompraNome ?? "").includes(termo);
-      if (!casaNome && !casaCategoria) {
+      // O código também se busca ("b07", "MA").
+      const casaCodigo = normalizarBusca(item.codigo ?? "").includes(termo);
+      if (!casaNome && !casaCategoria && !casaCodigo) {
         return false;
       }
     }

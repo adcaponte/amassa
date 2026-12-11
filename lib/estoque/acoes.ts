@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 
 import { db } from "@/db";
 import { categorias, itensCatalogo } from "@/db/schema";
@@ -49,7 +49,9 @@ import type { ModoDaContagem } from "./contagem";
 import type { ProdutoQueGasta } from "./historico";
 import { areaDoItemNoEstoque } from "./saldo";
 import { pedidoDeEntradaManual, pedidoDeSaidaManual, type PedidoDeMovimentacao } from "./pedidos";
+import type { TipoMaterial } from "./tipo-material";
 import {
+  FRASE_CODIGO_JA_USADO,
   FRASE_CUSTO_OBRIGATORIO,
   FRASE_ORDEM_FORA_DE_ANDAMENTO,
   FRASE_ERRO_CARREGAR_MATERIAL,
@@ -60,6 +62,7 @@ import {
   FRASE_MATERIAL_NAO_EXISTE_MAIS,
   LIMITE_DO_VINCULO,
   fraseMaterialDesativado,
+  textoCodigoJaUsado,
 } from "./textos";
 
 // Mesma forma de `lib/financeiro/acoes.ts` — cada módulo redeclara, não há tipo compartilhado.
@@ -370,6 +373,9 @@ function falhaDeValidacao(resultado: {
 export type MaterialCadastrado = {
   id: string;
   nome: string;
+  // Quick 261211-0fm (0033).
+  tipoMaterial: TipoMaterial | null;
+  codigo: string | null;
   unidade: Unidade;
   estoqueMinimoMilesimos: number;
   // A área do material no Estoque (a da categoria de compra) e o nome da categoria — para a folha de
@@ -400,6 +406,8 @@ export async function criarMaterial(
   }
   const { nome, unidade, categoriaCompraId } = item.data;
   const { minimoTexto, observacoesTexto } = doEstoque.data;
+  const tipoMaterial = doEstoque.data.tipoMaterial ?? null;
+  const codigo = doEstoque.data.codigoTexto ?? null;
   if (unidade === null || categoriaCompraId === null) {
     // `validarItem` já recusou os dois casos com a frase do Cadastros — isto só estreita o tipo.
     return { ok: false, erro: FRASE_ESTOQUE_SEM_CATEGORIA_COMPRA, campo: "categoria" };
@@ -419,6 +427,10 @@ export async function criarMaterial(
     if (!categoria || !categoriaDeCompraValida(categoria, categoriaCompraId, null)) {
       return { ok: false, erro: FRASE_CATEGORIA_DE_COMPRA_INVALIDA, campo: "categoria" };
     }
+    const repetido = await codigoJaUsado(codigo, null);
+    if (repetido) {
+      return repetido;
+    }
 
     const [linha] = await db
       .insert(itensCatalogo)
@@ -434,18 +446,26 @@ export async function criarMaterial(
         categoriaCompraId,
         estoqueMinimoMilesimos: minimoTexto,
         observacoes: observacoesTexto,
+        tipoMaterial,
+        codigo,
       })
       .returning({ id: itensCatalogo.id });
 
     cadastrado = {
       id: linha.id,
       nome,
+      tipoMaterial,
+      codigo,
       unidade,
       estoqueMinimoMilesimos: minimoTexto,
       area: areaDoItemNoEstoque({ compra: categoria.area, venda: null }),
       categoriaCompraNome: categoria.nome,
     };
   } catch (erro) {
+    if (codigoDoErroPostgres(erro) === "23505") {
+      // O único `unique` que este insert pode ferir é o do código (outro celular, no meio).
+      return { ok: false, erro: FRASE_CODIGO_JA_USADO, campo: "codigo" };
+    }
     console.error(
       `Falha ao cadastrar material (SQLSTATE: ${codigoDoErroPostgres(erro) ?? "desconhecido"}):`,
       erro,
@@ -461,9 +481,31 @@ export async function criarMaterial(
   return { ok: true, dados: cadastrado };
 }
 
+// O código já é de OUTRO item? Devolve a recusa com o nome dele (a frase diz qual), ou `null`. Sem
+// trava: a corrida entre esta leitura e a gravação cai no `unique` do banco (`FRASE_CODIGO_JA_USADO`).
+async function codigoJaUsado(
+  codigo: string | null,
+  itemId: string | null,
+): Promise<{ ok: false; erro: string; campo: CampoDoMaterial } | null> {
+  if (codigo === null) {
+    return null;
+  }
+  const [dono] = await db
+    .select({ nome: itensCatalogo.nome })
+    .from(itensCatalogo)
+    .where(
+      itemId === null
+        ? eq(itensCatalogo.codigo, codigo)
+        : and(eq(itensCatalogo.codigo, codigo), ne(itensCatalogo.id, itemId)),
+    )
+    .limit(1);
+  return dono ? { ok: false, erro: textoCodigoJaUsado(codigo, dono.nome), campo: "codigo" } : null;
+}
+
 // "Editar material" (EST-02, D-01): `exigirUsuario()` é a PRIMEIRA instrução (T-06-39). Atualiza
-// SÓ o mínimo e as observações de um item que existe e tem estoque próprio — o `update` nunca
-// escreve outra coluna (T-06-41; o gatilho P0001 da 0023 guarda a unidade de qualquer forma).
+// SÓ o mínimo, as observações e — desde a quick 261211-0fm — o tipo e o código de um item que existe e
+// tem estoque próprio; nome, unidade e categoria nunca (T-06-41; o gatilho P0001 da 0023 guarda a
+// unidade de qualquer forma). Tipo ou código AUSENTES na entrada (cliente antigo) não mexem na coluna.
 export async function salvarMaterial(entradaBruta: unknown): Promise<ResultadoDoMaterial<{ id: string }>> {
   await exigirUsuario();
 
@@ -471,16 +513,30 @@ export async function salvarMaterial(entradaBruta: unknown): Promise<ResultadoDo
   if (!resultado.success) {
     return falhaDeValidacao(resultado);
   }
-  const { itemId, minimoTexto, observacoesTexto } = resultado.data;
+  const { itemId, minimoTexto, observacoesTexto, tipoMaterial, codigoTexto } = resultado.data;
 
   let atualizados: { id: string }[];
   try {
+    if (codigoTexto !== undefined) {
+      const repetido = await codigoJaUsado(codigoTexto, itemId);
+      if (repetido) {
+        return repetido;
+      }
+    }
     atualizados = await db
       .update(itensCatalogo)
-      .set({ estoqueMinimoMilesimos: minimoTexto, observacoes: observacoesTexto })
+      .set({
+        estoqueMinimoMilesimos: minimoTexto,
+        observacoes: observacoesTexto,
+        ...(tipoMaterial !== undefined ? { tipoMaterial } : {}),
+        ...(codigoTexto !== undefined ? { codigo: codigoTexto } : {}),
+      })
       .where(and(eq(itensCatalogo.id, itemId), eq(itensCatalogo.controlaEstoque, true)))
       .returning({ id: itensCatalogo.id });
   } catch (erro) {
+    if (codigoDoErroPostgres(erro) === "23505") {
+      return { ok: false, erro: FRASE_CODIGO_JA_USADO, campo: "codigo" };
+    }
     console.error(
       `Falha ao salvar material (SQLSTATE: ${codigoDoErroPostgres(erro) ?? "desconhecido"}):`,
       erro,

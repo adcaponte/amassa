@@ -8,6 +8,7 @@ import { ROTULO_AREA } from "@/lib/financeiro/textos";
 import { rotaDeGestao } from "@/lib/rotas/gestao";
 import { criarMaterial, type MaterialCadastrado } from "@/lib/estoque/acoes";
 import type { CampoDoMaterial } from "@/lib/estoque/esquemas";
+import type { TipoMaterial } from "@/lib/estoque/tipo-material";
 import {
   DICA_ESTOQUE_MINIMO,
   DICA_OBSERVACOES,
@@ -44,6 +45,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { EstadoErro } from "@/components/amassa/estado-erro";
 import { Folha, FolhaCabecalho, FolhaCorpo, FolhaRodape } from "@/components/amassa/folha";
 
+import { CamposTipoECodigo } from "./campos-tipo-e-codigo";
 import type { ListaDoEstoque } from "./provedor-estoque";
 
 // As unidades na ordem da UI-SPEC (un, g, kg, ml, L, m) — o valor é o do banco, o rótulo o da tela.
@@ -74,6 +76,8 @@ export function FolhaNovoMaterial({ lista, aoCadastrar, aoFechar }: FolhaNovoMat
   const [categoriaId, setCategoriaId] = useState("");
   const [minimoTexto, setMinimoTexto] = useState("0");
   const [observacoesTexto, setObservacoesTexto] = useState("");
+  const [tipo, setTipo] = useState<TipoMaterial | "">("");
+  const [codigo, setCodigo] = useState("");
   const [erro, setErro] = useState<ErroDoMaterial | null>(null);
   const [enviando, setEnviando] = useState(false);
   // Guarda síncrona contra o toque duplo (EST-13 · idempotency): o `disabled` só vale no próximo
@@ -110,6 +114,8 @@ export function FolhaNovoMaterial({ lista, aoCadastrar, aoFechar }: FolhaNovoMat
         categoriaCompraId: categoriaId === "" ? null : categoriaId,
         minimoTexto,
         observacoesTexto,
+        tipoMaterial: tipo,
+        codigoTexto: codigo,
       });
       if (!resposta.ok) {
         // A folha continua aberta e preenchida; o erro vai para baixo do campo e o foco até ele.
@@ -320,6 +326,23 @@ export function FolhaNovoMaterial({ lista, aoCadastrar, aoFechar }: FolhaNovoMat
                 )}
                 {mensagemDe("categoria")}
               </div>
+
+              <CamposTipoECodigo
+                prefixo="novo-material"
+                tipo={tipo}
+                aoMudarTipo={(valor) => {
+                  setTipo(valor);
+                  limparErroDe("tipo");
+                }}
+                codigo={codigo}
+                aoMudarCodigo={(valor) => {
+                  setCodigo(valor);
+                  limparErroDe("codigo");
+                }}
+                erro={erro}
+                registrarCampo={registrarCampo}
+                desabilitado={enviando}
+              />
 
               <div className="flex flex-col gap-2">
                 <label

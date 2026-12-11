@@ -510,6 +510,21 @@ export const DICA_OBSERVACOES = "opcional — o que a próxima pessoa precisa sa
 // O `check itens_catalogo_observacoes_comprimento` do banco é o mesmo limite, em caracteres.
 export const LIMITE_DAS_OBSERVACOES = 500;
 
+// Quick 261211-0fm (esmaltação — entrega 1): o tipo e o código do material.
+export const ROTULO_TIPO_DO_MATERIAL = "Tipo";
+export const DICA_TIPO_DO_MATERIAL =
+  "opcional — argilas e esmaltes aparecem primeiro na baixa de material da Produção";
+export const ROTULO_SEM_TIPO = "Sem tipo";
+export const ROTULO_CODIGO_DO_MATERIAL = "Código";
+export const DICA_CODIGO_DO_MATERIAL = "opcional — até 6 letras ou números, como MA, B07 ou R40";
+export const ROTULO_FILTRAR_POR_TIPO = "Filtrar materiais por tipo";
+export const ROTULO_PILULA_TODOS_OS_TIPOS = "Todos os tipos";
+// O título da seção do topo do seletor "Qual material?" numa baixa da ordem: "Argilas", "Esmaltes e
+// reagentes" — o primeiro como veio, os outros em minúscula.
+export function tituloDosPreferidos(tipos: readonly string[]): string {
+  return tipos.map((tipo, indice) => (indice === 0 ? tipo : tipo.toLowerCase())).join(" e ");
+}
+
 // §Notas de rodapé — "Novo material" (D-17), em partes para o negrito em "contagem".
 export const NOTA_NOVO_MATERIAL_ANTES =
   "Não existe campo de saldo aqui. O saldo inicial entra pela ";
@@ -533,6 +548,15 @@ export const ROTULO_CAMPOS_DO_CATALOGO =
 // §Erros.
 export const FRASE_MINIMO_INVALIDO = "O mínimo precisa ser zero ou mais.";
 export const FRASE_OBSERVACOES_LONGAS = "As observações cabem em até 500 letras.";
+export const FRASE_TIPO_INVALIDO = "Escolha um tipo da lista, ou “Sem tipo”.";
+export const FRASE_CODIGO_INVALIDO =
+  "O código tem de 1 a 6 letras sem acento ou números, como MA ou B07.";
+// Código repetido: diz QUAL material já o usa (lido antes de gravar).
+export function textoCodigoJaUsado(codigo: string, nome: string): string {
+  return `O código ${codigo} já é de “${nome}”. Escolha outro código, ou tire-o de lá primeiro.`;
+}
+// O mesmo, quando outro celular gravou o código entre a conferência e a gravação (o `unique` do banco).
+export const FRASE_CODIGO_JA_USADO = "Este código acabou de ser usado em outro material. Escolha outro.";
 export const FRASE_FALHA_AO_CADASTRAR =
   "Não deu para cadastrar. Verifique a internet e tente de novo.";
 export const FRASE_FALHA_AO_SALVAR_MATERIAL =

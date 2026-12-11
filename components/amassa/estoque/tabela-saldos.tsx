@@ -19,12 +19,14 @@ import {
   SEM_MINIMO_NA_TABELA,
   rotuloHistoricoDe,
 } from "@/lib/estoque/textos";
+import { ROTULO_DO_TIPO } from "@/lib/estoque/tipo-material";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 import {
   COR_DO_SALDO,
   ChipDoSaldo,
+  CodigoDoMaterial,
   CustoMedio,
   PontoDaArea,
   formatarMilesimos,
@@ -84,7 +86,11 @@ export function TabelaSaldos({ saldos, aoDarBaixa, aoVerHistorico }: TabelaSaldo
           {saldos.map((saldo) => {
             const alerta = alertaDoItem(saldo);
             const unidade = ROTULO_UNIDADE[saldo.unidade];
-            const categoria = [saldo.categoriaCompraNome, saldo.ehPecaPronta ? META_PECA_PRONTA : null]
+            const categoria = [
+              saldo.tipoMaterial ? ROTULO_DO_TIPO[saldo.tipoMaterial] : null,
+              saldo.categoriaCompraNome,
+              saldo.ehPecaPronta ? META_PECA_PRONTA : null,
+            ]
               .filter((parte): parte is string => Boolean(parte))
               .join(" · ");
             return (
@@ -98,6 +104,7 @@ export function TabelaSaldos({ saldos, aoDarBaixa, aoVerHistorico }: TabelaSaldo
                 <td className="px-4 py-3">
                   <div className="flex min-w-[12rem] flex-col items-start gap-1">
                     <span className="text-tinta font-semibold [overflow-wrap:anywhere]">
+                      <CodigoDoMaterial codigo={saldo.codigo} />
                       {saldo.nome}
                     </span>
                     <ChipDoSaldo saldo={saldo} />

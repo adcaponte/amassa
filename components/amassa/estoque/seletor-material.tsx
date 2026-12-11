@@ -9,6 +9,11 @@ import { ROTULO_AREA, type AreaFinanceira } from "@/lib/financeiro/textos";
 import type { SaldoDoItem } from "@/lib/estoque/consultas";
 import { alertaDoItem, areasComMaterial } from "@/lib/estoque/saldo";
 import {
+  ROTULO_DO_TIPO_NO_PLURAL,
+  separarPorTipoPreferido,
+  type TipoMaterial,
+} from "@/lib/estoque/tipo-material";
+import {
   CORPO_SELETOR_SEM_ATIVOS,
   CORPO_SELETOR_SEM_RESULTADO,
   FRASE_ERRO_CARREGAR_SALDOS,
@@ -23,6 +28,7 @@ import {
   TITULO_SELETOR_SEM_ATIVOS,
   TITULO_SELETOR_SEM_RESULTADO,
   textoMateriaisEncontrados,
+  tituloDosPreferidos,
 } from "@/lib/estoque/textos";
 import { cn } from "@/lib/utils";
 import { Dialog } from "@/components/ui/dialog";
@@ -32,7 +38,7 @@ import { EstadoErro } from "@/components/amassa/estado-erro";
 import { Folha, FolhaCabecalho, FolhaCorpo } from "@/components/amassa/folha";
 import { TentarDeNovo } from "@/components/amassa/inicio/tentar-de-novo";
 
-import { ChipDoSaldo, PontoDaArea, formatarMilesimos } from "./cartao-saldo";
+import { ChipDoSaldo, CodigoDoMaterial, PontoDaArea, formatarMilesimos } from "./cartao-saldo";
 import type { ListaDoEstoque } from "./provedor-estoque";
 
 export type SeletorMaterialProps = {
@@ -42,6 +48,10 @@ export type SeletorMaterialProps = {
   aoMudarArea: (area: AreaFinanceira | null) => void;
   aoEscolher: (itemId: string) => void;
   aoFechar: () => void;
+  // Quick 261211-0fm: numa baixa da ordem, os tipos que vêm PRIMEIRO (argila → argilas; esmalte →
+  // esmaltes e reagentes), numa seção no topo. Ausente, vazio ou sem nenhum material desses tipos:
+  // o seletor de sempre.
+  tiposPreferidos?: readonly TipoMaterial[];
 };
 
 function compararPorNome(a: SaldoDoItem, b: SaldoDoItem): number {
@@ -103,6 +113,7 @@ function LinhaDeMaterial({ saldo, aoEscolher }: { saldo: SaldoDoItem; aoEscolher
       >
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <span className="text-corpo text-tinta min-w-0 [overflow-wrap:anywhere]">
+            <CodigoDoMaterial codigo={saldo.codigo} />
             {saldo.nome}
           </span>
           <ChipDoSaldo saldo={saldo} />
@@ -170,6 +181,7 @@ export function SeletorMaterial({
   aoMudarArea,
   aoEscolher,
   aoFechar,
+  tiposPreferidos = [],
 }: SeletorMaterialProps) {
   const idBase = useId();
   const [busca, setBusca] = useState("");
@@ -184,6 +196,10 @@ export function SeletorMaterial({
     [lista],
   );
   const areas = useMemo(() => areasComMaterial(ativos), [ativos]);
+  const { preferidos } = useMemo(
+    () => separarPorTipoPreferido(ativos, tiposPreferidos),
+    [ativos, tiposPreferidos],
+  );
   // Uma área lembrada que ficou sem material ativo volta a "Tudo".
   const areaValida = area !== null && areas.includes(area) ? area : null;
   const temBusca = busca.trim() !== "";
@@ -292,9 +308,12 @@ export function SeletorMaterial({
     // Com busca: lista plana, alfabética, sobre TODOS os ativos (a área não filtra quem digita o
     // nome — herdado do protótipo).
     if (temBusca) {
-      const achados = ativos.filter((saldo) =>
-        casaComBusca(`${saldo.nome} ${saldo.categoriaCompraNome ?? ""}`, busca),
+      const casados = ativos.filter((saldo) =>
+        casaComBusca(`${saldo.codigo ?? ""} ${saldo.nome} ${saldo.categoriaCompraNome ?? ""}`, busca),
       );
+      // Os do tipo preferido primeiro, cada grupo na ordem alfabética de sempre.
+      const separados = separarPorTipoPreferido(casados, tiposPreferidos);
+      const achados = [...separados.preferidos, ...separados.resto];
       if (achados.length === 0) {
         return (
           <div className="bg-superficie rounded-lg p-6 text-center" data-testid="seletor-sem-resultado">
@@ -327,6 +346,32 @@ export function SeletorMaterial({
     }
 
     // "Tudo": nível 1 = a categoria da compra (06.5, UI-D15); o nível de área (52px) saiu daqui.
+    // Numa baixa da ordem com materiais do tipo preferido (quick 261211-0fm), eles vêm antes, numa
+    // lista aberta — um toque até a argila ou o esmalte; o resto continua na sanfona embaixo.
+    if (preferidos.length > 0) {
+      return (
+        <div className="flex flex-col gap-4">
+          <section aria-labelledby={`${idBase}-preferidos`} data-testid="seletor-preferidos">
+            <h3
+              id={`${idBase}-preferidos`}
+              className="text-apoio text-tinta-fraca mb-1 px-3 font-semibold tracking-[0.06em] uppercase"
+            >
+              {tituloDosPreferidos(
+                [...new Set(preferidos.map((saldo) => saldo.tipoMaterial))].flatMap((tipo) =>
+                  tipo ? [ROTULO_DO_TIPO_NO_PLURAL[tipo]] : [],
+                ),
+              )}
+            </h3>
+            <ul className="flex flex-col gap-1">
+              {preferidos.map((saldo) => (
+                <LinhaDeMaterial key={saldo.id} saldo={saldo} aoEscolher={() => aoEscolher(saldo.id)} />
+              ))}
+            </ul>
+          </section>
+          {categorias("tudo", ativos)}
+        </div>
+      );
+    }
     return categorias("tudo", ativos);
   }
 

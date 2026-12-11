@@ -13,6 +13,7 @@ import { rotaDeGestao } from "@/lib/rotas/gestao";
 import { salvarMaterial } from "@/lib/estoque/acoes";
 import type { ResumoDoMaterial } from "@/lib/estoque/consultas";
 import type { CampoDoMaterial } from "@/lib/estoque/esquemas";
+import type { TipoMaterial } from "@/lib/estoque/tipo-material";
 import {
   DICA_OBSERVACOES,
   FRASE_FALHA_AO_SALVAR_MATERIAL,
@@ -37,6 +38,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmarDesativacao } from "@/components/amassa/cadastros/confirmar-desativacao";
 import { Folha, FolhaCabecalho, FolhaCorpo, FolhaRodape } from "@/components/amassa/folha";
 
+import { CamposTipoECodigo } from "./campos-tipo-e-codigo";
 import { formatarMilesimos } from "./cartao-saldo";
 import { milesimosParaCampo } from "./folha-movimentacao";
 
@@ -62,6 +64,8 @@ export function FolhaEditarMaterial({ resumo, aoFechar }: FolhaEditarMaterialPro
   const router = useRouter();
   const [minimoTexto, setMinimoTexto] = useState(milesimosParaCampo(resumo.estoqueMinimoMilesimos));
   const [observacoesTexto, setObservacoesTexto] = useState(resumo.observacoes ?? "");
+  const [tipo, setTipo] = useState<TipoMaterial | "">(resumo.tipoMaterial ?? "");
+  const [codigo, setCodigo] = useState(resumo.codigo ?? "");
   const [erro, setErro] = useState<ErroDoMaterial | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
@@ -93,6 +97,8 @@ export function FolhaEditarMaterial({ resumo, aoFechar }: FolhaEditarMaterialPro
         itemId: resumo.id,
         minimoTexto,
         observacoesTexto,
+        tipoMaterial: tipo,
+        codigoTexto: codigo,
       });
       if (!resposta.ok) {
         setErro({ campo: resposta.campo, mensagem: resposta.erro });
@@ -218,6 +224,25 @@ export function FolhaEditarMaterial({ resumo, aoFechar }: FolhaEditarMaterialPro
                   {ROTULO_CAMPOS_DO_CATALOGO}
                 </Link>
               </div>
+
+              <CamposTipoECodigo
+                prefixo="editar-material"
+                tipo={tipo}
+                aoMudarTipo={(valor) => {
+                  setTipo(valor);
+                  limparErroDe("tipo");
+                }}
+                codigo={codigo}
+                aoMudarCodigo={(valor) => {
+                  setCodigo(valor);
+                  limparErroDe("codigo");
+                }}
+                erro={erro}
+                registrarCampo={(campo) => (elemento) => {
+                  campos.current[campo] = elemento;
+                }}
+                desabilitado={ocupado}
+              />
 
               <div className="flex flex-col gap-2">
                 <label

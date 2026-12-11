@@ -37,10 +37,15 @@ import {
   type SaidaParaOndeFoi,
 } from "./historico";
 import { areaDoItemNoEstoque } from "./saldo";
+import type { TipoMaterial } from "./tipo-material";
 
 export type SaldoDoItem = {
   id: string;
   nome: string;
+  // Quick 261211-0fm (0033): o tipo (argila, esmalte, reagente, insumo) e o código curto (MA, B07) —
+  // nulos no item comum.
+  tipoMaterial: TipoMaterial | null;
+  codigo: string | null;
   unidade: Unidade;
   ativo: boolean;
   estoqueMinimoMilesimos: number;
@@ -86,6 +91,8 @@ async function lerSaldos(filtroExtra: SQL | undefined): Promise<SaldoDoItem[]> {
     .select({
       id: itensCatalogo.id,
       nome: itensCatalogo.nome,
+      tipoMaterial: itensCatalogo.tipoMaterial,
+      codigo: itensCatalogo.codigo,
       unidade: itensCatalogo.unidade,
       ativo: itensCatalogo.ativo,
       estoqueMinimoMilesimos: itensCatalogo.estoqueMinimoMilesimos,
@@ -175,6 +182,8 @@ async function lerSaldos(filtroExtra: SQL | undefined): Promise<SaldoDoItem[]> {
       {
         id: item.id,
         nome: item.nome,
+        tipoMaterial: item.tipoMaterial,
+        codigo: item.codigo,
         unidade: item.unidade,
         ativo: item.ativo,
         estoqueMinimoMilesimos: item.estoqueMinimoMilesimos,

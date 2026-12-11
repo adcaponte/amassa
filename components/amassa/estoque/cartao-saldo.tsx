@@ -5,6 +5,7 @@ import { formatarQuantidade, formatarReais } from "@/lib/financeiro/formato";
 import { ROTULO_AREA, type AreaFinanceira } from "@/lib/financeiro/textos";
 import type { SaldoDoItem } from "@/lib/estoque/consultas";
 import { alertaDoItem, custoMedioParaExibir, type SituacaoDoSaldo } from "@/lib/estoque/saldo";
+import { ROTULO_DO_TIPO } from "@/lib/estoque/tipo-material";
 import {
   CHIP_ACABANDO,
   CHIP_DESATIVADO,
@@ -27,6 +28,22 @@ import { Button } from "@/components/ui/button";
 export function formatarMilesimos(milesimos: number): string {
   const absoluto = formatarQuantidade(String(Math.abs(milesimos) / 1000));
   return milesimos < 0 ? `−${absoluto}` : absoluto;
+}
+
+// O código curto do material (quick 261211-0fm — MA, B07, R40) antes do nome, em monoespaçada, num
+// selo neutro: no cartão, na tabela e no seletor "Qual material?". Sem código, nada.
+export function CodigoDoMaterial({ codigo }: { codigo: string | null }) {
+  if (!codigo) {
+    return null;
+  }
+  return (
+    <span
+      data-testid="estoque-codigo"
+      className="text-apoio text-tinta-media bg-superficie-2 border-borda mr-2 inline-block rounded border px-1.5 font-mono font-semibold tracking-wider"
+    >
+      {codigo}
+    </span>
+  );
 }
 
 // O custo médio como a tela mostra: "R$ 4,20/kg"; "sem custo" quando ele é zero (D-04, 06.5 —
@@ -136,6 +153,7 @@ export function CartaoSaldo({ saldo, aoDarBaixa, aoVerHistorico }: CartaoSaldoPr
   const unidade = ROTULO_UNIDADE[saldo.unidade];
   const meta = [
     ROTULO_AREA[saldo.area],
+    saldo.tipoMaterial ? ROTULO_DO_TIPO[saldo.tipoMaterial] : null,
     saldo.categoriaCompraNome,
     textoDoMinimo(saldo),
     saldo.ehPecaPronta ? META_PECA_PRONTA : null,
@@ -158,6 +176,7 @@ export function CartaoSaldo({ saldo, aoDarBaixa, aoVerHistorico }: CartaoSaldoPr
       )}
     >
       <p className="text-corpo text-tinta min-w-0 font-semibold [overflow-wrap:anywhere]">
+        <CodigoDoMaterial codigo={saldo.codigo} />
         {saldo.nome}
       </p>
       <div className="row-span-2 text-right">
