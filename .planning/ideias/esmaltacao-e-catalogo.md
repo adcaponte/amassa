@@ -1,6 +1,9 @@
 # Ideia: esmaltação registrada e catálogo argila + esmalte
 
-Estado: **proposta em discussão, nada planejado nem construído** (10/12/2026). Proposta visual
+Estado (11/12/2026): **entrega 1 feita no `main` local, NÃO publicada** — quick 261211-0fm (tipo e
+código no item do Estoque, caminho "Começa no biscoito", migração `0033_esmaltacao`, aplicada só no
+banco local de demonstração). Entregas 2 e 3 por fazer. *Até 11/12/2026 esta linha dizia:
+"proposta em discussão, nada planejado nem construído" (10/12/2026).* Proposta visual
 publicada como artefato privado do Theo ("Esmaltação na Produção", claude.ai). Origem: chat de
 10/12/2026 — o Theo comprou 73 peças prontas em biscoito para esmaltar e quer que a Produção
 registre qual esmalte vai em qual peça, gasto previsto × real, e um catálogo que aprende.
