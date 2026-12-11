@@ -183,7 +183,9 @@ export type PrevistoComPlano = {
   // O que fica nas linhas genéricas: linhas sem item escolhido naquele material e peças sem plano.
   geral: Record<MaterialDaOrdem, number>;
   // Um por item escolhido no plano, na ordem em que aparece (peça, depois linha) — mesmo com
-  // previsto 0 (peça sem ficha, ou o caminho não passa pela etapa): a linha aparece com o real.
+  // previsto 0 (peça sem ficha, biscoito comprado): a linha aparece com o real e os botões de baixa no
+  // item. Material de etapa que o caminho NÃO tem (argila no "começa no biscoito", esmalte no "termina
+  // no biscoito") não vira linha de item: não se gasta — uma baixa dele, se houver, fica na genérica.
   itens: PrevistoDoItem[];
   pecasSemFicha: number;
 };
@@ -216,8 +218,11 @@ export function previstoComPlano(
         : [{ quantidade: feitas, argilaItemId: null, esmalteItemId: null }];
     for (const linha of linhas) {
       for (const material of MATERIAIS_DA_ORDEM) {
+        if (!conta[material]) {
+          continue;
+        }
         const porPeca =
-          peca.ficha === null || !conta[material]
+          peca.ficha === null
             ? 0
             : material === "argila"
               ? peca.ficha.argilaMiligramas

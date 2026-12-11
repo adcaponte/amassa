@@ -87,20 +87,21 @@ describe("previstoComPlano", () => {
     expect(previsto.itens.map((item) => item.itemId)).toEqual([MA, B07]);
   });
 
-  it("começa no biscoito: argila do plano com previsto 0 (a linha aparece, só com o real); esmalte conta", () => {
+  it("começa no biscoito: a argila do plano não vira linha (não se gasta); o esmalte conta", () => {
     const previsto = previstoComPlano(
       [peca(10, 0, [{ quantidade: 10, argilaItemId: MA, esmalteItemId: B07 }])],
       "comeca_no_biscoito",
     );
-    expect(previsto.itens).toEqual([
-      { material: "argila", itemId: MA, previstoMg: 0 },
-      { material: "esmalte", itemId: B07, previstoMg: 10 * 40_000 },
-    ]);
+    expect(previsto.itens).toEqual([{ material: "esmalte", itemId: B07, previstoMg: 10 * 40_000 }]);
+    expect(previsto.geral).toEqual({ argila: 0, esmalte: 0 });
+    // Uma baixa de MA numa ordem dessas (engano) fica na genérica "Argila", só com o real.
+    const linhas = linhasDoMaterialUsado(previsto, [baixa(MA, "argila", 300)]);
+    expect(linhas[0]).toMatchObject({ chave: "argila", previstoMg: 0, baixadoMg: 300_000, situacao: null });
   });
 
-  it("termina no biscoito: esmalte do plano com previsto 0", () => {
+  it("termina no biscoito: o esmalte do plano não vira linha", () => {
     const previsto = previstoComPlano([peca(2, 0, [{ quantidade: 2, argilaItemId: MA, esmalteItemId: B07 }])], "biscoito");
-    expect(previsto.itens.find((item) => item.itemId === B07)?.previstoMg).toBe(0);
+    expect(previsto.itens).toEqual([{ material: "argila", itemId: MA, previstoMg: 2 * 350_000 }]);
   });
 
   it("peça sem ficha (biscoito comprado): previsto 0 no item, peças contadas como sem ficha", () => {

@@ -42,7 +42,7 @@ import {
   type StatusOrdem,
   type TipoOrdem,
 } from "../lib/producao/etapas";
-import { materialPrevisto } from "../lib/producao/material";
+import { materialPrevisto, previstoComPlano } from "../lib/producao/material";
 
 import { destinoSemCredenciais, ehBancoLocal } from "./demo/banco-local";
 
@@ -923,6 +923,11 @@ const ESMALTE_DA_COR: Record<string, string> = Object.fromEntries(
   ESMALTES_DA_CASA.map(([codigo, nome]) => [nome, `mat:esm_${codigo.toLowerCase()}`]),
 );
 
+// Uma linha do plano da peça (quick 261211-0zn): [quantidade, argila, esmalte, pintada?]. A quantidade
+// da PRIMEIRA linha é ignorada — ela fica com o resto (pedido + a mais − as outras), como na tela.
+type CodigoArgila = "MA" | "LO" | "BE";
+type LinhaDemo = [number, CodigoArgila | null, string | null, boolean?];
+
 type PecaDaOrdem = {
   peca: ChavePeca;
   quantidade: number;
@@ -931,7 +936,31 @@ type PecaDaOrdem = {
   personalizacao?: string;
   perdidas?: number;
   precoCentavos?: number;
+  plano?: LinhaDemo[];
 };
+
+const ARGILA_DO_CODIGO: Record<CodigoArgila, string> = { MA: "mat:argila", LO: "mat:argila_lo", BE: "mat:argila_be" };
+function chaveDoEsmalte(codigo: string): string {
+  return `mat:esm_${codigo.toLowerCase()}`;
+}
+
+// As linhas do plano com a primeira já com o resto e as chaves dos itens.
+function linhasDoPlano(linha: PecaDaOrdem): { quantidade: number; argila: string | null; esmalte: string | null; pintada: boolean }[] {
+  if (!linha.plano || linha.plano.length === 0) {
+    return [];
+  }
+  const feitas = linha.quantidade + (linha.aMais ?? 0);
+  const outras = linha.plano.slice(1).reduce((soma, [q]) => soma + q, 0);
+  if (feitas - outras < 1) {
+    throw new Error(`Plano da demo inválido em ${linha.peca}: as outras linhas somam ${outras} de ${feitas}.`);
+  }
+  return linha.plano.map(([q, argila, esmalte, pintada], indice) => ({
+    quantidade: indice === 0 ? feitas - outras : q,
+    argila: argila ? ARGILA_DO_CODIGO[argila] : null,
+    esmalte: esmalte ? chaveDoEsmalte(esmalte) : null,
+    pintada: pintada === true,
+  }));
+}
 
 type OrdemDemo = {
   nome: string;
@@ -950,6 +979,10 @@ type OrdemDemo = {
   pecas: PecaDaOrdem[];
   // A ordem veio de um orçamento aprovado: data do orçamento, aprovação e plano de pagamento.
   orcamento?: { data: number; aprovado: number; plano: "sinal" | "avista" | "3x"; frete?: number; observacoes?: string };
+  // Quick 261211-0zn: baixas de esmalte da esmaltação EM ANDAMENTO — [código, fração do previsto do item].
+  baixasDeEsmalte?: [string, number][];
+  // Baixas de "outro material" (reagente por cima) — [chave do item, gramas].
+  baixasDeOutro?: [string, number][];
 };
 
 const ORDENS: OrdemDemo[] = [
@@ -967,7 +1000,10 @@ const ORDENS: OrdemDemo[] = [
   // --- Encomendas em andamento ---
   { nome: "Pratos do Restaurante Pireneus", tipo: "encomenda", status: "ativa", inicio: -34, feitas: 4, atraso: 2, cliente: "Restaurante Pireneus", entrega: -2,
     orcamento: { data: -40, aprovado: -35, plano: "sinal" },
-    pecas: [{ peca: "prato_raso", quantidade: 40, aMais: 4, cor: "Transparente" }, { peca: "prato_sobremesa", quantidade: 20, aMais: 2, cor: "Transparente" }] },
+    pecas: [
+      { peca: "prato_raso", quantidade: 40, aMais: 4, cor: "Transparente", plano: [[0, "MA", "T00"], [14, "LO", "T00"]] },
+      { peca: "prato_sobremesa", quantidade: 20, aMais: 2, cor: "Transparente", plano: [[0, "MA", "T00"], [6, "BE", "T00", true]] },
+    ] },
   { nome: "Vasos da recepção — Hotel Casa Grande", tipo: "encomenda", status: "ativa", inicio: -22, feitas: 2, cliente: "Hotel Casa Grande", entrega: 12,
     orcamento: { data: -27, aprovado: -23, plano: "sinal", frete: 5000 },
     pecas: [{ peca: "vaso", quantidade: 6, aMais: 1, cor: "Maiólica" }] },
@@ -977,19 +1013,24 @@ const ORDENS: OrdemDemo[] = [
     orcamento: { data: -33, aprovado: -29, plano: "avista" },
     pecas: [{ peca: "moringa", quantidade: 4, aMais: 1, cor: "Verde lago", personalizacao: "Nome de cada filha no copo" }] },
   { nome: "Kit café da manhã — Ana Beatriz", tipo: "encomenda", status: "ativa", inicio: -3, feitas: 0, cliente: "Ana Beatriz Moura", entrega: 30,
-    pecas: [{ peca: "caneca", quantidade: 2, cor: "Verde menta" }, { peca: "prato_sobremesa", quantidade: 2, cor: "Verde menta" }, { peca: "acucareiro", quantidade: 1, cor: "Verde menta" }] },
+    pecas: [
+      { peca: "caneca", quantidade: 2, cor: "Verde menta", plano: [[0, "MA", "B06"]] },
+      { peca: "prato_sobremesa", quantidade: 2, cor: "Verde menta", plano: [[0, "LO", "B06"]] },
+      { peca: "acucareiro", quantidade: 1, cor: "Verde menta" },
+    ] },
   { nome: "Travessas — Buffet Sabor do Cerrado", tipo: "encomenda", status: "ativa", inicio: -40, feitas: 5, atraso: 3, cliente: "Buffet Sabor do Cerrado", entrega: -5,
     orcamento: { data: -48, aprovado: -42, plano: "3x", frete: 6000 },
     pecas: [{ peca: "travessa", quantidade: 8, aMais: 1, cor: "Linho" }] },
   { nome: "Incensários — Loja Alma Zen", tipo: "encomenda", caminho: "biscoito", status: "ativa", inicio: -23, feitas: 3, cliente: "Loja Alma Zen", entrega: 4,
     pecas: [{ peca: "incensario", quantidade: 50, aMais: 5 }] },
   { nome: "Copos do Bar do Largo", tipo: "encomenda", status: "ativa", inicio: -15, feitas: 1, passaram: 20, cliente: "Bar do Largo da Matriz", entrega: 20,
-    pecas: [{ peca: "copo", quantidade: 36, aMais: 4, cor: "Camurça", personalizacao: "Carimbo do bar na lateral" }] },
+    pecas: [{ peca: "copo", quantidade: 36, aMais: 4, cor: "Camurça", personalizacao: "Carimbo do bar na lateral", plano: [[0, "LO", "A08"], [10, "MA", "A08"]] }] },
   { nome: "Cumbucas de açaí — Point da Matriz", tipo: "encomenda", status: "ativa", inicio: -45, feitas: 2, atraso: 4, cliente: "Point da Matriz", entrega: -10,
     pecas: [{ peca: "cumbuca", quantidade: 20, aMais: 2, cor: "Maiólica" }] },
 
   // --- Produção da casa em andamento ---
-  { nome: "Fornada de canecas Cerrado — dezembro", tipo: "casa", status: "ativa", inicio: -6, feitas: 1, pecas: [{ peca: "caneca", quantidade: 40, aMais: 4, cor: "Verde menta" }] },
+  { nome: "Fornada de canecas Cerrado — dezembro", tipo: "casa", status: "ativa", inicio: -6, feitas: 1,
+    pecas: [{ peca: "caneca", quantidade: 40, aMais: 4, cor: "Verde menta", plano: [[0, "MA", "B06"], [10, "MA", "B07"], [8, "BE", "T00", true]] }] },
   { nome: "Pratos de sobremesa para a loja", tipo: "casa", status: "ativa", inicio: -23, feitas: 2, pecas: [{ peca: "prato_sobremesa", quantidade: 24, aMais: 2, cor: "Palha" }] },
   { nome: "Xícaras com pires — estoque de verão", tipo: "casa", status: "ativa", inicio: -24, feitas: 3, passaram: 12, pecas: [{ peca: "xicara", quantidade: 30, aMais: 3, cor: "Linho" }] },
   { nome: "Vasos Pireneus — coleção de Natal", tipo: "casa", status: "ativa", inicio: -30, feitas: 4, pecas: [{ peca: "vaso", quantidade: 10, aMais: 1, cor: "Maiólica" }, { peca: "vaso", quantidade: 6, cor: "Camurça" }] },
@@ -999,10 +1040,20 @@ const ORDENS: OrdemDemo[] = [
   { nome: "Peças para pintar — oficinas de dezembro", tipo: "casa", caminho: "biscoito", status: "ativa", inicio: -22, feitas: 3, pecas: [{ peca: "biscoito", quantidade: 30, aMais: 3 }] },
   // Quick 261211-0fm: peças compradas já em biscoito (o lote de 73 do Theo) — só esmaltação, queima de
   // esmalte e entrega. Uma recém-começada, na esmaltação; uma encomenda já na queima de esmalte.
+  // Quick 261211-0zn: o lote refeito como o do Theo (pratos, pires, tigelas, xícaras, copos) e planejado
+  // em MA/LO/BE com os 9 esmaltes, algumas linhas pintadas; baixas de alguns esmaltes e de reagente.
   { nome: "Biscoito comprado — 73 peças para esmaltar", tipo: "casa", caminho: "comeca_no_biscoito", status: "ativa", inicio: -2, feitas: 0, passaram: 20,
-    pecas: [{ peca: "caneca", quantidade: 30, cor: "Verde lago" }, { peca: "prato_sobremesa", quantidade: 25, cor: "Linho" }, { peca: "cumbuca", quantidade: 18, cor: "Maiólica" }] },
+    pecas: [
+      { peca: "prato_raso", quantidade: 20, cor: "Verde lago", plano: [[0, "MA", "B07"], [6, "LO", "A25"], [4, "BE", "T00", true]] },
+      { peca: "prato_sobremesa", quantidade: 15, cor: "Pitanga", plano: [[0, "MA", "B13"], [5, "LO", "B32"], [3, "BE", "B75"]] },
+      { peca: "cumbuca", quantidade: 14, cor: "Uva", plano: [[0, "LO", "B30"], [5, "MA", "B06"], [4, "BE", "A08"]] },
+      { peca: "xicara", quantidade: 12, cor: "Verde lago", plano: [[0, "BE", "B07"], [4, "BE", "T00", true], [3, "MA", "A25"]] },
+      { peca: "copo", quantidade: 12, cor: "Maiólica", plano: [[0, "MA", "B75"], [4, "LO", "B13"], [3, "LO", "T00", true]] },
+    ],
+    baixasDeEsmalte: [["B07", 0.6], ["A25", 1], ["T00", 1.25], ["B13", 0.4]],
+    baixasDeOutro: [["mat:esm_r40", 150], ["mat:esm_r25", 80]] },
   { nome: "Pratos em biscoito — Pousada Vila do Sol", tipo: "encomenda", caminho: "comeca_no_biscoito", status: "ativa", inicio: -6, feitas: 1, cliente: "Pousada Vila do Sol", entrega: 6,
-    pecas: [{ peca: "prato_raso", quantidade: 12, aMais: 1, cor: "Pitanga" }] },
+    pecas: [{ peca: "prato_raso", quantidade: 12, aMais: 1, cor: "Pitanga", plano: [[0, null, "B13"], [3, null, "T00", true]] }] },
   { nome: "Travessas e bowls — vitrine de verão", tipo: "casa", status: "ativa", inicio: -12, feitas: 1, passaram: 5, pecas: [{ peca: "travessa", quantidade: 4, cor: "Palha" }, { peca: "bowl", quantidade: 6, aMais: 1, cor: "Verde lago" }] },
 
   // --- Concluídas ---
@@ -1206,11 +1257,12 @@ async function inserirOrdem(spec: OrdemDemo, inicio: string | null, feitas: { et
       const sobra = spec.tipo === "casa" ? feitasDaPeca - perdidas : Math.max(0, (linha.aMais ?? 0) - perdidas);
       conclusao = { perdidas, destino: sobra > 0 ? "estoque" : null, paraEstoque: sobra, semDestino: 0 };
     }
-    await cliente.query(
+    const pecaId = await idDe(
       `insert into ordem_pecas
          (ordem_id, posicao, ficha_id, descricao, quantidade, a_mais, cor, personalizacao, perdidas,
           destino_extras, para_estoque, sem_destino)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::destino_extras, $11, $12)`,
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::destino_extras, $11, $12)
+       returning id`,
       [
         id,
         posicao,
@@ -1226,6 +1278,22 @@ async function inserirOrdem(spec: OrdemDemo, inicio: string | null, feitas: { et
         conclusao?.semDestino ?? null,
       ],
     );
+    // Quick 261211-0zn: o plano da peça (argila e esmalte por linha; a primeira fica com o resto).
+    for (const [posicaoDaLinha, planejada] of linhasDoPlano(linha).entries()) {
+      await cliente.query(
+        `insert into ordem_peca_linhas (ordem_peca_id, posicao, quantidade, argila_item_id, esmalte_item_id, pintada, criado_em, atualizado_em)
+         values ($1, $2, $3, $4, $5, $6, $7, $7)`,
+        [
+          pecaId,
+          posicaoDaLinha,
+          planejada.quantidade,
+          planejada.argila ? item(planejada.argila).id : null,
+          planejada.esmalte ? item(planejada.esmalte).id : null,
+          planejada.pintada,
+          criadaEm,
+        ],
+      );
+    }
   }
   return id;
 }
@@ -1235,6 +1303,10 @@ async function inserirOrdem(spec: OrdemDemo, inicio: string | null, feitas: { et
 function agendarMaterialDaOrdem(criada: OrdemCriada): void {
   const { spec, caminho, feitas, inicio } = criada;
   if (!inicio) {
+    return;
+  }
+  if (spec.pecas.some((linha) => linha.plano)) {
+    agendarMaterialDoPlano(criada, inicio);
     return;
   }
   const previsto = materialPrevisto(
@@ -1275,6 +1347,77 @@ function agendarMaterialDaOrdem(criada: OrdemCriada): void {
         }),
       );
     }
+  }
+}
+
+// Quick 261211-0zn: a ordem com plano dá baixa POR ITEM — cada argila e cada esmalte das linhas, na
+// proporção do previsto daquele item (as chaves dos itens servem de id na conta pura). O que não tem item
+// escolhido sai como antes (argila Marfim; esmalte Transparente).
+function agendarMaterialDoPlano(criada: OrdemCriada, inicio: string): void {
+  const { spec, caminho, feitas } = criada;
+  const previsto = previstoComPlano(
+    spec.pecas.map((linha) => ({
+      quantidade: linha.quantidade,
+      aMais: linha.aMais ?? 0,
+      ficha: { argilaMiligramas: peca(linha.peca).argilaG * 1000, esmalteMiligramas: peca(linha.peca).esmalteG * 1000 },
+      linhas: linhasDoPlano(linha).map((planejada) => ({
+        quantidade: planejada.quantidade,
+        argilaItemId: planejada.argila,
+        esmalteItemId: planejada.esmalte,
+      })),
+    })),
+    caminho,
+  );
+  const fimDaProducao = feitas.find((feita) => feita.etapa === "producao")?.feitaEm;
+  const diaArgila = minimo(somarDias(inicio, 1), HOJE);
+  const parteArgila = fimDaProducao ? 1 : 0.6;
+  const argilas: [string, number][] = [
+    ...previsto.itens.filter((i) => i.material === "argila").map((i): [string, number] => [i.itemId, i.previstoMg]),
+    ["mat:argila", previsto.geral.argila],
+  ];
+  for (const [chave, mg] of argilas) {
+    if (mg <= 0) {
+      continue;
+    }
+    agendar(diaArgila, "08:00", () =>
+      baixar(chave, Math.round((mg * parteArgila) / 1000), diaArgila, "08:00", "encomenda", {
+        encomendaId: criada.id, materialDaOrdem: "argila", nota: criada.nome,
+      }),
+    );
+  }
+  const esmaltes: [string, number][] = [
+    ...previsto.itens.filter((i) => i.material === "esmalte").map((i): [string, number] => [i.itemId, i.previstoMg]),
+    ["mat:esm_t00", previsto.geral.esmalte],
+  ];
+  const fimDaEsmaltacao = feitas.find((feita) => feita.etapa === "esmaltacao")?.feitaEm;
+  if (fimDaEsmaltacao) {
+    for (const [chave, mg] of esmaltes) {
+      if (mg > 0) {
+        agendar(fimDaEsmaltacao, "11:00", () =>
+          baixar(chave, Math.round(mg / 1000), fimDaEsmaltacao, "11:00", "encomenda", {
+            encomendaId: criada.id, materialDaOrdem: "esmalte", nota: criada.nome,
+          }),
+        );
+      }
+    }
+  }
+  // A esmaltação em andamento: só alguns esmaltes já pesados (fração do previsto de cada um).
+  const diaDeHoje = minimo(somarDias(inicio, 1), HOJE);
+  for (const [codigo, fracao] of spec.baixasDeEsmalte ?? []) {
+    const chave = chaveDoEsmalte(codigo);
+    const mg = esmaltes.find(([c]) => c === chave)?.[1] ?? 0;
+    if (mg > 0) {
+      agendar(diaDeHoje, "14:00", () =>
+        baixar(chave, Math.round((mg * fracao) / 1000), diaDeHoje, "14:00", "encomenda", {
+          encomendaId: criada.id, materialDaOrdem: "esmalte", nota: criada.nome,
+        }),
+      );
+    }
+  }
+  for (const [chave, gramas] of spec.baixasDeOutro ?? []) {
+    agendar(diaDeHoje, "15:00", () =>
+      baixar(chave, gramas, diaDeHoje, "15:00", "encomenda", { encomendaId: criada.id, nota: criada.nome }),
+    );
   }
 }
 
@@ -2079,6 +2222,7 @@ async function resumo(): Promise<void> {
     ["  encomenda / casa", "select count(*) filter (where tipo = 'encomenda') || ' / ' || count(*) filter (where tipo = 'casa') from ordens_producao"],
     ["  entrega prometida vencida (abertas)", "select count(*) from ordens_producao where status = 'ativa' and entrega_prometida < (now() at time zone 'America/Sao_Paulo')::date"],
     ["Produção — peças (linhas / unidades)", "select count(*) || ' / ' || coalesce(sum(quantidade + a_mais), 0) from ordem_pecas"],
+    ["Produção — linhas de plano (peças planejadas)", "select count(*) || ' (' || count(distinct ordem_peca_id) || ')' from ordem_peca_linhas"],
     ["Produção — etapas (feitas / total)", "select count(feita_em) || ' / ' || count(*) from ordem_etapas"],
     ["Fichas de precificação (linha / exclusivas)", "select count(*) filter (where not exclusiva) || ' / ' || count(*) filter (where exclusiva) from fichas_precificacao"],
     ["Orçamentos", "select count(*) || ' (' || string_agg(distinct status::text, ', ') || ')' from orcamentos"],
