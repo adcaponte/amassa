@@ -11,6 +11,7 @@ import {
   fichasPrecificacao,
   itensCatalogo,
   ordemEtapas,
+  ordemPecaLinhas,
   ordemPecas,
   ordensProducao,
 } from "@/db/schema";
@@ -40,6 +41,7 @@ import {
 import {
   dadosDaConclusao,
   lerBaixasDoMaterialDaOrdem,
+  lerItensPlanejadosDaOrdem,
   lerPecasParaConcluir,
   listarCatalogoDaNovaOrdem,
   listarConcluidasECanceladas,
@@ -47,7 +49,8 @@ import {
   type OrdemEncerrada,
 } from "./consultas";
 import { etapasIniciais, rotuloDaEtapa, type EtapaProducao, type TipoOrdem } from "./etapas";
-import { baixadoMudou } from "./material";
+import { baixadoDaLinhaMudou } from "./material";
+import { linhasParaGravar, reequilibrar, validarPlano, type LinhaDoPlano } from "./plano";
 import {
   esquemaAjustarDiasPrevistos,
   esquemaCancelarOrdem,
@@ -57,6 +60,7 @@ import {
   esquemaDesfazerEtapa,
   esquemaLiberarOrdem,
   esquemaRegistrarParcial,
+  esquemaSalvarPlanoDaOrdem,
   esquemaTerminarEtapa,
   validarNovaOrdem,
   type ErrosDaNovaOrdem,
@@ -116,6 +120,11 @@ import {
   FRASE_FALHA_AO_CONCLUIR,
   FRASE_PECAS_DA_ORDEM_MUDARAM,
   FRASE_SEM_FICHA_NAO_ENTRA_NO_ESTOQUE,
+  FRASE_FALHA_AO_SALVAR_PLANO,
+  FRASE_MATERIAL_DO_PLANO_NAO_EXISTE,
+  FRASE_PLANO_MUDOU,
+  FRASE_PLANO_SO_EM_ANDAMENTO,
+  fraseNoPlanoDaPeca,
   fraseBaixaMudouEnquantoPreenchia,
   fraseTermineiRecusado,
   fraseItemDesativadoNaConclusao,
@@ -306,10 +315,13 @@ export async function definirAMais(entradaBruta: unknown): Promise<ResultadoDeAc
         .update(ordemPecas)
         .set({ aMais })
         .where(and(eq(ordemPecas.id, pecaId), eq(ordemPecas.ordemId, ordemId)))
-        .returning({ id: ordemPecas.id });
+        .returning({ id: ordemPecas.id, quantidade: ordemPecas.quantidade });
       if (gravadas.length !== 1) {
         throw new RecusaDaProducao(FRASE_PECA_NAO_EXISTE);
       }
+      // Quick 261211-0zn: com plano, a PRIMEIRA linha absorve a diferença (`reequilibrar`); se ela
+      // ficaria sem peças, recusa — e a transação desfaz o a mais também.
+      await reequilibrarPlanoDaPeca(tx, pecaId, gravadas[0].quantidade + aMais);
     });
   } catch (erro) {
     if (erro instanceof RecusaDaProducao) {
@@ -325,6 +337,200 @@ export async function definirAMais(entradaBruta: unknown): Promise<ResultadoDeAc
   revalidatePath(rotaDeGestao("/producao"));
   revalidatePath(rotaDeGestao(`/producao/${ordemId}`));
   return { ok: true, dados: { aMais } };
+}
+
+// A primeira linha do plano da peça passa a ficar com `feitas − Σ outras` (quick 261211-0zn). Peça sem
+// plano: nada a fazer. Chamada SOB A TRAVA DA ORDEM.
+async function reequilibrarPlanoDaPeca(tx: TransacaoDoBanco, pecaId: string, feitas: number) {
+  const linhas = await tx
+    .select({ id: ordemPecaLinhas.id, quantidade: ordemPecaLinhas.quantidade })
+    .from(ordemPecaLinhas)
+    .where(eq(ordemPecaLinhas.ordemPecaId, pecaId))
+    .orderBy(asc(ordemPecaLinhas.posicao), asc(ordemPecaLinhas.criadoEm));
+  if (linhas.length === 0) {
+    return;
+  }
+  const resultado = reequilibrar(
+    linhas.map((linha) => ({ ...linha, argilaItemId: null, esmalteItemId: null, pintada: false })),
+    feitas,
+  );
+  if (!resultado.ok) {
+    throw new RecusaDaProducao(resultado.erro);
+  }
+  const primeira = resultado.linhas[0];
+  if (primeira.quantidade !== linhas[0].quantidade) {
+    await tx
+      .update(ordemPecaLinhas)
+      .set({ quantidade: primeira.quantidade })
+      .where(eq(ordemPecaLinhas.id, linhas[0].id));
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// "Planejar" nas Peças (quick 261211-0zn, esmaltação — entrega 2).
+// ---------------------------------------------------------------------------------------------
+
+class PlanoMudouNoMeio extends Error {
+  constructor(readonly frase: string) {
+    super(frase);
+    this.name = "PlanoMudouNoMeio";
+  }
+}
+
+export type ResultadoDeSalvarPlano =
+  | { ok: true; dados: { pecasComPlano: number } }
+  | { ok: false; erro: string; recarregar?: boolean };
+
+// "Salvar" do modo "Planejar": as peças de segurança (a mais, só encomenda) e as linhas do plano de
+// TODAS as peças enviadas, numa transação. `exigirUsuario()` é a PRIMEIRA instrução (cobrado por
+// `npm run verificar-acoes`). Do cliente chegam só ids, quantidades das linhas, os ids dos materiais e
+// o "pintada"; sob a trava da ordem (aguardando ou ativa — a mesma de toda escrita da Produção) o
+// servidor relê as peças e as linhas gravadas e confere, pelo módulo puro, que as linhas de cada peça
+// somam pedido + a mais. Id de linha que não é daquela peça (outro celular apagou ou refez o plano) →
+// "o plano mudou", nada gravado, a tela recarrega. Peça sem escolha nenhuma fica sem plano (as linhas
+// dela são apagadas). Nada aqui mexe em quantidade, perdidas, destino ou conclusão da peça.
+export async function salvarPlanoDaOrdem(entradaBruta: unknown): Promise<ResultadoDeSalvarPlano> {
+  await exigirUsuario();
+
+  const resultado = esquemaSalvarPlanoDaOrdem.safeParse(entradaBruta);
+  if (!resultado.success) {
+    return { ok: false, erro: primeiraMensagemDeErro(resultado) };
+  }
+  const dados = resultado.data;
+
+  let pecasComPlano = 0;
+  try {
+    await db.transaction(async (tx) => {
+      const ordem = await travarOrdem(tx, dados.ordemId);
+      if (!ordem) {
+        throw new RecusaDaProducao(FRASE_ORDEM_NAO_EXISTE);
+      }
+      if (ordem.status !== "aguardando_sinal" && ordem.status !== "ativa") {
+        throw new RecusaDaProducao(FRASE_PLANO_SO_EM_ANDAMENTO);
+      }
+
+      const pecas = await tx
+        .select({
+          id: ordemPecas.id,
+          descricao: ordemPecas.descricao,
+          quantidade: ordemPecas.quantidade,
+          aMais: ordemPecas.aMais,
+        })
+        .from(ordemPecas)
+        .where(eq(ordemPecas.ordemId, ordem.id));
+      const pecaPorId = new Map(pecas.map((peca) => [peca.id, peca]));
+      const enviadas = new Set<string>();
+      for (const enviada of dados.pecas) {
+        if (!pecaPorId.has(enviada.pecaId) || enviadas.has(enviada.pecaId)) {
+          throw new PlanoMudouNoMeio(FRASE_PECA_NAO_EXISTE);
+        }
+        enviadas.add(enviada.pecaId);
+      }
+
+      const gravadas = await tx
+        .select({ id: ordemPecaLinhas.id, pecaId: ordemPecaLinhas.ordemPecaId })
+        .from(ordemPecaLinhas)
+        .where(
+          inArray(
+            ordemPecaLinhas.ordemPecaId,
+            dados.pecas.map((peca) => peca.pecaId),
+          ),
+        );
+      const pecaDaLinha = new Map(gravadas.map((linha) => [linha.id, linha.pecaId]));
+
+      // Os materiais escolhidos existem no Estoque (a chave estrangeira recusaria; a frase é daqui).
+      const idsDosMateriais = [
+        ...new Set(
+          dados.pecas.flatMap((peca) =>
+            peca.linhas.flatMap((linha) =>
+              [linha.argilaItemId, linha.esmalteItemId].filter((id): id is string => id !== null),
+            ),
+          ),
+        ),
+      ];
+      if (idsDosMateriais.length > 0) {
+        const existentes = await tx
+          .select({ id: itensCatalogo.id })
+          .from(itensCatalogo)
+          .where(inArray(itensCatalogo.id, idsDosMateriais));
+        if (existentes.length !== idsDosMateriais.length) {
+          throw new RecusaDaProducao(FRASE_MATERIAL_DO_PLANO_NAO_EXISTE);
+        }
+      }
+
+      for (const enviada of dados.pecas) {
+        const peca = pecaPorId.get(enviada.pecaId)!;
+        let aMais = peca.aMais;
+        if (enviada.aMais !== null && enviada.aMais !== peca.aMais) {
+          if (ordem.tipo !== "encomenda") {
+            throw new RecusaDaProducao(FRASE_A_MAIS_SO_ENCOMENDA);
+          }
+          aMais = enviada.aMais;
+        }
+
+        const linhas: LinhaDoPlano[] = enviada.linhas.map((linha) => ({ ...linha }));
+        const idsVistos = new Set<string>();
+        for (const linha of linhas) {
+          if (linha.id === null) {
+            continue;
+          }
+          if (pecaDaLinha.get(linha.id) !== peca.id || idsVistos.has(linha.id)) {
+            throw new PlanoMudouNoMeio(FRASE_PLANO_MUDOU);
+          }
+          idsVistos.add(linha.id);
+        }
+        const valido = validarPlano(linhas, peca.quantidade + aMais);
+        if (!valido.ok) {
+          throw new RecusaDaProducao(fraseNoPlanoDaPeca(peca.descricao, valido.erro));
+        }
+
+        if (aMais !== peca.aMais) {
+          await tx.update(ordemPecas).set({ aMais }).where(eq(ordemPecas.id, peca.id));
+        }
+
+        const aGravar = linhasParaGravar(linhas);
+        const mantidas = new Set(aGravar.flatMap((linha) => (linha.id === null ? [] : [linha.id])));
+        const aApagar = gravadas
+          .filter((linha) => linha.pecaId === peca.id && !mantidas.has(linha.id))
+          .map((linha) => linha.id);
+        if (aApagar.length > 0) {
+          await tx.delete(ordemPecaLinhas).where(inArray(ordemPecaLinhas.id, aApagar));
+        }
+        for (const [posicao, linha] of aGravar.entries()) {
+          const valores = {
+            posicao,
+            quantidade: linha.quantidade,
+            argilaItemId: linha.argilaItemId,
+            esmalteItemId: linha.esmalteItemId,
+            pintada: linha.pintada,
+          };
+          if (linha.id === null) {
+            await tx.insert(ordemPecaLinhas).values({ ordemPecaId: peca.id, ...valores });
+          } else {
+            await tx.update(ordemPecaLinhas).set(valores).where(eq(ordemPecaLinhas.id, linha.id));
+          }
+        }
+        if (aGravar.length > 0) {
+          pecasComPlano += 1;
+        }
+      }
+    });
+  } catch (erro) {
+    if (erro instanceof PlanoMudouNoMeio) {
+      return { ok: false, erro: erro.frase, recarregar: true };
+    }
+    if (erro instanceof RecusaDaProducao) {
+      return { ok: false, erro: erro.frase };
+    }
+    console.error(
+      `Falha ao salvar o plano da ordem (SQLSTATE: ${codigoDoErroPostgres(erro) ?? "desconhecido"}):`,
+      erro,
+    );
+    return { ok: false, erro: FRASE_FALHA_AO_SALVAR_PLANO };
+  }
+
+  revalidarOrdem(dados.ordemId);
+  return { ok: true, dados: { pecasComPlano } };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -892,9 +1098,16 @@ export async function darBaixaNaOrdem(entradaBruta: unknown): Promise<ResultadoD
       // "Baixa total" (revisão 06.1, WR-101): a tela calculou o total a partir do que ACREDITAVA
       // já baixado. Sob a trava da ordem — toda baixa ligada a ela passa por esta mesma trava — a
       // soma do livro é a verdade; se mudou, outra baixa entrou no meio e o total dobraria.
+      // Quick 261211-0zn: por LINHA do "Material usado" — a do item do plano soma só as baixas daquele
+      // item; a genérica, as do material com item fora do plano (o plano também se grava sob esta trava).
       if (dados.material !== null && dados.baixadoEsperadoMg !== null) {
-        const baixas = await lerBaixasDoMaterialDaOrdem(tx, ordem.id, dados.material);
-        if (baixadoMudou(dados.baixadoEsperadoMg, baixas, dados.material)) {
+        const [baixas, planejados] = await Promise.all([
+          lerBaixasDoMaterialDaOrdem(tx, ordem.id, dados.material),
+          lerItensPlanejadosDaOrdem(tx, ordem.id, dados.material),
+        ]);
+        if (
+          baixadoDaLinhaMudou(dados.baixadoEsperadoMg, baixas, dados.material, dados.itemDaLinhaId, planejados)
+        ) {
           throw new BaixaMudouNoMeio(fraseBaixaMudouEnquantoPreenchia(dados.material));
         }
       }

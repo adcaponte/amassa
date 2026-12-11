@@ -784,14 +784,16 @@ export function ariaLabelBaixa(rotulo: string, material: "argila" | "esmalte"): 
 }
 
 // A folha de baixa.
+// Quick 261211-0zn: aberta da linha de um item do plano, o título diz o item ("Baixa total · B07 · Verde lago").
 export function tituloDaFolhaDeBaixa(
   modo: "total" | "parcial" | "outro",
   material: "argila" | "esmalte" | null,
+  rotuloDoItem: string | null = null,
 ): string {
   if (modo === "outro" || material === null) {
     return "Dar baixa de outro material";
   }
-  return `${modo === "total" ? ROTULO_BAIXA_TOTAL : ROTULO_BAIXA_PARCIAL} · ${material}`;
+  return `${modo === "total" ? ROTULO_BAIXA_TOTAL : ROTULO_BAIXA_PARCIAL} · ${rotuloDoItem ?? material}`;
 }
 // "Previsto {X} · já baixado {Y} · faltam {Z}." — os pesos já com a unidade (`textoDePeso`,
 // 30/09/2026): "Previsto 4,2 kg · já baixado 850 g · faltam 3,35 kg.". Quando já passou do previsto,
@@ -808,7 +810,8 @@ export function textoResumoDaFolhaDeBaixa(d: {
 export const ROTULO_QUAL_MATERIAL_DO_ESTOQUE = "Qual material do estoque";
 export const ROTULO_ESCOLHER_MATERIAL = "Escolher material";
 export const ROTULO_TROCAR_MATERIAL = "Trocar material";
-export const ROTULO_QUANTO = "Quanto";
+// Quick 261211-0zn (Theo, 11/12/2026): ele pesa os potes e faz a conta por fora — um campo só.
+export const ROTULO_QUANTO = "Quantidade medida";
 export function dicaDoQuanto(unidade: string): string {
   return `em ${unidade}`;
 }
@@ -847,6 +850,83 @@ export function fraseMaterialDesativadoNaBaixa(nome: string): string {
 export function fraseBaixaMudouEnquantoPreenchia(material: "argila" | "esmalte"): string {
   return `Outra baixa de ${material} foi registrada enquanto você preenchia — nada foi gravado. A tela foi atualizada: confira o que falta e dê baixa de novo, se precisar.`;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Material usado por item do plano (quick 261211-0zn).
+// ---------------------------------------------------------------------------------------------
+
+// "1,2 kg baixados" — a linha sem previsto (peça sem ficha, biscoito comprado, outro material) mostra só
+// o real.
+export function textoSoOBaixado(baixado: string): string {
+  return `${baixado} baixados`;
+}
+export const TEXTO_SEM_PREVISTO_DO_ITEM = "sem previsto na ficha — só o que já saiu";
+export const TEXTO_OUTRO_MATERIAL = "outro material";
+export function ariaLabelBaixaDoItem(rotulo: string, item: string): string {
+  return `${rotulo} de ${item}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// "Planejar" nas Peças (quick 261211-0zn; desenho do Theo no chat em 11/12/2026).
+// ---------------------------------------------------------------------------------------------
+
+export const ROTULO_PLANEJAR = "Planejar";
+export const ROTULO_SALVAR_PLANO = "Salvar";
+export const ROTULO_SALVANDO_PLANO = "Salvando…";
+export const ROTULO_CANCELAR_PLANO = "Cancelar";
+export const DICA_PLANEJAR =
+  "Divida cada peça em linhas com a argila e o esmalte. A primeira linha fica com o resto das peças.";
+export const ROTULO_PECAS_DE_SEGURANCA = "Peças de segurança";
+export function ariaLabelPecasDeSeguranca(nomeDaPeca: string): string {
+  return `Peças de segurança de ${nomeDaPeca}`;
+}
+export function textoFazerNoPlano(pedido: number, aMais: number): string {
+  return aMais > 0 ? `Fazer ${pedido + aMais} (${pedido} + ${aMais} de segurança)` : `Fazer ${pedido}`;
+}
+export const ROTULO_ARGILA_DA_LINHA = "Argila";
+export const ROTULO_ESMALTE_DA_LINHA = "Esmalte";
+export const OPCAO_SEM_ARGILA = "Sem argila escolhida";
+export const OPCAO_SEM_ESMALTE = "Sem esmalte escolhido";
+export const GRUPO_ARGILAS = "Argilas";
+export const GRUPO_ESMALTES = "Esmaltes";
+export const GRUPO_OUTROS_MATERIAIS = "Outros materiais";
+export const ROTULO_PINTADA = "Pintada";
+export const DICA_PINTADA = "vai Transparente por cima";
+export const ROTULO_DIVIDIR_LINHA = "+ Dividir em outra linha";
+export const TEXTO_PRIMEIRA_LINHA = "fica com o resto";
+export function textoQuantidadeDaLinha(quantidade: number): string {
+  return quantidade === 1 ? "1 peça" : `${quantidade} peças`;
+}
+export function ariaLabelMenosNaLinha(numero: number): string {
+  return `Uma peça a menos na linha ${numero}`;
+}
+export function ariaLabelMaisNaLinha(numero: number): string {
+  return `Uma peça a mais na linha ${numero}`;
+}
+export function ariaLabelRemoverLinha(numero: number): string {
+  return `Remover a linha ${numero}`;
+}
+export function tituloDaLinhaDoPlano(numero: number): string {
+  return `Linha ${numero}`;
+}
+export const TITULO_REMOVER_LINHA = "Remover esta linha do plano?";
+export function textoRemoverLinha(quantidade: number, nomeDaPeca: string): string {
+  return `A argila, o esmalte e a marca de pintada desta linha se perdem. As ${quantidade} peças voltam para a primeira linha de ${nomeDaPeca}. Nada é gravado até você tocar em Salvar.`;
+}
+export const ROTULO_REMOVER_LINHA_CONFIRMAR = "Remover linha";
+export const ROTULO_MANTER_LINHA = "Manter";
+export const FRASE_FALHA_AO_SALVAR_PLANO =
+  "Não deu para salvar o plano. Verifique a internet e tente de novo — o que você escolheu continua na tela.";
+export const FRASE_PLANO_MUDOU =
+  "O plano desta ordem mudou noutro celular enquanto você editava — nada foi gravado. A tela foi atualizada: confira e planeje de novo.";
+export const FRASE_MATERIAL_DO_PLANO_NAO_EXISTE =
+  "Um dos materiais escolhidos não existe mais no Estoque. Escolha outro e salve de novo.";
+export const FRASE_PLANO_SO_EM_ANDAMENTO =
+  "Só dá para planejar uma ordem aguardando o sinal ou em andamento.";
+export function fraseNoPlanoDaPeca(nomeDaPeca: string, frase: string): string {
+  return `${nomeDaPeca}: ${frase}`;
+}
+export const TOAST_PLANO_SALVO = "Plano salvo.";
 // A prévia antes de escolher o material (a folha ainda não sabe de qual saldo falar).
 export const TEXTO_ESCOLHA_PARA_VER_O_SALDO = "Escolha o material para ver o saldo novo.";
 

@@ -10,6 +10,8 @@ import { textoParaMilesimos } from "@/lib/estoque/esquemas";
 import { converterReaisParaCentavos } from "@/lib/financeiro/dinheiro";
 import { FRASE_QUANTIDADE_INVALIDA } from "@/lib/estoque/textos";
 
+import { FRASE_LINHA_COM_UMA_PECA, FRASE_LINHAS_DEMAIS, LINHAS_POR_PECA_MAXIMO } from "./plano";
+
 import {
   ORDEM_DAS_COLUNAS,
   type CaminhoOrdem,
@@ -30,6 +32,8 @@ import {
   FRASE_ESCOLHA_A_CATEGORIA_DE_VENDA,
   FRASE_ESCOLHA_O_MATERIAL,
   FRASE_FALHA_AO_DAR_BAIXA,
+  FRASE_FALHA_AO_SALVAR_PLANO,
+  FRASE_MATERIAL_DO_PLANO_NAO_EXISTE,
   FRASE_FALHA_AO_AJUSTAR,
   FRASE_FALHA_AO_CONCLUIR,
   FRASE_JA_DESFEITA,
@@ -92,6 +96,43 @@ export const esquemaDefinirAMais = z
   .transform(({ ordemId, pecaId, aMaisTexto }) => ({ ordemId, pecaId, aMais: aMaisTexto }));
 
 export type DefinirAMaisValidado = z.infer<typeof esquemaDefinirAMais>;
+
+// "Planejar" → "Salvar" (quick 261211-0zn): o plano de TODAS as peças da ordem numa vez — as peças de
+// segurança (o a mais, só encomenda; `null` na casa) e as linhas de cada peça. Aqui só a forma; a soma
+// das linhas (= pedido + a mais) e a regra da primeira linha são do módulo puro (`./plano`), conferidas
+// pela ação sob a trava, contra a peça lida do banco.
+const esquemaLinhaDoPlano = z.object({
+  id: z.string({ error: FRASE_FALHA_AO_SALVAR_PLANO }).uuid(FRASE_FALHA_AO_SALVAR_PLANO).nullable(),
+  quantidade: z
+    .number({ error: FRASE_LINHA_COM_UMA_PECA })
+    .int(FRASE_LINHA_COM_UMA_PECA)
+    .min(1, FRASE_LINHA_COM_UMA_PECA)
+    .max(200000, FRASE_LINHA_COM_UMA_PECA),
+  argilaItemId: z.string({ error: FRASE_MATERIAL_DO_PLANO_NAO_EXISTE }).uuid(FRASE_MATERIAL_DO_PLANO_NAO_EXISTE).nullable(),
+  esmalteItemId: z.string({ error: FRASE_MATERIAL_DO_PLANO_NAO_EXISTE }).uuid(FRASE_MATERIAL_DO_PLANO_NAO_EXISTE).nullable(),
+  pintada: z.boolean({ error: FRASE_FALHA_AO_SALVAR_PLANO }),
+});
+
+export const esquemaSalvarPlanoDaOrdem = z.object({
+  ordemId: z.string({ error: FRASE_ORDEM_NAO_EXISTE }).uuid(FRASE_ORDEM_NAO_EXISTE),
+  pecas: z
+    .array(
+      z
+        .object({
+          pecaId: z.string({ error: FRASE_PECA_NAO_EXISTE }).uuid(FRASE_PECA_NAO_EXISTE),
+          aMaisTexto: esquemaAMais.nullable(),
+          linhas: z
+            .array(esquemaLinhaDoPlano)
+            .min(1, FRASE_FALHA_AO_SALVAR_PLANO)
+            .max(LINHAS_POR_PECA_MAXIMO, FRASE_LINHAS_DEMAIS),
+        })
+        .transform(({ pecaId, aMaisTexto, linhas }) => ({ pecaId, aMais: aMaisTexto, linhas })),
+    )
+    .min(1, FRASE_FALHA_AO_SALVAR_PLANO)
+    .max(500, FRASE_FALHA_AO_SALVAR_PLANO),
+});
+
+export type SalvarPlanoDaOrdemValidado = z.infer<typeof esquemaSalvarPlanoDaOrdem>;
 
 // "Desfazer a última" (plano 05, PRD-03): o id e a etapa que a confirmação mostrava — o servidor só
 // desfaz se ela ainda for a última feita, sob a trava (Pitfall 7).
@@ -451,14 +492,23 @@ export const esquemaDarBaixaNaOrdem = z
       .max(Number.MAX_SAFE_INTEGER, FRASE_FALHA_AO_DAR_BAIXA)
       .nullish()
       .transform((valor) => valor ?? null),
+    // Quick 261211-0zn: a "Baixa total" de uma linha de ITEM do plano manda o item da linha — a
+    // conferência sob a trava soma só as baixas dele (a pessoa pode ter trocado o material na folha).
+    // Nulo (ou ausente) = linha genérica "Argila"/"Esmalte".
+    itemDaLinhaId: z
+      .string({ error: FRASE_FALHA_AO_DAR_BAIXA })
+      .uuid(FRASE_FALHA_AO_DAR_BAIXA)
+      .nullish()
+      .transform((valor) => valor ?? null),
   })
-  .transform(({ ordemId, itemId, quantidadeTexto, material, baixadoEsperadoMg }) => ({
+  .transform(({ ordemId, itemId, quantidadeTexto, material, baixadoEsperadoMg, itemDaLinhaId }) => ({
     ordemId,
     itemId,
     milesimos: quantidadeTexto,
     material,
     // Sem material, não há "total" a conferir.
     baixadoEsperadoMg: material === null ? null : baixadoEsperadoMg,
+    itemDaLinhaId: material === null ? null : itemDaLinhaId,
   }));
 
 export type DarBaixaNaOrdemValidado = z.infer<typeof esquemaDarBaixaNaOrdem>;

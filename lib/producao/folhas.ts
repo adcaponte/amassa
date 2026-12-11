@@ -23,6 +23,7 @@ import {
 import { etapasOrdenadas, leituraDaOrdem, type EtapaDaOrdem, type OrdemParaLeitura } from "./leitura";
 import { materialPrevisto } from "./material";
 import { textoDePeso } from "./peso";
+import { textoDaLinhaDoPlano, type ItemDoPlano } from "./plano";
 import { colunasDoQuadro, ordenarNaColuna } from "./quadro";
 import { formatarDataCompleta } from "./textos";
 
@@ -48,6 +49,13 @@ export type PecaParaAFolha = {
   cor: string | null;
   personalizacao: string | null;
   ficha: FichaParaAFolha | null;
+  // Quick 261211-0zn: o plano da peça (vazio ou ausente = sem plano). Só nomes e códigos de material.
+  linhas?: readonly {
+    quantidade: number;
+    argila: ItemDoPlano | null;
+    esmalte: ItemDoPlano | null;
+    pintada: boolean;
+  }[];
 };
 
 // O que `ordemParaAFolha` (consultas.ts) carrega — só as colunas que a folha usa.
@@ -79,6 +87,8 @@ export type PecaDaFolha = {
   argila: string;
   // "9,5 × 8 × 10,5" (cm); sem ficha ou sem medida "—".
   medidas: string;
+  // Quick 261211-0zn: as linhas do plano em texto ("8× MA · B07 Verde lago"); vazio = sem plano.
+  plano: string[];
 };
 
 export type EtapaDaFolha = {
@@ -183,6 +193,7 @@ export function linhasDaFolhaDaOrdem(ordem: OrdemParaAFolha): FolhaDaOrdem {
         peca.ficha === null
           ? TRACO
           : medidasEmCm(peca.ficha.larguraMm, peca.ficha.profundidadeMm, peca.ficha.alturaMm),
+      plano: (peca.linhas ?? []).map(textoDaLinhaDoPlano),
     })),
     fotos: [...ordem.fotos],
     etapas: etapas.map((etapa) => ({

@@ -3,6 +3,7 @@
 // `lib/estoque/consultas.ts`. As regras (etapa atual, dias, selo, colunas) moram no módulo puro;
 // estas funções só carregam o que ele precisa.
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import { db } from "@/db";
 import {
@@ -14,6 +15,7 @@ import {
   orcamentoFotos,
   orcamentos,
   ordemEtapas,
+  ordemPecaLinhas,
   ordemPecas,
   ordensProducao,
   parcelas,
@@ -39,12 +41,16 @@ import type { CabemDaFicha, PecaEmResumo } from "./forno";
 import type { TransacaoDoBanco } from "./gravacao";
 import type { EtapaDaOrdem, OrdemParaLeitura } from "./leitura";
 import {
+  linhasDoMaterialUsado,
   materialPrevisto,
-  type BaixaParaSomar,
+  previstoComPlano,
+  type BaixaDoItem,
+  type LinhaDoMaterialUsado,
   type MaterialDaOrdem,
   type MaterialPrevisto,
-  type PecaParaPrevisto,
+  type PecaComPlanoParaPrevisto,
 } from "./material";
+import type { TipoMaterial } from "@/lib/estoque/tipo-material";
 import type { ConclusaoParaAPerda } from "./perda";
 
 export type PecaDaOrdem = {
@@ -66,6 +72,20 @@ export type PecaDaOrdem = {
   perdidas: number | null;
   paraEstoque: number | null;
   semDestino: number | null;
+  // Quick 261211-0zn: o plano da peça, por posição — vazio = peça sem plano.
+  linhas: LinhaDoPlanoCarregada[];
+};
+
+// Um item do Estoque escolhido numa linha do plano (argila ou esmalte), com o que a tela mostra.
+export type ItemDoPlanoCarregado = { id: string; nome: string; codigo: string | null };
+
+// Uma linha do plano de uma peça (quick 261211-0zn, `ordem_peca_linhas`).
+export type LinhaDoPlanoCarregada = {
+  id: string;
+  quantidade: number;
+  argila: ItemDoPlanoCarregado | null;
+  esmalte: ItemDoPlanoCarregado | null;
+  pintada: boolean;
 };
 
 // De onde a ordem veio (PRD-10): o orçamento aprovado que a abriu e a venda que ele gerou. `null`
@@ -253,6 +273,84 @@ export async function listarOrdensEmAndamento(): Promise<OrdemEmAndamento[]> {
 const FORMA_DE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // A ordem inteira (qualquer status), com etapas e peças por posição; `null` se não existe.
+// As linhas do plano das peças (quick 261211-0zn), por peça e por posição, com a argila e o esmalte
+// lidos AO VIVO do Estoque (nome e código editáveis lá). Sem trava — quem grava é `salvarPlanoDaOrdem`,
+// sob a trava da ordem.
+export async function lerLinhasDoPlano(
+  executor: TransacaoDoBanco | typeof db,
+  pecaIds: readonly string[],
+): Promise<Map<string, LinhaDoPlanoCarregada[]>> {
+  const porPeca = new Map<string, LinhaDoPlanoCarregada[]>();
+  if (pecaIds.length === 0) {
+    return porPeca;
+  }
+  const argila = alias(itensCatalogo, "argila_da_linha");
+  const esmalte = alias(itensCatalogo, "esmalte_da_linha");
+  const linhas = await executor
+    .select({
+      id: ordemPecaLinhas.id,
+      pecaId: ordemPecaLinhas.ordemPecaId,
+      quantidade: ordemPecaLinhas.quantidade,
+      pintada: ordemPecaLinhas.pintada,
+      argilaId: argila.id,
+      argilaNome: argila.nome,
+      argilaCodigo: argila.codigo,
+      esmalteId: esmalte.id,
+      esmalteNome: esmalte.nome,
+      esmalteCodigo: esmalte.codigo,
+    })
+    .from(ordemPecaLinhas)
+    .leftJoin(argila, eq(argila.id, ordemPecaLinhas.argilaItemId))
+    .leftJoin(esmalte, eq(esmalte.id, ordemPecaLinhas.esmalteItemId))
+    .where(inArray(ordemPecaLinhas.ordemPecaId, [...pecaIds]))
+    .orderBy(asc(ordemPecaLinhas.ordemPecaId), asc(ordemPecaLinhas.posicao), asc(ordemPecaLinhas.criadoEm));
+  for (const linha of linhas) {
+    const carregada: LinhaDoPlanoCarregada = {
+      id: linha.id,
+      quantidade: linha.quantidade,
+      pintada: linha.pintada,
+      argila:
+        linha.argilaId === null || linha.argilaNome === null
+          ? null
+          : { id: linha.argilaId, nome: linha.argilaNome, codigo: linha.argilaCodigo },
+      esmalte:
+        linha.esmalteId === null || linha.esmalteNome === null
+          ? null
+          : { id: linha.esmalteId, nome: linha.esmalteNome, codigo: linha.esmalteCodigo },
+    };
+    const lista = porPeca.get(linha.pecaId);
+    if (lista) {
+      lista.push(carregada);
+    } else {
+      porPeca.set(linha.pecaId, [carregada]);
+    }
+  }
+  return porPeca;
+}
+
+// Um material que se pode escolher numa linha do plano: os itens ATIVOS com estoque próprio, com o tipo
+// e o código da entrega 1 (quick 261211-0fm). A tela separa argilas e esmaltes pelo tipo.
+export type OpcaoDoPlano = {
+  id: string;
+  nome: string;
+  codigo: string | null;
+  tipo: TipoMaterial | null;
+};
+
+export async function listarOpcoesDoPlano(): Promise<OpcaoDoPlano[]> {
+  const linhas = await db
+    .select({
+      id: itensCatalogo.id,
+      nome: itensCatalogo.nome,
+      codigo: itensCatalogo.codigo,
+      tipo: itensCatalogo.tipoMaterial,
+    })
+    .from(itensCatalogo)
+    .where(and(eq(itensCatalogo.ativo, true), eq(itensCatalogo.controlaEstoque, true), isNotNull(itensCatalogo.unidade)))
+    .orderBy(sql`${itensCatalogo.codigo} nulls last`, asc(itensCatalogo.nome));
+  return linhas;
+}
+
 export async function obterOrdem(id: string): Promise<OrdemCarregada | null> {
   if (!FORMA_DE_UUID.test(id)) {
     return null;
@@ -292,10 +390,14 @@ export async function obterOrdem(id: string): Promise<OrdemCarregada | null> {
     fotosDaOrdem(id),
     baixasDaOrdem(id),
   ]);
+  const linhasPorPeca = await lerLinhasDoPlano(
+    db,
+    pecas.map((peca) => peca.id),
+  );
   return {
     ...ordem,
     etapas: etapas.map(semOrdemId),
-    pecas: pecas.map(semOrdemId),
+    pecas: pecas.map((peca) => ({ ...semOrdemId(peca), linhas: linhasPorPeca.get(peca.id) ?? [] })),
     sinal,
     origem,
     fotos,
@@ -342,6 +444,7 @@ export async function ordemParaAFolha(id: string): Promise<OrdemParaAFolha | nul
       .orderBy(asc(ordemEtapas.posicao)),
     db
       .select({
+        id: ordemPecas.id,
         posicao: ordemPecas.posicao,
         descricao: ordemPecas.descricao,
         quantidade: ordemPecas.quantidade,
@@ -367,6 +470,11 @@ export async function ordemParaAFolha(id: string): Promise<OrdemParaAFolha | nul
     fotosDaOrdem(id),
   ]);
   const [doOrcamento] = orcamento;
+  // Quick 261211-0zn: o plano de cada peça vai para o papel (a bancada lê qual argila e qual esmalte).
+  const linhasPorPeca = await lerLinhasDoPlano(
+    db,
+    pecas.map((peca) => peca.id),
+  );
   return {
     numero: ordem.numero,
     nome: ordem.nome,
@@ -386,6 +494,12 @@ export async function ordemParaAFolha(id: string): Promise<OrdemParaAFolha | nul
       aMais: peca.aMais,
       cor: peca.cor,
       personalizacao: peca.personalizacao,
+      linhas: (linhasPorPeca.get(peca.id) ?? []).map((linha) => ({
+        quantidade: linha.quantidade,
+        argila: linha.argila,
+        esmalte: linha.esmalte,
+        pintada: linha.pintada,
+      })),
       ficha:
         peca.fichaId === null
           ? null
@@ -727,8 +841,16 @@ export type BaixaDaOrdem = {
   registradoPorNome: string;
 };
 
+// Uma linha do "Material usado" pronta para a tela (quick 261211-0zn): a conta do módulo puro e, nas
+// linhas de um item só, o nome, o código e a unidade do item (lidos AO VIVO do Estoque).
+export type LinhaDoMaterialNaOrdem = LinhaDoMaterialUsado & {
+  item: { nome: string; codigo: string | null; unidade: Unidade | null } | null;
+};
+
 export type MaterialDaOrdemCarregado = {
   previsto: MaterialPrevisto;
+  // As linhas do bloco — genéricas, por item do plano e "outros materiais" (`linhasDoMaterialUsado`).
+  linhas: LinhaDoMaterialNaOrdem[];
   // Alguma peça da ordem tem ficha — sem nenhuma, a frase "Sem material previsto…".
   algumaPecaComFicha: boolean;
   // Na ordem do livro (`numero`).
@@ -752,6 +874,7 @@ export async function materialDaOrdem(ordemId: string): Promise<MaterialDaOrdemC
       .limit(1),
     db
       .select({
+        id: ordemPecas.id,
         quantidade: ordemPecas.quantidade,
         aMais: ordemPecas.aMais,
         fichaId: fichasPrecificacao.id,
@@ -790,7 +913,11 @@ export async function materialDaOrdem(ordemId: string): Promise<MaterialDaOrdemC
     return null;
   }
 
-  const pecasParaPrevisto: PecaParaPrevisto[] = pecas.map((peca) => ({
+  const linhasPorPeca = await lerLinhasDoPlano(
+    db,
+    pecas.map((peca) => peca.id),
+  );
+  const pecasParaPrevisto: PecaComPlanoParaPrevisto[] = pecas.map((peca) => ({
     quantidade: peca.quantidade,
     aMais: peca.aMais,
     ficha:
@@ -800,6 +927,11 @@ export async function materialDaOrdem(ordemId: string): Promise<MaterialDaOrdemC
             argilaMiligramas: peca.argilaMiligramas ?? 0,
             esmalteMiligramas: peca.esmalteMiligramas ?? 0,
           },
+    linhas: (linhasPorPeca.get(peca.id) ?? []).map((linha) => ({
+      quantidade: linha.quantidade,
+      argilaItemId: linha.argila?.id ?? null,
+      esmalteItemId: linha.esmalte?.id ?? null,
+    })),
   }));
 
   // O item do livro sempre controla estoque e tem unidade (só um material recebe baixa); a unidade
@@ -823,8 +955,37 @@ export async function materialDaOrdem(ordemId: string): Promise<MaterialDaOrdemC
     }
   }
 
+  // As linhas do bloco (quick 261211-0zn) e o que cada item mostra — o nome, o código e a unidade, lidos
+  // de uma vez para os itens do plano e os das baixas.
+  const contas = linhasDoMaterialUsado(
+    previstoComPlano(pecasParaPrevisto, ordem.caminho),
+    baixasDaOrdem.map((baixa): BaixaDoItem => baixa),
+  );
+  const idsDosItens = [...new Set(contas.flatMap((linha) => (linha.itemId === null ? [] : [linha.itemId])))];
+  const itens =
+    idsDosItens.length === 0
+      ? []
+      : await db
+          .select({
+            id: itensCatalogo.id,
+            nome: itensCatalogo.nome,
+            codigo: itensCatalogo.codigo,
+            unidade: itensCatalogo.unidade,
+          })
+          .from(itensCatalogo)
+          .where(inArray(itensCatalogo.id, idsDosItens));
+  const itemPorId = new Map(itens.map((item) => [item.id, item]));
+  const linhas: LinhaDoMaterialNaOrdem[] = contas.map((conta) => {
+    const item = conta.itemId === null ? undefined : itemPorId.get(conta.itemId);
+    return {
+      ...conta,
+      item: item ? { nome: item.nome, codigo: item.codigo, unidade: item.unidade } : null,
+    };
+  });
+
   return {
     previsto: materialPrevisto(pecasParaPrevisto, ordem.caminho),
+    linhas,
     algumaPecaComFicha: pecasParaPrevisto.some((peca) => peca.ficha !== null),
     baixas: baixasDaOrdem,
     ultimoItem,
@@ -839,9 +1000,10 @@ export async function lerBaixasDoMaterialDaOrdem(
   executor: TransacaoDoBanco | typeof db,
   ordemId: string,
   material: MaterialDaOrdem,
-): Promise<BaixaParaSomar[]> {
+): Promise<BaixaDoItem[]> {
   const linhas = await executor
     .select({
+      itemId: movimentacoesEstoque.itemId,
       quantidadeMilesimos: movimentacoesEstoque.quantidadeMilesimos,
       unidade: itensCatalogo.unidade,
     })
@@ -861,12 +1023,30 @@ export async function lerBaixasDoMaterialDaOrdem(
       ? []
       : [
           {
+            itemId: linha.itemId,
             quantidadeMilesimos: Number(linha.quantidadeMilesimos),
             unidade: linha.unidade,
             material,
           },
         ],
   );
+}
+
+// Os itens escolhidos no plano desta ordem para um material (quick 261211-0zn) — a "Baixa total" da
+// linha genérica confere só as baixas FORA deles. Recebe a transação (lido sob a trava da ordem, que é
+// a mesma que `salvarPlanoDaOrdem` usa para gravar o plano).
+export async function lerItensPlanejadosDaOrdem(
+  executor: TransacaoDoBanco | typeof db,
+  ordemId: string,
+  material: MaterialDaOrdem,
+): Promise<Set<string>> {
+  const coluna = material === "argila" ? ordemPecaLinhas.argilaItemId : ordemPecaLinhas.esmalteItemId;
+  const linhas = await executor
+    .selectDistinct({ itemId: coluna })
+    .from(ordemPecaLinhas)
+    .innerJoin(ordemPecas, eq(ordemPecas.id, ordemPecaLinhas.ordemPecaId))
+    .where(and(eq(ordemPecas.ordemId, ordemId), isNotNull(coluna)));
+  return new Set(linhas.flatMap((linha) => (linha.itemId === null ? [] : [linha.itemId])));
 }
 
 // ---------------------------------------------------------------------------------------------

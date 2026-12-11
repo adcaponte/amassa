@@ -168,11 +168,22 @@ export function FolhaDaOrdemA4({ folha, impressaEm }: { folha: FolhaDaOrdem; imp
         </thead>
         <tbody>
           {folha.pecas.map((peca, indice) => {
-            const detalhe = textoDetalheDaPecaNaFolha(peca.cor, peca.personalizacao);
+            // Quick 261211-0zn: com plano, as linhas dele (argila · esmalte · pintada) no lugar da cor.
+            const comPlano = peca.plano.length > 0;
+            const detalhe = textoDetalheDaPecaNaFolha(comPlano ? null : peca.cor, peca.personalizacao);
             return (
               <tr key={indice} data-testid="folha-ordem-peca">
                 <td>
                   <span className="text-tinta font-semibold">{peca.descricao}</span>
+                  {comPlano ? (
+                    <span data-testid="folha-ordem-plano" className="text-tinta block">
+                      {peca.plano.map((texto, i) => (
+                        <span key={i} data-testid="folha-ordem-plano-linha" className="block">
+                          {texto}
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
                   {detalhe ? <span className="text-tinta-fraca block">{detalhe}</span> : null}
                 </td>
                 <td className={estilos.numero}>{peca.pedido}</td>
