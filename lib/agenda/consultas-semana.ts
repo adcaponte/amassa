@@ -12,6 +12,7 @@ import {
   documentos,
   eventos,
   inscricoes,
+  parcelas,
   turmas,
   usosLivres,
 } from "@/db/schema";
@@ -234,7 +235,74 @@ export type EventoCarregado = EventoDaSemana & {
   // Data de turma: o valor sugerido de uma aula experimental cobrada (D-07) — calculado AQUI, no
   // servidor, pelo módulo puro. `null` fora da turma ou quando não há aula no mês para dividir.
   sugestaoDaAula: SugestaoDaAula | null;
+  // Quick 261211-guo (D-09): só no evento contratado — o cliente, onde, a venda e as parcelas.
+  contratado: DetalheDoContratado | null;
 };
+
+export type ParcelaDoContratadoNaFolha = {
+  numero: number;
+  vencimento: string;
+  valorCentavos: number;
+  // Data civil do recebimento; `null` = em aberto.
+  pagoEm: string | null;
+};
+
+export type DetalheDoContratado = {
+  cliente: { id: string; nome: string; telefone: string | null };
+  convidados: number;
+  local: "atelie" | "cliente";
+  endereco: string | null;
+  // `null` só se a venda sumir (não acontece: `eventos_contratado_completo` exige a venda).
+  venda: { id: string; numero: number; cancelada: boolean } | null;
+  parcelas: ParcelaDoContratadoNaFolha[];
+};
+
+// O detalhe do contratado: uma consulta para o cliente e a venda, outra para as parcelas.
+async function lerDetalheDoContratado(eventoId: string): Promise<DetalheDoContratado | null> {
+  const [linha] = await db
+    .select({
+      clienteId: clientes.id,
+      clienteNome: clientes.nome,
+      clienteTelefone: clientes.telefone,
+      convidados: eventos.vagas,
+      local: eventos.local,
+      endereco: eventos.endereco,
+      vendaId: documentos.id,
+      vendaNumero: documentos.numero,
+      vendaCanceladaEm: documentos.canceladoEm,
+    })
+    .from(eventos)
+    .innerJoin(clientes, eq(clientes.id, eventos.clienteId))
+    .leftJoin(documentos, eq(documentos.id, eventos.documentoId))
+    .where(eq(eventos.id, eventoId));
+  if (!linha) {
+    return null;
+  }
+  const dasParcelas =
+    linha.vendaId === null
+      ? []
+      : await db
+          .select({
+            numero: parcelas.numero,
+            vencimento: parcelas.vencimento,
+            valorCentavos: parcelas.valorCentavos,
+            pagoEm: parcelas.pagoEm,
+          })
+          .from(parcelas)
+          .where(eq(parcelas.documentoId, linha.vendaId))
+          .orderBy(asc(parcelas.numero));
+  return {
+    cliente: { id: linha.clienteId, nome: linha.clienteNome, telefone: linha.clienteTelefone },
+    convidados: linha.convidados ?? 0,
+    local: linha.local ?? "atelie",
+    endereco: linha.endereco,
+    venda:
+      linha.vendaId === null || linha.vendaNumero === null
+        ? null
+        : { id: linha.vendaId, numero: linha.vendaNumero, cancelada: linha.vendaCanceladaEm !== null },
+    parcelas: dasParcelas,
+  };
+}
 
 // "sugestão: mensalidade de {R$} ÷ {n} aulas em {mês}" — a mensalidade de AGORA da turma dividida pelas
 // aulas NÃO canceladas dela no mês da data, arredondada ao centavo (`valorDaAula`).
@@ -281,7 +349,7 @@ export async function obterEvento(id: string, hoje: string): Promise<EventoCarre
     return null;
   }
 
-  const [linhas, perdas, fechadosDoDia, sugestaoDaAula] = await Promise.all([
+  const [linhas, perdas, fechadosDoDia, sugestaoDaAula, contratado] = await Promise.all([
     db
       .select({
         id: inscricoes.id,
@@ -304,6 +372,7 @@ export async function obterEvento(id: string, hoje: string): Promise<EventoCarre
     evento.tipo === "turma" && evento.turmaId !== null && evento.mensalidadeCentavos !== null
       ? sugerirValorDaAula(evento.turmaId, evento.mensalidadeCentavos, mesDaData(evento.data))
       : Promise.resolve(null),
+    evento.tipo === "contratado" ? lerDetalheDoContratado(evento.id) : Promise.resolve(null),
   ]);
   const [saldos, dasInscricoes, dasMensalidades] = await Promise.all([
     saldosDeReposicao(linhas.map((linha) => linha.clienteId)),
@@ -361,6 +430,7 @@ export async function obterEvento(id: string, hoje: string): Promise<EventoCarre
     inscricoes: ordenarInscritos(inscritos),
     perdasAoCancelar: perdas,
     sugestaoDaAula,
+    contratado,
     tema: evento.tema,
     fichaNome: evento.fichaNome,
     local: evento.local,

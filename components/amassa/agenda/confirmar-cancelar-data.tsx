@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 
 import { cancelarData } from "@/lib/agenda/acoes";
@@ -24,7 +25,15 @@ import {
   TOAST_DATA_VOLTOU,
   tituloConfirmarCancelarData,
 } from "@/lib/agenda/textos";
+import {
+  fraseVendaContinuaAoCancelar,
+  rotuloAbrirVendaCurto,
+  TOAST_CONTRATADO_CANCELADO,
+  tituloConfirmarCancelarContratado,
+} from "@/lib/agenda/textos-fichas";
+import { formatarReais } from "@/lib/financeiro/formato";
 import { formatarDiaMes } from "@/lib/producao/calendario";
+import { rotaDeGestao } from "@/lib/rotas/gestao";
 import { cn } from "@/lib/utils";
 import {
   AlertDialog,
@@ -43,8 +52,10 @@ export const CLASSES_BOTAO_DE_ERRO =
   "border-erro text-erro hover:bg-erro-fundo hover:text-erro text-corpo h-auto min-h-[44px] px-4 font-semibold whitespace-normal";
 const CLASSES_BOTAO_NEUTRO = "text-corpo h-auto min-h-[44px] px-4 font-semibold whitespace-normal";
 
+// Quick 261211-guo (D-10, DP-09): a venda ativa do contratado SEMPRE pede confirmação — cancelar o evento não
+// cancela a venda, e isso nunca é silencioso.
 function temPerdas(perdas: PerdasAoCancelar): boolean {
-  return perdas.presencas > 0 || perdas.inscricoesAReceber > 0;
+  return perdas.presencas > 0 || perdas.inscricoesAReceber > 0 || perdas.vendaDoContratado !== null;
 }
 
 export type CancelarEstaDataProps = {
@@ -76,7 +87,12 @@ export function CancelarEstaData({ evento }: CancelarEstaDataProps) {
 
   function avisarCancelada() {
     let desfeito = false;
-    toast.success(ehTurma ? TOAST_CANCELADA_TURMA : TOAST_CANCELADA_OFICINA, {
+    const texto = ehTurma
+      ? TOAST_CANCELADA_TURMA
+      : evento.tipo === "contratado"
+        ? TOAST_CONTRATADO_CANCELADO
+        : TOAST_CANCELADA_OFICINA;
+    toast.success(texto, {
       action: {
         label: ROTULO_DESFAZER,
         onClick: () => {
@@ -115,7 +131,15 @@ export function CancelarEstaData({ evento }: CancelarEstaDataProps) {
       const resposta = await cancelarData({
         eventoId: evento.id,
         cancelada: true,
-        ...(confirmado === null ? {} : { confirmado }),
+        ...(confirmado === null
+          ? {}
+          : {
+              confirmado: {
+                presencas: confirmado.presencas,
+                inscricoesAReceber: confirmado.inscricoesAReceber,
+                vendaVista: confirmado.vendaDoContratado !== null,
+              },
+            }),
       });
       if (!resposta.ok) {
         if (confirmado !== null) {
@@ -176,12 +200,19 @@ export function CancelarEstaData({ evento }: CancelarEstaDataProps) {
     }
   }
 
+  const vendaNaConfirmacao = perdasEmConfirmacao?.vendaDoContratado ?? null;
   const corpo =
     perdasEmConfirmacao === null
       ? ""
-      : ehTurma
-        ? corpoConfirmarCancelarTurma(perdasEmConfirmacao.presencas)
-        : corpoConfirmarCancelarOficina(perdasEmConfirmacao.inscricoesAReceber, perdasEmConfirmacao.presencas);
+      : vendaNaConfirmacao !== null
+        ? fraseVendaContinuaAoCancelar(
+            vendaNaConfirmacao.numero,
+            vendaNaConfirmacao.parcelasEmAberto,
+            formatarReais(vendaNaConfirmacao.emAbertoCentavos),
+          )
+        : ehTurma
+          ? corpoConfirmarCancelarTurma(perdasEmConfirmacao.presencas)
+          : corpoConfirmarCancelarOficina(perdasEmConfirmacao.inscricoesAReceber, perdasEmConfirmacao.presencas);
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -229,10 +260,24 @@ export function CancelarEstaData({ evento }: CancelarEstaDataProps) {
         <AlertDialogContent data-testid="confirmar-cancelar-data" className="max-h-[85svh] overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle className="[overflow-wrap:anywhere]">
-              {tituloConfirmarCancelarData(diaDaSemanaPorExtenso(evento.data), diaMes)}
+              {evento.tipo === "contratado"
+                ? tituloConfirmarCancelarContratado(diaDaSemanaPorExtenso(evento.data), diaMes)
+                : tituloConfirmarCancelarData(diaDaSemanaPorExtenso(evento.data), diaMes)}
             </AlertDialogTitle>
-            <AlertDialogDescription className="[overflow-wrap:anywhere]">{corpo}</AlertDialogDescription>
+            <AlertDialogDescription className="[overflow-wrap:anywhere]" data-testid="confirmar-cancelar-data-corpo">
+              {corpo}
+            </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {vendaNaConfirmacao !== null ? (
+            <Link
+              href={rotaDeGestao(`/financeiro?aba=caixa&documentoId=${vendaNaConfirmacao.documentoId}`)}
+              data-testid="confirmar-cancelar-data-abrir-venda"
+              className="text-apoio text-acento inline-flex min-h-[44px] items-center self-start rounded-md font-semibold underline underline-offset-4 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
+            >
+              {rotuloAbrirVendaCurto(vendaNaConfirmacao.numero)}
+            </Link>
+          ) : null}
 
           {mudou ? (
             <p data-testid="confirmar-cancelar-data-mudou" role="status" className="text-apoio text-tinta">

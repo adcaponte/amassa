@@ -12,6 +12,7 @@ import {
   correcoesDeDocumento,
   documentoLinhas,
   documentos,
+  eventos,
   fichaTecnica,
   inscricoes,
   itensCatalogo,
@@ -567,6 +568,10 @@ async function origensDaAgendaEDasQueimas(
     )
     .unionAll(
       consulta.select(deOnde(usosLivres.documentoId, "agenda")).from(usosLivres).where(inArray(usosLivres.documentoId, lista)),
+    )
+    // Quick 261211-guo (DP-10): a venda do evento contratado é origem Agenda.
+    .unionAll(
+      consulta.select(deOnde(eventos.documentoId, "agenda")).from(eventos).where(inArray(eventos.documentoId, lista)),
     )
     .unionAll(
       consulta.select(deOnde(queimaVendas.documentoId, "queimas")).from(queimaVendas).where(inArray(queimaVendas.documentoId, lista)),

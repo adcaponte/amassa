@@ -26,6 +26,7 @@ import {
   esquemaEncerrarUsoLivre,
   esquemaFecharDia,
   esquemaLancarAvulsa,
+  esquemaLancarContratado,
   esquemaLancarTurma,
   esquemaMarcarChegada,
   esquemaReservarUsoLivre,
@@ -482,5 +483,131 @@ describe("esquemaLancarAvulsa — ficha e tema", () => {
     expect(esquemaLancarAvulsa.safeParse({ ...AVULSA_VALIDA, tema: " Inverno na janela " }).data?.tema).toBe(
       "Inverno na janela",
     );
+  });
+});
+
+// Quick 261211-guo (D-05, D-06): o evento contratado — do navegador, só o total e em quantas vezes.
+describe("esquemaLancarContratado", () => {
+  const CLIENTE = "0b1c2d3e-4f50-4617-8a9b-0c1d2e3f4a5b";
+  const CONTRATADO_VALIDO = {
+    titulo: "  [teste] Aniversário da Lia ",
+    data: "2026-12-21",
+    inicio: "14:00",
+    fim: "17:00",
+    clienteId: CLIENTE,
+    convidados: "12",
+    local: "cliente",
+    endereco: "  Rua das Flores, 10 ",
+    fichaId: null,
+    tema: "Fundo do mar",
+    valor: "940,00",
+    vezes: "3",
+  };
+
+  it("aceita o contratado válido: aparado, convidados e vezes inteiros, valor em centavos", () => {
+    const resultado = esquemaLancarContratado.safeParse(CONTRATADO_VALIDO);
+    expect(resultado.success).toBe(true);
+    expect(resultado.data).toEqual({
+      titulo: "[teste] Aniversário da Lia",
+      data: "2026-12-21",
+      inicio: "14:00",
+      fim: "17:00",
+      clienteId: CLIENTE,
+      convidados: 12,
+      local: "cliente",
+      endereco: "Rua das Flores, 10",
+      fichaId: null,
+      tema: "Fundo do mar",
+      valorCentavos: 94000,
+      vezes: 3,
+    });
+  });
+
+  it("título vazio ou com 121 caracteres é recusado", () => {
+    expect(frasesPorCampo(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, titulo: " " })).titulo).toBe(
+      "Dê um título ao evento (até 120 letras).",
+    );
+    expect(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, titulo: "a".repeat(121) }).success).toBe(false);
+  });
+
+  it("fim antes do começo: a frase embaixo do fim", () => {
+    const campos = frasesPorCampo(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, fim: "13:00" }));
+    expect(campos.fim).toBe(FRASE_FIM_ANTES_DO_COMECO);
+  });
+
+  it("sem cliente: “Escolha o cliente”", () => {
+    const campos = frasesPorCampo(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, clienteId: "" }));
+    expect(campos.clienteId).toMatch(/^Escolha o cliente/);
+  });
+
+  it("convidados de 1 a 999", () => {
+    for (const convidados of ["0", "1000", "2,5", ""]) {
+      const campos = frasesPorCampo(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, convidados }));
+      expect(campos.convidados, `convidados "${convidados}"`).toBe("Os convidados são um número inteiro de 1 a 999.");
+    }
+    expect(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, convidados: "999" }).data?.convidados).toBe(999);
+  });
+
+  it("local só atelie ou cliente; com atelie o endereço é descartado", () => {
+    expect(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, local: "casa" }).success).toBe(false);
+    expect(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, local: "atelie" }).data?.endereco).toBeNull();
+  });
+
+  it("endereço vazio vira nulo; 201 caracteres é recusado", () => {
+    expect(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, endereco: "   " }).data?.endereco).toBeNull();
+    const campos = frasesPorCampo(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, endereco: "a".repeat(201) }));
+    expect(campos.endereco).toBe("O endereço passa de 200 letras — encurte.");
+  });
+
+  it("valor zero, vazio ou ilegível: “Informe o valor do evento”", () => {
+    for (const valor of ["0", "", "cem", "-5"]) {
+      const campos = frasesPorCampo(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, valor }));
+      expect(campos.valor, `valor "${valor}"`).toMatch(/^Informe o valor do evento/);
+    }
+  });
+
+  it("vezes inteiro de 1 a 12", () => {
+    for (const vezes of ["0", "13", "2,5", "x"]) {
+      expect(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, vezes }).success, `vezes "${vezes}"`).toBe(false);
+    }
+    expect(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, vezes: 12 }).data?.vezes).toBe(12);
+    expect(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, vezes: "1" }).data?.vezes).toBe(1);
+  });
+
+  it("ficha uuid opcional e tema como na aula", () => {
+    const id = "6f1c2b9e-0d4a-4c8e-9b1a-2f3d4e5a6b7c";
+    expect(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, fichaId: id }).data?.fichaId).toBe(id);
+    expect(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, tema: "  " }).data?.tema).toBeNull();
+    expect(esquemaLancarContratado.safeParse({ ...CONTRATADO_VALIDO, tema: "a".repeat(81) }).success).toBe(false);
+  });
+});
+
+describe("esquemaCancelarData — a venda do contratado (quick 261211-guo, DP-09)", () => {
+  const EVENTO = "0b1c2d3e-4f50-4617-8a9b-0c1d2e3f4a5b";
+
+  it("continua aceitando o confirmado de antes (sem o sinal da venda)", () => {
+    const resultado = esquemaCancelarData.safeParse({
+      eventoId: EVENTO,
+      cancelada: true,
+      confirmado: { presencas: 2, inscricoesAReceber: 1 },
+    });
+    expect(resultado.success).toBe(true);
+    expect(resultado.data?.confirmado?.vendaVista).toBeUndefined();
+  });
+
+  it("aceita a confirmação de que a venda do contratado foi vista", () => {
+    const resultado = esquemaCancelarData.safeParse({
+      eventoId: EVENTO,
+      cancelada: true,
+      confirmado: { presencas: 0, inscricoesAReceber: 0, vendaVista: true },
+    });
+    expect(resultado.data?.confirmado?.vendaVista).toBe(true);
+    expect(
+      esquemaCancelarData.safeParse({
+        eventoId: EVENTO,
+        cancelada: true,
+        confirmado: { presencas: 0, inscricoesAReceber: 0, vendaVista: "sim" },
+      }).success,
+    ).toBe(false);
   });
 });

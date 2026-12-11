@@ -57,7 +57,18 @@ import {
   FRASE_FALHA_AO_DISPENSAR,
   FRASE_MOTIVO_DISPENSA_LONGO,
 } from "./textos";
-import { FRASE_FICHA_INDISPONIVEL, FRASE_TEMA_LONGO } from "./textos-fichas";
+import {
+  FRASE_CONVIDADOS,
+  FRASE_ENDERECO_LONGO,
+  FRASE_ESCOLHA_O_CLIENTE,
+  FRASE_FICHA_INDISPONIVEL,
+  FRASE_LOCAL_DO_EVENTO,
+  FRASE_TEMA_LONGO,
+  FRASE_TITULO_DO_CONTRATADO,
+  FRASE_VALOR_DO_EVENTO,
+  FRASE_VEZES_FORA_DA_FAIXA,
+  MAXIMO_DE_VEZES_DO_CONTRATADO,
+} from "./textos-fichas";
 
 // "Veio" / "Faltou" / desmarcar: o id da inscrição e o estado DESEJADO (Pattern 2) — nunca
 // "inverter". `null` é desmarcar.
@@ -153,6 +164,76 @@ export const esquemaLancarAvulsa = z
 
 export type LancarAvulsaValidado = z.infer<typeof esquemaLancarAvulsa>;
 
+// Quick 261211-guo (D-05, D-06): "Lançar evento" — o evento contratado. Do navegador chegam o cliente, os
+// convidados, onde, o horário, a ficha (opcional), o tema, o VALOR TOTAL e em quantas vezes — nunca datas nem
+// valores de parcela, nem a cópia da ficha: o servidor recalcula (`planejarCobrancaDoContratado` +
+// `conferirParcelas`, T-guo-02). Com local no ateliê, o endereço digitado é descartado.
+export const LOCAIS_DO_EVENTO = ["atelie", "cliente"] as const;
+
+const valorDoEvento = z.string({ error: FRASE_VALOR_DO_EVENTO }).transform((texto, contexto) => {
+  const convertido = converterReaisParaCentavos(texto);
+  if (!convertido.ok || convertido.centavos === null || convertido.centavos <= 0) {
+    contexto.addIssue({ code: "custom", message: FRASE_VALOR_DO_EVENTO });
+    return z.NEVER;
+  }
+  return convertido.centavos;
+});
+
+export const esquemaLancarContratado = z
+  .object({
+    titulo: textoCurto(FRASE_TITULO_DO_CONTRATADO, FRASE_TITULO_DO_CONTRATADO),
+    data: dataCivil,
+    inicio: horaDoCampo,
+    fim: horaDoCampo,
+    clienteId: z.uuid({ error: FRASE_ESCOLHA_O_CLIENTE }),
+    convidados: z
+      .union([z.string(), z.number()], { error: FRASE_CONVIDADOS })
+      .transform((valor, contexto) => {
+        const texto = String(valor).trim();
+        if (!/^\d{1,3}$/.test(texto) || Number(texto) < 1) {
+          contexto.addIssue({ code: "custom", message: FRASE_CONVIDADOS });
+          return z.NEVER;
+        }
+        return Number(texto);
+      }),
+    local: z.enum(LOCAIS_DO_EVENTO, { error: FRASE_LOCAL_DO_EVENTO }),
+    endereco: z
+      .string({ error: FRASE_ENDERECO_LONGO })
+      .nullish()
+      .transform((texto) => {
+        const aparado = (texto ?? "").normalize("NFC").trim();
+        return aparado === "" ? null : aparado;
+      })
+      .refine((texto) => texto === null || [...texto].length <= 200, { error: FRASE_ENDERECO_LONGO }),
+    fichaId: fichaDoCampo,
+    tema: temaDoCampo,
+    valor: valorDoEvento,
+    vezes: z
+      .union([z.string(), z.number()], { error: FRASE_VEZES_FORA_DA_FAIXA })
+      .transform((valor, contexto) => {
+        const texto = String(valor).trim();
+        const numero = Number(texto);
+        if (!/^\d{1,2}$/.test(texto) || numero < 1 || numero > MAXIMO_DE_VEZES_DO_CONTRATADO) {
+          contexto.addIssue({ code: "custom", message: FRASE_VEZES_FORA_DA_FAIXA });
+          return z.NEVER;
+        }
+        return numero;
+      }),
+  })
+  .superRefine((dados, contexto) => {
+    const legiveis = FORMATO_HORA_DO_CAMPO.test(dados.inicio) && FORMATO_HORA_DO_CAMPO.test(dados.fim);
+    if (legiveis && minutosDe(dados.fim) <= minutosDe(dados.inicio)) {
+      contexto.addIssue({ code: "custom", path: ["fim"], message: FRASE_FIM_ANTES_DO_COMECO });
+    }
+  })
+  .transform(({ valor, endereco, ...resto }) => ({
+    ...resto,
+    endereco: resto.local === "cliente" ? endereco : null,
+    valorCentavos: valor,
+  }));
+
+export type LancarContratadoValidado = z.infer<typeof esquemaLancarContratado>;
+
 // "Fechar o dia" — o motivo é o título do fechado (privado: o site nunca o seleciona).
 export const esquemaFecharDia = z.object({
   data: dataCivil,
@@ -195,6 +276,8 @@ export const esquemaCancelarData = z.object({
     .object({
       presencas: contagemVista(FRASE_FALHA_AO_CANCELAR),
       inscricoesAReceber: contagemVista(FRASE_FALHA_AO_CANCELAR),
+      // Quick 261211-guo (DP-09): a confirmação mostrou que a venda do contratado continua no Financeiro.
+      vendaVista: z.boolean({ error: FRASE_FALHA_AO_CANCELAR }).optional(),
     })
     .optional(),
 });

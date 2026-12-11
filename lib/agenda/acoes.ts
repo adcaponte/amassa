@@ -6,6 +6,7 @@
 //   acoes-turmas.ts    "use server" — lançar, editar, mais semanas, desativar, entrar e sair da turma
 //   acoes-uso-livre.ts "use server" — reservar, chegada, cancelar, encerrar, material do uso
 //   acoes-cobranca.ts  "use server" — receber agora, mensalidades em lote, dispensa
+//   acoes-contratados.ts "use server" — o evento contratado com a venda parcelada (quick 261211-guo)
 //   acoes-comum.ts     sem diretiva, PURO — os tipos de resultado e os auxiliares de validação
 //   (mais um auxiliar de servidor sem diretiva — revalidar as telas —, que este índice NUNCA reexporta)
 //
@@ -66,3 +67,5 @@ export {
   definirDispensa,
 } from "./acoes-cobranca";
 export type { RecebidoAgora, LoteLancado, DispensaDefinida } from "./acoes-cobranca";
+export { lancarContratado } from "./acoes-contratados";
+export type { ContratadoLancado } from "./acoes-contratados";

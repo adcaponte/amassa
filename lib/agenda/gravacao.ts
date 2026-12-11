@@ -188,7 +188,20 @@ export async function eventoDaInscricao(tx: TransacaoDoBanco, inscricaoId: strin
 // protótipo 352) e as inscrições cobradas que ainda estão em "A receber" (cobrar, não dispensadas,
 // sem venda ATIVA — venda cancelada devolve o item a "A receber", D-08). Venda e movimentação já
 // geradas nunca se apagam (AGE-20): quem já pagou continua no Financeiro.
-export type PerdasAoCancelar = { presencas: number; inscricoesAReceber: number };
+// Quick 261211-guo (D-10, DP-09): no evento contratado, a venda ATIVA ligada — cancelar o evento nunca cancela a
+// venda (AGE-20), e por isso a confirmação SEMPRE aparece e diz o que fica em aberto no Financeiro.
+export type VendaDoContratadoAoCancelar = {
+  documentoId: string;
+  numero: number;
+  parcelasEmAberto: number;
+  emAbertoCentavos: number;
+};
+
+export type PerdasAoCancelar = {
+  presencas: number;
+  inscricoesAReceber: number;
+  vendaDoContratado: VendaDoContratadoAoCancelar | null;
+};
 
 type LeitorDoBanco = Pick<typeof db, "select"> | Pick<TransacaoDoBanco, "select">;
 
@@ -212,14 +225,36 @@ export async function contarPerdasAoCancelar(
         or(isNull(inscricoes.documentoId), isNotNull(documentos.canceladoEm)),
       ),
     );
+  // A venda do contratado (`eventos.documento_id`), só se não foi cancelada no Financeiro — LIDA, nunca travada
+  // (a Agenda nunca trava um documento existente; ver a ordem global de travas no topo).
+  const [venda] = await (leitor as Pick<TransacaoDoBanco, "select">)
+    .select({
+      documentoId: documentos.id,
+      numero: documentos.numero,
+      parcelasEmAberto: sql<number>`count(${parcelas.id}) filter (where ${parcelas.pagoEm} is null)`,
+      emAbertoCentavos: sql<number>`coalesce(sum(${parcelas.valorCentavos}) filter (where ${parcelas.pagoEm} is null), 0)`,
+    })
+    .from(eventos)
+    .innerJoin(documentos, eq(documentos.id, eventos.documentoId))
+    .leftJoin(parcelas, eq(parcelas.documentoId, documentos.id))
+    .where(and(eq(eventos.id, eventoId), isNull(documentos.canceladoEm)))
+    .groupBy(documentos.id, documentos.numero);
   return {
     presencas: Number(presencas?.total ?? 0),
     inscricoesAReceber: Number(aReceber?.total ?? 0),
+    vendaDoContratado: venda
+      ? {
+          documentoId: venda.documentoId,
+          numero: venda.numero,
+          parcelasEmAberto: Number(venda.parcelasEmAberto),
+          emAbertoCentavos: Number(venda.emAbertoCentavos),
+        }
+      : null,
   };
 }
 
 export function temPerdas(perdas: PerdasAoCancelar): boolean {
-  return perdas.presencas > 0 || perdas.inscricoesAReceber > 0;
+  return perdas.presencas > 0 || perdas.inscricoesAReceber > 0 || perdas.vendaDoContratado !== null;
 }
 
 // A venda ligada a uma inscrição, como a Agenda a enxerga (D-08): o número e se o Caixa a cancelou.

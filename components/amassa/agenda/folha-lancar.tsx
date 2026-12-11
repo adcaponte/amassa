@@ -6,13 +6,40 @@ import { AlertTriangle, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { diaDaUrl, lancarDaUrl } from "@/lib/agenda/abas";
-import { conferirDiaParaLancar, fecharDia, lancarAvulsa, lancarTurma, reservarUsoLivre } from "@/lib/agenda/acoes";
+import {
+  conferirDiaParaLancar,
+  fecharDia,
+  lancarAvulsa,
+  lancarContratado,
+  lancarTurma,
+  reservarUsoLivre,
+} from "@/lib/agenda/acoes";
 import type { DiaParaLancar } from "@/lib/agenda/consultas";
-import { esquemaFecharDia, esquemaLancarAvulsa, esquemaLancarTurma, esquemaReservarUsoLivre } from "@/lib/agenda/esquemas";
-import { fichaServeParaAula, type FichaResumida } from "@/lib/agenda/evento-pela-ficha";
+import {
+  esquemaFecharDia,
+  esquemaLancarAvulsa,
+  esquemaLancarContratado,
+  esquemaLancarTurma,
+  esquemaReservarUsoLivre,
+} from "@/lib/agenda/esquemas";
+import {
+  fichaServeParaAula,
+  fichaServeParaContratado,
+  planejarCobrancaDoContratado,
+  valorSugeridoDoContratado,
+  type CobrancaDoContratado,
+  type FichaResumida,
+} from "@/lib/agenda/evento-pela-ficha";
 import type { PessoaDoSeletor } from "@/lib/agenda/seletor";
-import { FRASE_NENHUMA_FICHA_DE_AULA } from "@/lib/agenda/textos-fichas";
-import { centavosParaCampo } from "@/lib/financeiro/dinheiro";
+import {
+  DICA_TIPO_CONTRATADO,
+  FRASE_NENHUMA_FICHA_DE_AULA,
+  ROTULO_EVENTO_CONTRATADO,
+  ROTULO_LANCANDO_EVENTO,
+  ROTULO_LANCAR_EVENTO,
+  toastContratadoLancado,
+} from "@/lib/agenda/textos-fichas";
+import { centavosParaCampo, converterReaisParaCentavos } from "@/lib/financeiro/dinheiro";
 import {
   ARIA_O_QUE_LANCAR,
   avisoDiaComLancamentos,
@@ -60,7 +87,7 @@ import {
   VENCIMENTO_PADRAO,
 } from "@/lib/agenda/textos";
 import { datasDaTurma, datasEmDiaFechado, diaDaSemanaDe, SEMANAS_MAXIMAS } from "@/lib/agenda/turma";
-import { formatarReais } from "@/lib/financeiro/formato";
+import { formatarReais, hojeEmBrasilia } from "@/lib/financeiro/formato";
 import { formatarDiaMes } from "@/lib/producao/calendario";
 import { rotaDeGestao } from "@/lib/rotas/gestao";
 import { cn } from "@/lib/utils";
@@ -71,6 +98,7 @@ import { Input } from "@/components/ui/input";
 import { irParaSemNavegar } from "@/components/amassa/abertura/url-sem-navegar";
 import { Folha, FolhaCorpo, FolhaRodape } from "@/components/amassa/folha";
 
+import { CamposContratado, type LocalDoEvento, type ModoDeCobranca } from "./campos-contratado";
 import { CamposFichaDaAula } from "./campos-ficha-da-aula";
 import { CamposTurma, type CampoControlado } from "./campos-turma";
 import { CamposUsoLivre } from "./campos-uso-livre";
@@ -78,12 +106,18 @@ import { enderecoDaAgendaCom } from "./url-da-agenda";
 
 // Os tipos que a folha lança, na ordem herdada do protótipo (05-UI-SPEC.md: "Turma fixa" · "Aula ou
 // oficina avulsa" · "Uso livre" · "Fechado / bloqueio") — cada um com o formulário inteiro.
-export type TipoDeLancamento = "turma" | "avulsa" | "uso_livre" | "fechado";
+export type TipoDeLancamento = "turma" | "avulsa" | "uso_livre" | "contratado" | "fechado";
+
+// O contratado começa com 10 convidados (sem ficha) e, parcelado, em 2 vezes.
+const CONVIDADOS_PADRAO = "10";
+const VEZES_PADRAO = "2";
 
 const TIPOS: readonly { valor: TipoDeLancamento; rotulo: string }[] = [
   { valor: "turma", rotulo: ROTULO_TURMA_FIXA },
   { valor: "avulsa", rotulo: ROTULO_AULA_AVULSA },
   { valor: "uso_livre", rotulo: ROTULO_USO_LIVRE },
+  // Quick 261211-guo (D-04): o evento contratado — aniversário, empresa.
+  { valor: "contratado", rotulo: ROTULO_EVENTO_CONTRATADO },
   { valor: "fechado", rotulo: ROTULO_FECHADO_BLOQUEIO },
 ];
 
@@ -91,6 +125,7 @@ const ROTULO_DE_GRAVAR: Record<TipoDeLancamento, { parado: string; gravando: str
   turma: { parado: ROTULO_LANCAR_TURMA, gravando: ROTULO_LANCANDO },
   avulsa: { parado: ROTULO_LANCAR_AULA, gravando: ROTULO_LANCANDO },
   uso_livre: { parado: ROTULO_RESERVAR_USO_LIVRE, gravando: ROTULO_RESERVANDO },
+  contratado: { parado: ROTULO_LANCAR_EVENTO, gravando: ROTULO_LANCANDO_EVENTO },
   fechado: { parado: ROTULO_FECHAR_O_DIA, gravando: ROTULO_FECHANDO },
 };
 
@@ -111,13 +146,32 @@ type Campo =
   | "clienteId"
   | "chegadaPrevista"
   | "horasPrevistas"
-  | "pessoas";
+  | "pessoas"
+  | "convidados"
+  | "local"
+  | "endereco"
+  | "valor"
+  | "vezes";
 
 // A ordem em que o foco procura o primeiro erro — a ordem dos campos na tela.
 const ORDEM_DOS_CAMPOS: Record<TipoDeLancamento, readonly Campo[]> = {
   turma: ["titulo", "diaSemana", "data", "inicio", "fim", "vagas", "mensalidade", "semanas", "diaVencimento"],
   avulsa: ["fichaId", "tema", "titulo", "data", "inicio", "fim", "vagas", "preco"],
   uso_livre: ["clienteId", "data", "chegadaPrevista", "horasPrevistas", "pessoas"],
+  contratado: [
+    "fichaId",
+    "clienteId",
+    "titulo",
+    "tema",
+    "data",
+    "inicio",
+    "fim",
+    "convidados",
+    "local",
+    "endereco",
+    "valor",
+    "vezes",
+  ],
   fechado: ["data", "motivo"],
 };
 
@@ -258,6 +312,17 @@ function FormularioLancar({
   const [chegadaPrevista, setChegadaPrevista] = useState("");
   const [horasPrevistas, setHorasPrevistas] = useState(HORAS_PREVISTAS_PADRAO);
   const [pessoas, setPessoas] = useState(PESSOAS_PADRAO);
+  // Só do evento contratado (quick 261211-guo): a ficha dele (separada da da aula), o cliente, os convidados,
+  // onde, o valor (sugerido pela ficha até ser editado) e a cobrança.
+  const [fichaDoContratado, setFichaDoContratado] = useState<FichaResumida | null>(null);
+  const [clienteDoEvento, setClienteDoEvento] = useState<PessoaDoSeletor | null>(null);
+  const [convidados, setConvidados] = useState(CONVIDADOS_PADRAO);
+  const [local, setLocal] = useState<LocalDoEvento>("atelie");
+  const [endereco, setEndereco] = useState("");
+  const [valorDigitado, setValorDigitado] = useState("");
+  const [valorEditado, setValorEditado] = useState(false);
+  const [cobranca, setCobranca] = useState<ModoDeCobranca>("uma");
+  const [vezes, setVezes] = useState(VEZES_PADRAO);
 
   const [erros, setErros] = useState<Partial<Record<Campo, string>>>({});
   const [erroGeral, setErroGeral] = useState<string | null>(null);
@@ -371,6 +436,10 @@ function FormularioLancar({
     }
     setErroGeral(null);
 
+    if (tipo === "contratado") {
+      await gravarContratado();
+      return;
+    }
     const entrada =
       tipo === "turma"
         ? {
@@ -464,6 +533,58 @@ function FormularioLancar({
     }
   }
 
+  // O evento contratado tem o seu próprio caminho: o resultado traz a venda (o toast diz o número dela).
+  async function gravarContratado() {
+    const entrada = {
+      titulo,
+      data,
+      inicio,
+      fim,
+      clienteId: clienteDoEvento?.id ?? "",
+      convidados,
+      local,
+      endereco,
+      fichaId: fichaDoContratado?.id ?? null,
+      tema,
+      valor: valorDoContratado,
+      vezes: cobranca === "uma" ? "1" : vezes,
+    };
+    const conferido = esquemaLancarContratado.safeParse(entrada);
+    if (!conferido.success) {
+      mostrarErros(errosDoEsquema(conferido.error.issues));
+      return;
+    }
+    setErros({});
+    emVoo.current = true;
+    setEnviando(true);
+    chaveDeEnvio.current ??= novaChaveDeEnvio();
+    try {
+      const resposta = await lancarContratado({ ...entrada, chaveDeEnvio: chaveDeEnvio.current });
+      if (!resposta.ok) {
+        const porCampo = errosDoEsquema(
+          Object.entries(resposta.campos ?? {}).map(([campo, message]) => ({ path: [campo], message })),
+        );
+        if (Object.keys(porCampo).length > 0) {
+          mostrarErros(porCampo);
+        } else {
+          setErroGeral(resposta.erro);
+        }
+        emVoo.current = false;
+        setEnviando(false);
+        return;
+      }
+      chaveDeEnvio.current = null;
+      toast.success(toastContratadoLancado(resposta.dados.numero));
+      window.history.replaceState(null, "", enderecoDaAgendaCom({ lancar: null, dia: null }));
+      router.push(rotaDeGestao(`/agenda?semana=${resposta.dados.data}`), { scroll: false });
+    } catch (falha) {
+      console.error("Falha ao lançar o evento contratado:", falha);
+      setErroGeral(FRASE_SEM_RESPOSTA_AO_LANCAR);
+      emVoo.current = false;
+      setEnviando(false);
+    }
+  }
+
   // O que `CamposTurma` recebe de cada campo: o valor e o erro DAQUI (o estado é da folha).
   function controlado(
     campo: Campo,
@@ -525,6 +646,49 @@ function FormularioLancar({
       setPreco(centavosParaCampo(ficha.preco.precoPessoaCentavos));
     }
     for (const campo of ["titulo", "vagas", "preco"] as const) {
+      limparErro(campo);
+    }
+  }
+
+  // O contratado (D-05): as fichas de aniversário e de evento contratado; o valor vem da ficha para os
+  // convidados de agora enquanto ninguém o editou — editar à mão vence e a dica "pela ficha" aparece.
+  const fichasDoContratado = fichas === null ? null : fichas.filter(fichaServeParaContratado);
+  const convidadosAgora = /^\d{1,3}$/.test(convidados.trim()) ? Number(convidados.trim()) : null;
+  const valorPelaFichaCentavos =
+    fichaDoContratado === null || convidadosAgora === null || convidadosAgora < 1
+      ? null
+      : valorSugeridoDoContratado(fichaDoContratado.preco, convidadosAgora);
+  const valorDoContratado =
+    !valorEditado && valorPelaFichaCentavos !== null ? centavosParaCampo(valorPelaFichaCentavos) : valorDigitado;
+  const valorConvertido = converterReaisParaCentavos(valorDoContratado);
+  const valorEmCentavos = valorConvertido.ok ? valorConvertido.centavos : null;
+  const vezesAgora = cobranca === "uma" ? 1 : /^\d{1,2}$/.test(vezes.trim()) ? Number(vezes.trim()) : null;
+  // A prévia usa a MESMA regra pura do servidor — o servidor recalcula de qualquer jeito (T-guo-02).
+  const previaDasParcelas: CobrancaDoContratado | null =
+    tipo !== "contratado" ||
+    valorEmCentavos === null ||
+    valorEmCentavos <= 0 ||
+    vezesAgora === null ||
+    !esquemaFecharDia.shape.data.safeParse(data).success
+      ? null
+      : planejarCobrancaDoContratado({
+          totalCentavos: valorEmCentavos,
+          dataDoEvento: data,
+          hoje: hojeEmBrasilia(new Date()),
+          vezes: vezesAgora,
+        });
+
+  function escolherFichaDoContratado(ficha: FichaResumida | null) {
+    setFichaDoContratado(ficha);
+    limparErro("fichaId");
+    // Trocar de ficha volta a sugerir o valor dela.
+    setValorEditado(false);
+    if (ficha === null) {
+      return;
+    }
+    setTitulo(ficha.nome);
+    setConvidados(String(ficha.vagas));
+    for (const campo of ["titulo", "convidados", "valor"] as const) {
       limparErro(campo);
     }
   }
@@ -673,6 +837,65 @@ function FormularioLancar({
                 chegadaPrevista={controlado("chegadaPrevista", chegadaPrevista, setChegadaPrevista)}
                 horasPrevistas={controlado("horasPrevistas", horasPrevistas, setHorasPrevistas)}
                 pessoas={controlado("pessoas", pessoas, setPessoas)}
+              />
+            ) : tipo === "contratado" ? (
+              <CamposContratado
+                ficha={{
+                  fichas: fichasDoContratado,
+                  fichaId: fichaDoContratado?.id ?? "",
+                  aoEscolher: escolherFichaDoContratado,
+                  erro: erros.fichaId,
+                  registrar: registrar("fichaId"),
+                }}
+                cliente={{
+                  nomeEscolhido: clienteDoEvento?.nome ?? "",
+                  erro: erros.clienteId,
+                  registrar: registrar("clienteId"),
+                  aoEscolher: (escolhida) => {
+                    setClienteDoEvento(escolhida);
+                    limparErro("clienteId");
+                  },
+                  aoDigitar: () => setClienteDoEvento(null),
+                }}
+                titulo={controlado("titulo", titulo, setTitulo)}
+                tema={controlado("tema", tema, setTema)}
+                data={controlado("data", data, setData, ["vezes"])}
+                inicio={controlado("inicio", inicio, setInicio, ["fim"])}
+                fim={controlado("fim", fim, setFim, ["inicio"])}
+                convidados={controlado("convidados", convidados, setConvidados)}
+                local={{
+                  valor: local,
+                  aoMudar: (novo) => {
+                    setLocal(novo);
+                    limparErro("local");
+                    limparErro("endereco");
+                  },
+                  erro: erros.local,
+                  registrar: registrar("local"),
+                }}
+                endereco={controlado("endereco", endereco, setEndereco)}
+                valor={controlado(
+                  "valor",
+                  valorDoContratado,
+                  (novo) => {
+                    setValorDigitado(novo);
+                    setValorEditado(true);
+                  },
+                  ["vezes"],
+                )}
+                valorPelaFichaCentavos={valorPelaFichaCentavos}
+                valorDiferenteDaFicha={
+                  valorPelaFichaCentavos !== null && valorEmCentavos !== valorPelaFichaCentavos
+                }
+                cobranca={{
+                  valor: cobranca,
+                  aoMudar: (novo) => {
+                    setCobranca(novo);
+                    limparErro("vezes");
+                  },
+                }}
+                vezes={controlado("vezes", vezes, setVezes)}
+                previa={previaDasParcelas}
               />
             ) : tipo === "avulsa" ? (
               <div className="flex flex-wrap gap-4">
@@ -856,7 +1079,9 @@ function FormularioLancar({
                 ? DICA_TIPO_TURMA
                 : tipo === "avulsa"
                   ? DICA_TIPO_AULA
-                  : tipo === "uso_livre"
+                  : tipo === "contratado"
+                    ? DICA_TIPO_CONTRATADO
+                    : tipo === "uso_livre"
                     ? precoDaHoraCentavos === null
                       ? DICA_TIPO_USO_LIVRE_SEM_PRECO
                       : dicaTipoUsoLivre(formatarReais(precoDaHoraCentavos))

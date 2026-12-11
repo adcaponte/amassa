@@ -41,6 +41,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Folha, FolhaCorpo, FolhaRodape } from "@/components/amassa/folha";
 
 import { ColocarAlguem } from "./colocar-alguem";
+import { DetalheContratado } from "./detalhe-contratado";
 import { CancelarEstaData } from "./confirmar-cancelar-data";
 import { LinhaInscrito } from "./linha-inscrito";
 import { naoFecharComOSeletorAberto } from "./seletor-pessoa";
@@ -262,59 +263,69 @@ export function FolhaEvento({
                 </div>
               ) : null}
               <FichaETema evento={carregado} />
-              {/* "{n} de {vagas}": n conta TODAS as inscrições da data (alunos, reposições,
-                  experimentais, oficina — AGE-11); passar das vagas só avisa (UI-D16). */}
-              <h3
-                data-testid="quem-vem"
-                className="text-apoio text-tinta-media font-semibold tracking-[0.06em] uppercase"
-              >
-                {tituloQuemVem(carregado.inscricoes.length, carregado.vagas ?? 0)}
-              </h3>
-              {carregado.inscricoes.length === 0 ? (
-                <p
-                  data-testid="folha-evento-vazia"
-                  className="text-corpo text-tinta-fraca"
-                >
-                  {FRASE_NINGUEM_INSCRITO}
-                </p>
+              {/* Quick 261211-guo (D-09): o contratado não tem lista de inscritos nem "Colocar alguém" — no lugar,
+                  o cliente, os convidados, onde, o valor e as parcelas da venda. */}
+              {carregado.tipo === "contratado" ? (
+                carregado.contratado !== null ? (
+                  <DetalheContratado detalhe={carregado.contratado} hoje={hoje} />
+                ) : null
               ) : (
                 <>
-                  {/* D-05 / UI-D13: data DEPOIS de hoje — avisa e deixa. Uma vez por data, acima do
-                      "Veio · Faltou" de todos; o segmentado continua habilitado e nenhum toast novo. */}
-                  {!carregado.cancelado && dataAindaNaoChegou(carregado.data, hoje) ? (
-                    <div
-                      data-testid="presenca-aviso-futuro"
-                      role="status"
-                      className="bg-atencao-fundo text-atencao text-apoio flex items-start gap-2 rounded-md p-4"
+                  {/* "{n} de {vagas}": n conta TODAS as inscrições da data (alunos, reposições,
+                      experimentais, oficina — AGE-11); passar das vagas só avisa (UI-D16). */}
+                  <h3
+                    data-testid="quem-vem"
+                    className="text-apoio text-tinta-media font-semibold tracking-[0.06em] uppercase"
+                  >
+                    {tituloQuemVem(carregado.inscricoes.length, carregado.vagas ?? 0)}
+                  </h3>
+                  {carregado.inscricoes.length === 0 ? (
+                    <p
+                      data-testid="folha-evento-vazia"
+                      className="text-corpo text-tinta-fraca"
                     >
-                      <AlertTriangle
-                        aria-hidden="true"
-                        className="mt-0.5 size-4 shrink-0"
-                      />
-                      <span>{fraseDataAindaNaoChegou(diaCurto(carregado.data))}</span>
-                    </div>
+                      {FRASE_NINGUEM_INSCRITO}
+                    </p>
+                  ) : (
+                    <>
+                      {/* D-05 / UI-D13: data DEPOIS de hoje — avisa e deixa. Uma vez por data, acima do
+                          "Veio · Faltou" de todos; o segmentado continua habilitado e nenhum toast novo. */}
+                      {!carregado.cancelado && dataAindaNaoChegou(carregado.data, hoje) ? (
+                        <div
+                          data-testid="presenca-aviso-futuro"
+                          role="status"
+                          className="bg-atencao-fundo text-atencao text-apoio flex items-start gap-2 rounded-md p-4"
+                        >
+                          <AlertTriangle
+                            aria-hidden="true"
+                            className="mt-0.5 size-4 shrink-0"
+                          />
+                          <span>{fraseDataAindaNaoChegou(diaCurto(carregado.data))}</span>
+                        </div>
+                      ) : null}
+                      <ul className="flex flex-col" data-testid="folha-evento-lista">
+                        {carregado.inscricoes.map((inscrito) => (
+                          <LinhaInscrito
+                            key={inscrito.id}
+                            inscrito={inscrito}
+                            tipoDoEvento={carregado.tipo}
+                            somenteLeitura={carregado.cancelado}
+                          />
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  {/* "Colocar alguém" só em data não cancelada (UI E7·empty): na oficina (inscrição ou
+                      reposição) e na data de turma (reposição ou experimental — plano 08). */}
+                  {!carregado.cancelado &&
+                  (carregado.tipo === "avulsa" || carregado.tipo === "turma") ? (
+                    <ColocarAlguem key={carregado.id} evento={carregado} />
                   ) : null}
-                  <ul className="flex flex-col" data-testid="folha-evento-lista">
-                    {carregado.inscricoes.map((inscrito) => (
-                      <LinhaInscrito
-                        key={inscrito.id}
-                        inscrito={inscrito}
-                        tipoDoEvento={carregado.tipo}
-                        somenteLeitura={carregado.cancelado}
-                      />
-                    ))}
-                  </ul>
+                  <p className="text-apoio text-tinta-fraca">
+                    {carregado.tipo === "turma" ? DICA_FIM_TURMA : DICA_FIM_OFICINA}
+                  </p>
                 </>
               )}
-              {/* "Colocar alguém" só em data não cancelada (UI E7·empty): na oficina (inscrição ou
-                  reposição) e na data de turma (reposição ou experimental — plano 08). */}
-              {!carregado.cancelado &&
-              (carregado.tipo === "avulsa" || carregado.tipo === "turma") ? (
-                <ColocarAlguem key={carregado.id} evento={carregado} />
-              ) : null}
-              <p className="text-apoio text-tinta-fraca">
-                {carregado.tipo === "turma" ? DICA_FIM_TURMA : DICA_FIM_OFICINA}
-              </p>
             </>
           )}
         </FolhaCorpo>

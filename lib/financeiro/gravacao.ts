@@ -30,6 +30,7 @@ import {
   correcoesDeDocumento,
   documentoLinhas,
   documentos,
+  eventos,
   fornecedores,
   inscricoes,
   mensalidades,
@@ -579,13 +580,20 @@ export async function lancarCorrecaoNaTransacao(
     .from(usosLivres)
     .where(eq(usosLivres.documentoId, pedido.originalId))
     .limit(1);
+  // Quick 261211-guo (DP-10): a venda do EVENTO CONTRATADO também é origem Agenda — corrigi-la aqui criaria
+  // outra venda e o evento ficaria apontando para a cancelada.
+  const [contratado] = await tx
+    .select({ id: eventos.id })
+    .from(eventos)
+    .where(eq(eventos.documentoId, pedido.originalId))
+    .limit(1);
   const [queima] = await tx
     .select({ id: queimaVendas.documentoId })
     .from(queimaVendas)
     .where(eq(queimaVendas.documentoId, pedido.originalId))
     .limit(1);
   const origem = motivoSemCorrecao({
-    temAgenda: Boolean(inscricao || mensalidade || usoLivre),
+    temAgenda: Boolean(inscricao || mensalidade || usoLivre || contratado),
     temQueima: Boolean(queima),
     temOrcamento: Boolean(orcamento),
     temContaFixa: original.contaFixaId !== null,

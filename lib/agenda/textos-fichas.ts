@@ -360,3 +360,13 @@ export function fraseVendaContinuaAoCancelar(numero: number, parcelasEmAberto: n
 export function rotuloAbrirVendaCurto(numero: number): string {
   return `Abrir a venda nº ${numero}`;
 }
+export function tituloConfirmarCancelarContratado(diaDaSemana: string, diaMes: string): string {
+  return `Cancelar o evento de ${diaDaSemana}, ${diaMes}?`;
+}
+export const TOAST_CONTRATADO_CANCELADO =
+  "Evento cancelado. A venda continua no Financeiro — se o cliente não vai pagar, cancele a venda lá.";
+export const DICA_TIPO_CONTRATADO =
+  "Aniversário, empresa: aparece na Agenda e no Início, nunca no site. Errou? Cancele o evento e lance de novo.";
+export function toastContratadoLancado(numero: number): string {
+  return `Evento lançado. A venda nº ${numero} está no Financeiro com as parcelas em aberto.`;
+}

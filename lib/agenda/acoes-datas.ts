@@ -395,10 +395,13 @@ export async function cancelarData(entradaBruta: unknown): Promise<ResultadoDeAc
       // gravado e a tela recebe os números de agora — nunca um "sim" que apaga mais do que disse.
       const perdas = await contarPerdasAoCancelar(tx, evento.id);
       const vistas = dados.confirmado;
+      // DP-09 (quick 261211-guo): com venda ativa do contratado, a cobertura exige o sinal de que a pessoa VIU que a
+      // venda continua no Financeiro — o servidor recusa gravar sem ele, não só a tela.
       const cobertas =
         vistas !== undefined &&
         perdas.presencas <= vistas.presencas &&
-        perdas.inscricoesAReceber <= vistas.inscricoesAReceber;
+        perdas.inscricoesAReceber <= vistas.inscricoesAReceber &&
+        (perdas.vendaDoContratado === null || vistas.vendaVista === true);
       if (temPerdas(perdas) && !cobertas) {
         return { situacao: "confirmar", perdas };
       }
