@@ -220,6 +220,14 @@ describe("fotografia do histórico de db/migrations", () => {
       motivos: [],
     });
   });
+
+  // Quick 261211-0zn: CREATE TABLE, ADD CONSTRAINT, CREATE INDEX, gatilho (drop if exists + create) e grant.
+  it("a 0034_plano-das-pecas.sql é automática", () => {
+    expect(classificarSql(readFileSync(join(pasta, "0034_plano-das-pecas.sql"), "utf8"))).toEqual({
+      destrutiva: false,
+      motivos: [],
+    });
+  });
 });
 
 describe("migracoesPendentes (a regra do migrador do Drizzle)", () => {

@@ -1254,6 +1254,38 @@ export const ordemPecas = pgTable(
   ],
 );
 
+// Quick 261211-0zn (0034, esmaltação — entrega 2): o PLANO de uma peça da ordem — a peça dividida em
+// linhas, cada uma com a quantidade, a argila, o esmalte e se vai pintada. É uma camada POR CIMA de
+// `ordem_pecas`: quantidade, a mais, perdidas, destino e conclusão continuam lá, intocados. A regra
+// (as linhas somam pedido + a mais; a primeira fica com o resto) mora em `lib/producao/plano.ts` e é
+// conferida pela ação sob a trava da ordem. Peça sem linha = sem plano (como antes da 0034).
+// `posicao` só ordena — sem `unique`, para a ação renumerar sem truque de transação. O `id` é estável
+// de propósito: a entrega 3 pendura as fotos da combinação na linha. Linha do plano se apaga de verdade
+// (remover a linha na tela, com confirmação) — não é registro de dinheiro nem de estoque.
+export const ordemPecaLinhas = pgTable(
+  "ordem_peca_linhas",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    ordemPecaId: uuid("ordem_peca_id")
+      .notNull()
+      .references(() => ordemPecas.id),
+    posicao: integer("posicao").notNull(),
+    quantidade: integer("quantidade").notNull(),
+    argilaItemId: uuid("argila_item_id").references(() => itensCatalogo.id),
+    esmalteItemId: uuid("esmalte_item_id").references(() => itensCatalogo.id),
+    pintada: boolean("pintada").notNull().default(false),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    index("ordem_peca_linhas_peca_idx").on(tabela.ordemPecaId, tabela.posicao),
+    check("ordem_peca_linhas_posicao_nao_negativa", sql`${tabela.posicao} >= 0`),
+    check("ordem_peca_linhas_quantidade_faixa", sql`${tabela.quantidade} between 1 and 200000`),
+  ],
+);
+
 // Um orçamento (D-05/D-06/D-07/D-21/D-22). `sequencial` nasce de
 // `lib/orcamentos/numero.ts::proximoSequencialDeOrcamento`, dentro da MESMA transação que grava
 // esta linha — nunca de uma contagem lida antes (D-06). `snapshot`/`congeladoEm` gravam juntos,

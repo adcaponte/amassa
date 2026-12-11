@@ -77,6 +77,11 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // `itens_catalogo.codigo`/`tipo_material` e o caminho `comeca_no_biscoito`). O corpo é só
   // `{ status }` (e um `motivo` fixo no erro): nunca código, material ou nome de banco.
   "app/api/health/esmaltacao/route.ts",
+  // Decidida na quick 261211-0zn (11/12/2026): pública de propósito, no molde de
+  // `/api/health/esmaltacao` — prova de fora que o app publicado enxerga a migração 0034 (a tabela
+  // `ordem_peca_linhas`, o plano das peças). O corpo é só `{ status }` (e um `motivo` fixo no erro):
+  // nunca quantidade, material ou nome de banco.
+  "app/api/health/plano/route.ts",
   "app/api/auth/[...nextauth]/route.ts",
 ];
 

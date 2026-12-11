@@ -122,6 +122,10 @@ const TABELAS_ESPERADAS = [
   // TABELAS_DA_REMOCAO_ABERTURA. Os logins de sites que não são fornecedores (Início, "Informações e
   // logins"), sem senha; `amassa_app` mantém o delete — `conferirLoginsAvulsos` prova.
   "logins_avulsos",
+  // Quick 261211-0zn (11/12/2026; migração 0034_plano-das-pecas). Permanente; não entra em
+  // TABELAS_DA_REMOCAO_ABERTURA. O plano de cada peça da ordem (linhas com quantidade, argila, esmalte,
+  // pintada); `amassa_app` mantém o delete (remover linha) — `conferirPlanoDasPecas` prova.
+  "ordem_peca_linhas",
 ];
 
 // A MESMA lista de tabelas acima, numa constante própria para a verificação da remoção
@@ -7709,10 +7713,11 @@ async function provarRenomeacaoDoLoginEmBancoProprio() {
 // `scripts/migracoes-pendentes.mjs` contra o banco de PRODUÇÃO para saber o que está pendente e se algo apaga
 // dado. Esta prova roda a MESMA CLI, como processo filho, contra um banco próprio com a tabela de controle
 // do Drizzle semeada à mão (a DDL do migrador: `id serial`, `hash text not null`, `created_at bigint`):
-// (a) sem o schema `drizzle`, todas as pendentes (34 desde a 0033), destrutiva, e o schema continua sem
+// (a) sem o schema `drizzle`, todas as pendentes (35 desde a 0034), destrutiva, e o schema continua sem
 // existir — a CLI só LÊ; (b) parado na 0023 → destrutiva por causa da 0024 e da 0025; (c) parado na 0031 →
-// a 0032 e a 0033, automáticas; (c2) parado na 0032 → só a 0033 (quick 261211-0fm), automática; (d) parado
-// na 0033 → nenhuma. O banco inteiro é apagado no fim.
+// a 0032, a 0033 e a 0034, automáticas; (c2) parado na 0032 → a 0033 (quick 261211-0fm) e a 0034, automáticas;
+// (c3) parado na 0033 → só a 0034 (quick 261211-0zn), automática; (d) parado na 0034 → nenhuma. O banco
+// inteiro é apagado no fim.
 async function provarDetectorDePendentesEmBancoProprio() {
   const banco = await criarBancoProprio("pendentes");
   try {
@@ -7767,8 +7772,9 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate31 = rodarDetector();
       afirmar(
         ate31.situacao === "automatica" &&
-          JSON.stringify(ate31.pendentes) === JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql"]),
-        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql e a 0033_esmaltacao.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
+          JSON.stringify(ate31.pendentes) ===
+            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql"]),
+        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql e a 0034_plano-das-pecas.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
       );
 
       // (c2) Parado na 0032 — quick 261211-0fm: a 0033 (CREATE TYPE, ADD VALUE, ADD COLUMN, ADD
@@ -7776,18 +7782,28 @@ async function provarDetectorDePendentesEmBancoProprio() {
       await semearAte(32);
       const ate32 = rodarDetector();
       afirmar(
-        ate32.situacao === "automatica" && JSON.stringify(ate32.pendentes) === JSON.stringify(["0033_esmaltacao.sql"]),
-        `Detector (até 0032): deveria ser "automatica" com só a 0033_esmaltacao.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
+        ate32.situacao === "automatica" &&
+          JSON.stringify(ate32.pendentes) === JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql"]),
+        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql e a 0034_plano-das-pecas.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
       );
 
-      // (d) Em dia.
+      // (c3) Parado na 0033 — quick 261211-0zn: a 0034 (CREATE TABLE, ADD CONSTRAINT, CREATE INDEX,
+      // gatilho e grant) só acrescenta, e o pipeline a aplica sozinho depois do backup.
       await semearAte(33);
       const ate33 = rodarDetector();
       afirmar(
-        ate33.situacao === "nenhuma" && ate33.pendentes.length === 0,
-        `Detector (até 0033): deveria ser "nenhuma", veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
+        ate33.situacao === "automatica" && JSON.stringify(ate33.pendentes) === JSON.stringify(["0034_plano-das-pecas.sql"]),
+        `Detector (até 0033): deveria ser "automatica" com só a 0034_plano-das-pecas.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
       );
-      console.log("  provarDetectorDePendentesEmBancoProprio: 34 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032+0033 automática; 0032 → 0033 automática; 0033 → nenhuma, ok.");
+
+      // (d) Em dia.
+      await semearAte(34);
+      const ate34 = rodarDetector();
+      afirmar(
+        ate34.situacao === "nenhuma" && ate34.pendentes.length === 0,
+        `Detector (até 0034): deveria ser "nenhuma", veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
+      );
+      console.log("  provarDetectorDePendentesEmBancoProprio: 35 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032+0033+0034 automática; 0032 → 0033+0034 automática; 0033 → 0034 automática; 0034 → nenhuma, ok.");
     } finally {
       await cliente.end();
     }
@@ -7943,6 +7959,106 @@ async function conferirEsmaltacao(conexao) {
   console.log("  conferirEsmaltacao: tipo, código (formato e único) e caminho comeca_no_biscoito, ok.");
 }
 
+// Quick 261211-0zn (0034, esmaltação — entrega 2): a tabela `ordem_peca_linhas` (o plano de cada peça da
+// ordem) com as colunas, os checks de faixa, as três chaves estrangeiras, o gatilho de `atualizado_em` e o
+// delete da `amassa_app` (remover linha do plano). Tudo dentro de `begin … rollback`.
+async function conferirPlanoDasPecas(conexao) {
+  console.log("  conferirPlanoDasPecas...");
+
+  const { rows: colunas } = await conexao.query(
+    `select column_name, data_type, is_nullable, column_default from information_schema.columns
+      where table_schema = 'public' and table_name = 'ordem_peca_linhas' order by ordinal_position`,
+  );
+  const nomes = colunas.map((linha) => linha.column_name);
+  afirmar(
+    JSON.stringify(nomes) ===
+      JSON.stringify([
+        "id", "ordem_peca_id", "posicao", "quantidade", "argila_item_id", "esmalte_item_id", "pintada",
+        "criado_em", "atualizado_em",
+      ]),
+    `Plano: ordem_peca_linhas deveria ter id, ordem_peca_id, posicao, quantidade, argila_item_id, esmalte_item_id, pintada, criado_em, atualizado_em — veio ${nomes.join(", ")}.`,
+  );
+  const coluna = (nome) => colunas.find((linha) => linha.column_name === nome);
+  afirmar(
+    coluna("argila_item_id").is_nullable === "YES" &&
+      coluna("esmalte_item_id").is_nullable === "YES" &&
+      coluna("ordem_peca_id").is_nullable === "NO" &&
+      coluna("pintada").is_nullable === "NO" &&
+      String(coluna("pintada").column_default) === "false",
+    `Plano: argila/esmalte anuláveis, ordem_peca_id e pintada obrigatórios (pintada default false) — veio ${JSON.stringify(colunas)}.`,
+  );
+
+  const { rows: privilegio } = await conexao.query(
+    "select has_table_privilege('amassa_app', 'ordem_peca_linhas', 'delete') as pode_delete",
+  );
+  afirmar(privilegio[0].pode_delete === true, "Plano: amassa_app deveria poder apagar linha do plano.");
+
+  const { rows: categoriasDeCompra } = await conexao.query(
+    "select id from categorias where grupo in ('custo', 'geral') and ativa order by nome limit 1",
+  );
+  afirmar(categoriasDeCompra.length === 1, "Plano: nenhuma categoria de compra para a prova.");
+
+  await conexao.query("begin");
+  try {
+    const { rows: itens } = await conexao.query(
+      `insert into itens_catalogo (nome, controla_estoque, unidade, categoria_compra_id, tipo_material, codigo)
+       values ('[migracao] Argila do plano', true, 'kg', $1, 'argila', 'ZZA1'),
+              ('[migracao] Esmalte do plano', true, 'kg', $1, 'esmalte', 'ZZE1')
+       returning id`,
+      [categoriasDeCompra[0].id],
+    );
+    const { rows: ordens } = await conexao.query(
+      `insert into ordens_producao (tipo, caminho, status, nome, inicio)
+       values ('casa', 'comeca_no_biscoito', 'ativa', '[migracao] Ordem do plano', current_date) returning id`,
+    );
+    const { rows: pecas } = await conexao.query(
+      `insert into ordem_pecas (ordem_id, posicao, descricao, quantidade) values ($1, 0, '[migracao] Prato', 12) returning id`,
+      [ordens[0].id],
+    );
+    const pecaId = pecas[0].id;
+    const { rows: linhas } = await conexao.query(
+      `insert into ordem_peca_linhas (ordem_peca_id, posicao, quantidade, argila_item_id, esmalte_item_id)
+       values ($1, 0, 8, $2, $3), ($1, 1, 4, null, null) returning id, pintada, atualizado_em`,
+      [pecaId, itens[0].id, itens[1].id],
+    );
+    afirmar(linhas.length === 2 && linhas[1].pintada === false, "Plano: duas linhas gravam, pintada nasce false.");
+    await conexao.query("select pg_sleep(0.01)");
+    const { rows: tocada } = await conexao.query(
+      "update ordem_peca_linhas set pintada = true where id = $1 returning atualizado_em",
+      [linhas[1].id],
+    );
+    afirmar(
+      new Date(tocada[0].atualizado_em).getTime() >= new Date(linhas[1].atualizado_em).getTime(),
+      "Plano: o gatilho deveria tocar atualizado_em.",
+    );
+    await conexao.query("savepoint s");
+
+    const idQueNaoExiste = "00000000-0000-4000-8000-000000000000";
+    const casos = [
+      ["quantidade zero", () => conexao.query("insert into ordem_peca_linhas (ordem_peca_id, posicao, quantidade) values ($1, 2, 0)", [pecaId]), "23514", "ordem_peca_linhas_quantidade_faixa"],
+      ["quantidade acima de 200000", () => conexao.query("insert into ordem_peca_linhas (ordem_peca_id, posicao, quantidade) values ($1, 2, 200001)", [pecaId]), "23514", "ordem_peca_linhas_quantidade_faixa"],
+      ["posição negativa", () => conexao.query("insert into ordem_peca_linhas (ordem_peca_id, posicao, quantidade) values ($1, -1, 1)", [pecaId]), "23514", "ordem_peca_linhas_posicao_nao_negativa"],
+      ["peça que não existe", () => conexao.query("insert into ordem_peca_linhas (ordem_peca_id, posicao, quantidade) values ($1, 0, 1)", [idQueNaoExiste]), "23503", "ordem_peca_linhas_ordem_peca_id_ordem_pecas_id_fk"],
+      ["argila que não existe", () => conexao.query("insert into ordem_peca_linhas (ordem_peca_id, posicao, quantidade, argila_item_id) values ($1, 2, 1, $2)", [pecaId, idQueNaoExiste]), "23503", "ordem_peca_linhas_argila_item_id_itens_catalogo_id_fk"],
+      ["esmalte que não existe", () => conexao.query("insert into ordem_peca_linhas (ordem_peca_id, posicao, quantidade, esmalte_item_id) values ($1, 2, 1, $2)", [pecaId, idQueNaoExiste]), "23503", "ordem_peca_linhas_esmalte_item_id_itens_catalogo_id_fk"],
+    ];
+    for (const [descricao, executar, codigo, restricao] of casos) {
+      const resultado = await erroDoBanco(executar);
+      await conexao.query("rollback to savepoint s");
+      afirmar(
+        resultado.codigo === codigo && resultado.restricao === restricao,
+        `Plano: ${descricao} deveria dar ${codigo} (${restricao}), veio ${resultado.codigo} (${resultado.restricao}).`,
+      );
+    }
+
+    const { rowCount } = await conexao.query("delete from ordem_peca_linhas where id = $1", [linhas[1].id]);
+    afirmar(rowCount === 1, "Plano: apagar uma linha do plano deveria funcionar.");
+  } finally {
+    await conexao.query("rollback");
+  }
+  console.log("  conferirPlanoDasPecas: colunas, checks, chaves, gatilho e delete, ok.");
+}
+
 async function conferirBanco() {
   const cliente = new Client({ connectionString: process.env.DATABASE_URL_TESTE });
   await cliente.connect();
@@ -7969,6 +8085,7 @@ async function conferirBanco() {
     await conferirPolimento(cliente);
     await conferirLoginsAvulsos(cliente);
     await conferirEsmaltacao(cliente);
+    await conferirPlanoDasPecas(cliente);
     await conferirConcorrenciaDoEstoque();
     await conferirConcorrenciaDaProducao();
     provarCorridasDaAgenda();

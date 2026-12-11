@@ -5,7 +5,8 @@
 // `provarRemocaoEmBancoProprio`), nem o de produção (recusa o nome `amassa`).
 //
 // O que ela prova, na ordem:
-//   - as 47 tabelas do schema public populadas (medido, não confiado; 46 até a quick 261209-fxm,
+//   - as 48 tabelas do schema public populadas (medido, não confiado; 47 até a quick 261211-0zn, que pôs
+//     `ordem_peca_linhas` em APAGA; 46 até a quick 261209-fxm,
 //     09/12/2026, que pôs `logins_avulsos` em FICA);
 //   - (a) impressão de conteúdo e de ESTRUTURA (colunas, índices, restrições, gatilhos, privilégios);
 //   - (b1)/(b2) `--confirmar` recusa sem backup e com backup de 4 horas, sem gravar nada;
@@ -31,7 +32,7 @@ const BANCO_DE_PRODUCAO = "amassa";
 // A classificação do Theo de 08/10/2026 — a MESMA de `db/limpeza/limpeza-geral.sql`. A prova a
 // repete de propósito: se uma das duas mudar sem a outra, a prova falha.
 const APAGA = [
-  "ordens_producao", "ordem_pecas", "ordem_etapas",
+  "ordens_producao", "ordem_pecas", "ordem_etapas", "ordem_peca_linhas",
   "orcamentos", "orcamento_linhas", "orcamento_projeto", "orcamento_revisoes", "orcamento_fotos",
   "documentos", "documento_linhas", "parcelas", "correcoes_de_documento", "contas_fixas",
   "movimentacoes_estoque",
@@ -220,7 +221,7 @@ async function categoria(cliente, nome) {
   return umId(cliente, "select id from categorias where nome = $1", [nome]);
 }
 
-// Pelo menos uma linha válida em cada uma das 47 tabelas, com os casos de borda: a cadeia queima →
+// Pelo menos uma linha válida em cada uma das 48 tabelas, com os casos de borda: a cadeia queima →
 // contagem → venda; uma correção entre duas vendas; um orçamento aprovado com linha, projeto, foto
 // e revisão, ligado a venda e a ordem; ordem com etapas e peças; turma, aluno, evento, inscrição,
 // mensalidade, uso livre com material e a movimentação ligada a ele; um estorno (o vínculo do livro
@@ -415,12 +416,19 @@ async function semear(cliente) {
     criado_por: usuarioId,
   });
   await inserir(cliente, "ordem_etapas", { ordem_id: ordem.id, etapa: "producao", posicao: 0, dias_previstos: 3 });
-  await inserir(cliente, "ordem_pecas", {
+  const pecaDaOrdem = await inserir(cliente, "ordem_pecas", {
     ordem_id: ordem.id,
     posicao: 0,
     ficha_id: fichaExclusiva.id,
     descricao: "Prato de prova",
     quantidade: 2,
+  });
+  // Quick 261211-0zn: o plano da peça (a linha aponta para a argila, um item SEM chave — sai junto).
+  await inserir(cliente, "ordem_peca_linhas", {
+    ordem_peca_id: pecaDaOrdem.id,
+    posicao: 0,
+    quantidade: 2,
+    argila_item_id: argila.id,
   });
   const orcamento = await inserir(cliente, "orcamentos", {
     ano: anoEmBrasilia(),
@@ -652,7 +660,7 @@ async function provar(url, bancoDaProva) {
       `A semeadura deixou tabela vazia (a prova não cobriria): ${vaziasNoInicio.join(", ")}`,
     );
     const totalDeTabelas = (await tabelasDoPublic(cliente)).length;
-    afirmar(totalDeTabelas === 47, `O schema public deveria ter 47 tabelas, tem ${totalDeTabelas}.`);
+    afirmar(totalDeTabelas === 48, `O schema public deveria ter 48 tabelas, tem ${totalDeTabelas}.`);
 
     // (a)
     let conteudo = await impressao(cliente);
@@ -683,7 +691,7 @@ async function provar(url, bancoDaProva) {
     afirmarIgual(conteudo, await impressao(cliente), "(c) recusa do --banco, o banco");
     caso("(c) --confirmar sem --banco e com --banco de outro banco recusa e não grava:");
 
-    // Agora sim, as 47 com linha.
+    // Agora sim, as 48 com linha.
     const vaziasAntes = await tabelasVazias(cliente);
     afirmar(vaziasAntes.length === 0, `Tabela vazia antes da limpeza: ${vaziasAntes.join(", ")}`);
 
@@ -770,7 +778,7 @@ async function provar(url, bancoDaProva) {
       afirmar(rows[0].is_called === false, `(f) a numeração ${sequencia} deveria voltar a 1.`);
     }
     afirmarIgual(estrutura, await impressaoDaEstrutura(cliente), "(f) a limpeza, a estrutura");
-    caso("(f) --confirmar apaga as 32 + contador, folha à semente, 6 itens idênticos, FICA idêntica, saldo 0, estrutura igual:");
+    caso("(f) --confirmar apaga as 33 + contador, folha à semente, 6 itens idênticos, FICA idêntica, saldo 0, estrutura igual:");
 
     // (g) as consultas das rotas de saúde
     const consultasDeSaude = {
@@ -789,6 +797,7 @@ async function provar(url, bancoDaProva) {
         "(select anexos_destino_externo_ok from execucoes_backup limit 1)",
       "/api/health/lembretes": "select feito_por from lembretes limit 1",
       "/api/health/logins": "select (select login from fornecedores limit 1), (select id from logins_avulsos limit 1)",
+      "/api/health/plano": "select id, argila_item_id, esmalte_item_id, pintada from ordem_peca_linhas limit 1",
       "/api/health/esmaltacao":
         "select (select codigo from itens_catalogo limit 1), (select tipo_material from itens_catalogo limit 1), " +
         "'comeca_no_biscoito'::caminho_ordem",
@@ -933,7 +942,7 @@ async function main() {
     }
   }
 
-  console.log(`Limpeza geral provada: 47 tabelas, ${casos} casos.`);
+  console.log(`Limpeza geral provada: 48 tabelas, ${casos} casos.`);
 }
 
 main().catch((erro) => {
