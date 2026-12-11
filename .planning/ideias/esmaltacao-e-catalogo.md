@@ -28,6 +28,6 @@ registre qual esmalte vai em qual peça, gasto previsto × real, e um catálogo 
 
 ## Em aberto
 
-- Códigos das argilas (só se sabe MA = Marfim).
+- Argilas e códigos (Theo, 10/12/2026): **MA** Marfim · **LO** Londres · **BE** Branco everest.
 - Como medir o gasto real; pintura (engobe/óxido) como item próprio; foto por grupo ou por peça.
 - O artefato de planejamento das 73 peças que o Theo fez (pedido o link).
