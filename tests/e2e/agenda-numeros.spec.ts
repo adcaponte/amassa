@@ -177,7 +177,12 @@ test.describe.serial("agenda numeros @vazio-historico", () => {
       .evaluateAll((itens) => itens.map((item) => item.getAttribute("data-testid")));
     expect(ordem).toEqual(DIAS_DAS_BARRAS.map((d) => `numeros-barra-${d}`));
     await expect(page.getByTestId("agenda-numeros")).toContainText("Horas-pessoa: cada pessoa presente conta as horas que ficou.");
-    await expect(page.getByTestId("agenda-numeros")).not.toContainText("R$");
+    // *Até a quick 261211-jgz* a aba inteira não tinha "R$"; desde ela (DP-11), só os quadros e as barras — o bloco
+    // "Eventos com baixa" mostra dinheiro dos eventos baixados.
+    for (const titulo of ["numeros-titulo-mes", "numeros-titulo-dias"]) {
+      await expect(page.locator(`section[aria-labelledby="${titulo}"]`)).not.toContainText("R$");
+    }
+    await expect(page.getByTestId("numeros-eventos")).toBeVisible();
     // Pelo papel, não pelo `data-testid`: enquanto o React 19 segura a revelação do `Suspense`, a cópia
     // ainda oculta das abas convive com a do esqueleto, e só a visível tem o papel acessível.
     await expect(page.getByRole("tab", { name: "Números" })).toHaveAttribute("aria-selected", "true");

@@ -52,7 +52,7 @@ const CLASSE_DA_CELULA = "text-apoio py-2 pr-3 text-right tabular-nums whitespac
 // do bloco, sem quebrar a página.
 function EventosComBaixa({ resultado }: { resultado: ResultadoDoMes }) {
   return (
-    <section data-testid="numeros-eventos" className={CLASSE_DO_BLOCO} aria-labelledby="numeros-titulo-eventos">
+    <section data-testid="numeros-eventos" className={cn(CLASSE_DO_BLOCO, "min-w-0")} aria-labelledby="numeros-titulo-eventos">
       <h2 id="numeros-titulo-eventos" className={CLASSE_DO_TITULO}>
         {TITULO_EVENTOS_COM_BAIXA}
       </h2>
@@ -61,7 +61,7 @@ function EventosComBaixa({ resultado }: { resultado: ResultadoDoMes }) {
           {FRASE_NENHUM_EVENTO_COM_BAIXA}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="max-w-full overflow-x-auto">
           <table className="w-full min-w-[32rem] border-collapse">
             <thead>
               <tr className="border-borda border-b">

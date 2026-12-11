@@ -3,6 +3,9 @@
 // `semear-estoque.ts`). Nomes sempre inventados, com prefixo `[e2e]` — nenhum dado real no repositório.
 import { Client } from "pg";
 
+import { copiaDaFicha, type FichaParaCopia } from "@/lib/agenda/evento-pela-ficha";
+import type { EstadoDoItem } from "@/lib/estoque/custo";
+
 import { garantirTaxaDeTeste } from "./semear-financeiro";
 import { semearMaterial, semearMovimentacoesEmMassa } from "./semear-estoque";
 
@@ -180,5 +183,159 @@ export async function vendaCanceladaNoBanco(documentoId: string): Promise<boolea
       [documentoId],
     );
     return rows[0]?.cancelada ?? null;
+  });
+}
+
+// ——— Baixa do evento (quick 261211-jgz, entrega 3 de 4) ———
+
+// A taxa do cartão de teste (`garantirTaxaDeTeste`): 350 pontos-base.
+const TAXA_DE_TESTE_PONTOS_BASE = 350;
+
+// A ficha como o lançamento a lê, para a cópia do dia sair do MESMO módulo puro (`copiaDaFicha`), e o estado de
+// cada material no Estoque agora (soma do livro; sem a última entrada com preço — o material de teste tem saldo).
+async function fichaParaCopia(cliente: Client, fichaId: string): Promise<{ ficha: FichaParaCopia; estados: Map<string, EstadoDoItem> }> {
+  const { rows: fichas } = await cliente.query<{
+    nome: string;
+    tipo: FichaParaCopia["tipo"];
+    vagas: number;
+    modeloPreco: FichaParaCopia["modeloPreco"];
+    precoPessoaCentavos: number | null;
+    minimoPessoas: number | null;
+    pacoteCentavos: number | null;
+    pacoteAtePessoas: number | null;
+    extraPessoaCentavos: number | null;
+    meioEstimado: FichaParaCopia["meioEstimado"];
+  }>(
+    `select nome, tipo::text as tipo, vagas, modelo_preco::text as "modeloPreco", preco_pessoa_centavos as "precoPessoaCentavos",
+            minimo_pessoas as "minimoPessoas", pacote_centavos as "pacoteCentavos", pacote_ate_pessoas as "pacoteAtePessoas",
+            extra_pessoa_centavos as "extraPessoaCentavos", meio_estimado::text as "meioEstimado"
+       from fichas_evento where id = $1`,
+    [fichaId],
+  );
+  const dados = fichas[0];
+  if (!dados) {
+    throw new Error(`fichaParaCopia: a ficha ${fichaId} não existe.`);
+  }
+  const { rows: materiais } = await cliente.query<FichaParaCopia["materiais"][number]>(
+    `select m.item_id as "itemId", i.nome, coalesce(i.unidade::text, 'un') as unidade,
+            m.quantidade_milesimos as "quantidadeMilesimos", m.duravel, m.usos
+       from ficha_evento_materiais m join itens_catalogo i on i.id = m.item_id
+      where m.ficha_evento_id = $1 order by m.posicao`,
+    [fichaId],
+  );
+  const { rows: custos } = await cliente.query<FichaParaCopia["custos"][number]>(
+    `select descricao, valor_centavos as "valorCentavos", base::text as base
+       from ficha_evento_custos where ficha_evento_id = $1 order by posicao`,
+    [fichaId],
+  );
+  const estados = new Map<string, EstadoDoItem>();
+  for (const material of materiais) {
+    const { rows } = await cliente.query<{ saldo: string; valor: string }>(
+      `select coalesce(sum(quantidade_milesimos), 0) as saldo, coalesce(sum(valor_centavos), 0) as valor
+         from movimentacoes_estoque where item_id = $1`,
+      [material.itemId],
+    );
+    estados.set(material.itemId, {
+      saldoMilesimos: Number(rows[0].saldo),
+      valorCentavos: Number(rows[0].valor),
+      ultimaEntradaComPreco: null,
+    });
+  }
+  return { ficha: { id: fichaId, ...dados, materiais, custos }, estados };
+}
+
+// Uma aula avulsa PASSADA lançada pela ficha (cópia do dia por `copiaDaFicha`), 19:00–21:00, fora do site, com
+// `veio` inscrições presentes (oficina, cobradas, sem venda). Devolve o id do evento.
+export async function semearEventoPelaFichaNoPassado(dados: {
+  data: string;
+  fichaId: string;
+  titulo: string;
+  veio: number;
+}): Promise<string> {
+  return comCliente(async (cliente) => {
+    const { ficha, estados } = await fichaParaCopia(cliente, dados.fichaId);
+    const preco = ficha.precoPessoaCentavos ?? 0;
+    const copia = copiaDaFicha({
+      ficha,
+      estados,
+      taxaCartaoPontosBase: TAXA_DE_TESTE_PONTOS_BASE,
+      hoje: dados.data,
+      pessoas: ficha.vagas,
+      receitaDoEventoCentavos: preco * ficha.vagas,
+    });
+    const { rows } = await cliente.query<{ id: string }>(
+      `insert into eventos (tipo, data, inicio, fim, titulo, vagas, preco_centavos, publico, ficha_evento_id, copia_da_ficha)
+       values ('avulsa', $1, '19:00', '21:00', $2, $3, $4, false, $5, $6::jsonb) returning id`,
+      [dados.data, dados.titulo, ficha.vagas, preco, dados.fichaId, JSON.stringify(copia)],
+    );
+    const eventoId = rows[0].id;
+    for (let indice = 0; indice < dados.veio; indice += 1) {
+      const { rows: pessoas } = await cliente.query<{ id: string }>(
+        "insert into clientes (nome) values ($1) returning id",
+        [`${dados.titulo} — pessoa ${indice + 1}`],
+      );
+      await cliente.query(
+        `insert into inscricoes (evento_id, cliente_id, tipo, presenca, cobrar, valor_centavos)
+         values ($1, $2, 'oficina', 'veio', true, $3)`,
+        [eventoId, pessoas[0].id, preco],
+      );
+    }
+    return eventoId;
+  });
+}
+
+export type MovimentoDoEvento = { itemId: string; destino: string | null; quantidadeMilesimos: number };
+
+// As saídas do Estoque ligadas ao evento (`evento_id`).
+export async function movimentosDoEvento(eventoId: string): Promise<MovimentoDoEvento[]> {
+  return comCliente(async (cliente) => {
+    const { rows } = await cliente.query<MovimentoDoEvento>(
+      `select item_id as "itemId", destino::text as destino, quantidade_milesimos as "quantidadeMilesimos"
+         from movimentacoes_estoque where evento_id = $1 order by numero`,
+      [eventoId],
+    );
+    return rows;
+  });
+}
+
+export type ContaDoEventoNoBanco = {
+  documentoId: string;
+  tipo: string;
+  descricao: string;
+  valorCentavos: number;
+  vencimento: string;
+  emAberto: boolean;
+  categoriaChave: string | null;
+};
+
+// As contas a pagar que a baixa lançou (`despesas_do_evento`), com a 1ª parcela.
+export async function contasDoEvento(eventoId: string): Promise<ContaDoEventoNoBanco[]> {
+  return comCliente(async (cliente) => {
+    const { rows } = await cliente.query<ContaDoEventoNoBanco>(
+      `select d.id as "documentoId", d.tipo::text as tipo, l.descricao, p.valor_centavos as "valorCentavos",
+              to_char(p.vencimento, 'YYYY-MM-DD') as vencimento, p.pago_em is null as "emAberto",
+              c.chave_do_sistema as "categoriaChave"
+         from despesas_do_evento de
+         join documentos d on d.id = de.documento_id
+         join documento_linhas l on l.documento_id = d.id and l.ordem = 0
+         join categorias c on c.id = l.categoria_id
+         join parcelas p on p.documento_id = d.id and p.numero = 1
+        where de.evento_id = $1
+        order by d.numero`,
+      [eventoId],
+    );
+    return rows;
+  });
+}
+
+// A baixa gravada no evento (`null` = sem baixa).
+export async function baixaDoEvento(eventoId: string): Promise<{ pessoasVieram: number } | null> {
+  return comCliente(async (cliente) => {
+    const { rows } = await cliente.query<{ pessoasVieram: number | null; feita: boolean }>(
+      `select pessoas_vieram as "pessoasVieram", baixa_em is not null as feita from eventos where id = $1`,
+      [eventoId],
+    );
+    const linha = rows[0];
+    return linha?.feita ? { pessoasVieram: linha.pessoasVieram ?? 0 } : null;
   });
 }
