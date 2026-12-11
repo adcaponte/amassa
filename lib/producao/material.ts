@@ -156,3 +156,225 @@ export function mgEmMilesimos(mg: number, unidade: Unidade): number | null {
   // Inteiros não negativos: `floor((2·a + d) / (2·d))` é a divisão com meio para cima, exata.
   return Math.floor((2 * mg + fator) / (2 * fator));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Material por item do plano (quick 261211-0zn, esmaltação — entrega 2). Com o plano das peças
+// (`./plano`), o "Material usado" mostra uma linha por ARGILA e uma por ESMALTE escolhidos, cada uma
+// com o previsto daquele item e o que já saiu dele; o que não tem item escolhido continua nas linhas
+// genéricas "Argila"/"Esmalte" de antes — uma ordem sem plano fica igual.
+// ---------------------------------------------------------------------------------------------
+
+// Uma linha do plano no que o previsto precisa.
+export type LinhaDoPlanoParaPrevisto = {
+  quantidade: number;
+  argilaItemId: string | null;
+  esmalteItemId: string | null;
+};
+
+// A peça com as linhas do plano — `linhas` vazio = peça sem plano (uma linha implícita, sem item, com
+// todas as feitas).
+export type PecaComPlanoParaPrevisto = PecaParaPrevisto & {
+  linhas: readonly LinhaDoPlanoParaPrevisto[];
+};
+
+export type PrevistoDoItem = { material: MaterialDaOrdem; itemId: string; previstoMg: number };
+
+export type PrevistoComPlano = {
+  // O que fica nas linhas genéricas: linhas sem item escolhido naquele material e peças sem plano.
+  geral: Record<MaterialDaOrdem, number>;
+  // Um por item escolhido no plano, na ordem em que aparece (peça, depois linha) — mesmo com
+  // previsto 0 (peça sem ficha, ou o caminho não passa pela etapa): a linha aparece com o real.
+  itens: PrevistoDoItem[];
+  pecasSemFicha: number;
+};
+
+const MATERIAIS_DA_ORDEM: readonly MaterialDaOrdem[] = ["argila", "esmalte"];
+
+// Σ (gramas da ficha × quantidade da linha), separado por item escolhido. Mesmas regras de caminho de
+// `materialPrevisto`: sem argila no "começa no biscoito", sem esmalte no "termina no biscoito".
+export function previstoComPlano(
+  pecas: readonly PecaComPlanoParaPrevisto[],
+  caminho: CaminhoOrdem,
+): PrevistoComPlano {
+  const conta: Record<MaterialDaOrdem, boolean> = {
+    argila: caminhoPassaPor(caminho, "producao"),
+    esmalte: caminhoPassaPor(caminho, "esmaltacao"),
+  };
+  const geral: Record<MaterialDaOrdem, number> = { argila: 0, esmalte: 0 };
+  const itens: PrevistoDoItem[] = [];
+  const indiceDoItem = new Map<string, number>();
+  let pecasSemFicha = 0;
+
+  for (const peca of pecas) {
+    const feitas = peca.quantidade + peca.aMais;
+    if (peca.ficha === null) {
+      pecasSemFicha += feitas;
+    }
+    const linhas: readonly LinhaDoPlanoParaPrevisto[] =
+      peca.linhas.length > 0
+        ? peca.linhas
+        : [{ quantidade: feitas, argilaItemId: null, esmalteItemId: null }];
+    for (const linha of linhas) {
+      for (const material of MATERIAIS_DA_ORDEM) {
+        const porPeca =
+          peca.ficha === null || !conta[material]
+            ? 0
+            : material === "argila"
+              ? peca.ficha.argilaMiligramas
+              : peca.ficha.esmalteMiligramas;
+        const mg = porPeca * linha.quantidade;
+        const itemId = material === "argila" ? linha.argilaItemId : linha.esmalteItemId;
+        if (itemId === null) {
+          geral[material] += mg;
+          continue;
+        }
+        const chave = `${material}:${itemId}`;
+        const indice = indiceDoItem.get(chave);
+        if (indice === undefined) {
+          indiceDoItem.set(chave, itens.length);
+          itens.push({ material, itemId, previstoMg: mg });
+        } else {
+          itens[indice].previstoMg += mg;
+        }
+      }
+    }
+  }
+  return { geral, itens, pecasSemFicha };
+}
+
+// Uma baixa da ordem com o item — o que o "Material usado" e a conferência da "Baixa total" somam.
+export type BaixaDoItem = BaixaParaSomar & { itemId: string };
+
+// Os itens escolhidos no plano para um material — a linha genérica fica com as baixas FORA deles.
+export function itensPlanejados(
+  previsto: Pick<PrevistoComPlano, "itens">,
+  material: MaterialDaOrdem,
+): Set<string> {
+  return new Set(previsto.itens.filter((item) => item.material === material).map((item) => item.itemId));
+}
+
+// As baixas que contam numa linha do "Material usado": a do item (aquele material e aquele item) ou a
+// genérica (aquele material, item fora do plano).
+export function baixasDaLinha<T extends BaixaDoItem>(
+  baixas: readonly T[],
+  material: MaterialDaOrdem,
+  itemId: string | null,
+  planejados: ReadonlySet<string>,
+): T[] {
+  return baixas.filter(
+    (baixa) =>
+      baixa.material === material &&
+      (itemId === null ? !planejados.has(baixa.itemId) : baixa.itemId === itemId),
+  );
+}
+
+// "Baixa total" de uma linha do "Material usado" (revisão 06.1, WR-101, por item desde a quick
+// 261211-0zn): sob a trava da ordem, o baixado da MESMA linha que a tela mostrou mudou?
+export function baixadoDaLinhaMudou(
+  esperadoMg: number | null,
+  baixas: readonly BaixaDoItem[],
+  material: MaterialDaOrdem,
+  itemId: string | null,
+  planejados: ReadonlySet<string>,
+): boolean {
+  if (esperadoMg === null) {
+    return false;
+  }
+  return baixadoEmMg(baixasDaLinha(baixas, material, itemId, planejados), material).mg !== esperadoMg;
+}
+
+export type LinhaDoMaterialUsado = {
+  // `argila`, `esmalte` (genéricas), `argila:<id>`, `esmalte:<id>`, `outro:<id>`.
+  chave: string;
+  // `null` = "outro material" (reagente e o que mais saiu por "+ Dar baixa de outro material").
+  material: MaterialDaOrdem | null;
+  // `null` = linha genérica.
+  itemId: string | null;
+  previstoMg: number;
+  baixadoMg: number;
+  // Soma em MILÉSIMOS DA UNIDADE DO ITEM (positivo) — só faz sentido nas linhas de um item só.
+  baixadoMilesimos: number;
+  // Baixas em unidade que não se compara com a grama (un, ml, l, m).
+  foraDaConta: number;
+  // `null` = sem previsto: a linha mostra só o real, sem "faltam".
+  situacao: SituacaoDoMaterial | null;
+};
+
+// As linhas do "Material usado", nesta ordem: Argila (genérica), as argilas do plano, Esmalte
+// (genérica), os esmaltes do plano e, por fim, os "outros materiais" baixados (um por item, só o
+// total). A genérica aparece com previsto > 0 ou com alguma baixa; a de item do plano, sempre.
+export function linhasDoMaterialUsado(
+  previsto: PrevistoComPlano,
+  baixas: readonly BaixaDoItem[],
+): LinhaDoMaterialUsado[] {
+  const linhas: LinhaDoMaterialUsado[] = [];
+  const montar = (
+    chave: string,
+    material: MaterialDaOrdem | null,
+    itemId: string | null,
+    previstoMg: number,
+    daLinha: readonly BaixaDoItem[],
+  ): LinhaDoMaterialUsado => {
+    let mg = 0;
+    let foraDaConta = 0;
+    let milesimos = 0;
+    for (const baixa of daLinha) {
+      milesimos += -baixa.quantidadeMilesimos;
+      const fator = miligramasPorMilesimo(baixa.unidade);
+      if (fator === null) {
+        foraDaConta += 1;
+      } else {
+        mg += -baixa.quantidadeMilesimos * fator;
+      }
+    }
+    return {
+      chave,
+      material,
+      itemId,
+      previstoMg,
+      baixadoMg: mg,
+      baixadoMilesimos: milesimos,
+      foraDaConta,
+      situacao: previstoMg > 0 ? situacaoDoMaterial(previstoMg, mg) : null,
+    };
+  };
+
+  for (const material of MATERIAIS_DA_ORDEM) {
+    const planejados = itensPlanejados(previsto, material);
+    const daGeral = baixasDaLinha(baixas, material, null, planejados);
+    if (previsto.geral[material] > 0 || daGeral.length > 0) {
+      linhas.push(montar(material, material, null, previsto.geral[material], daGeral));
+    }
+    for (const item of previsto.itens) {
+      if (item.material !== material) {
+        continue;
+      }
+      linhas.push(
+        montar(
+          `${material}:${item.itemId}`,
+          material,
+          item.itemId,
+          item.previstoMg,
+          baixasDaLinha(baixas, material, item.itemId, planejados),
+        ),
+      );
+    }
+  }
+
+  const outros = new Map<string, BaixaDoItem[]>();
+  for (const baixa of baixas) {
+    if (baixa.material !== null) {
+      continue;
+    }
+    const lista = outros.get(baixa.itemId);
+    if (lista) {
+      lista.push(baixa);
+    } else {
+      outros.set(baixa.itemId, [baixa]);
+    }
+  }
+  for (const [itemId, daLinha] of outros) {
+    linhas.push(montar(`outro:${itemId}`, null, itemId, 0, daLinha));
+  }
+  return linhas;
+}
