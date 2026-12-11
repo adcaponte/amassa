@@ -1,9 +1,14 @@
 # Ideia: esmaltação registrada e catálogo argila + esmalte
 
-Estado (11/12/2026): **entrega 1 feita no `main` local, NÃO publicada** — quick 261211-0fm (tipo e
-código no item do Estoque, caminho "Começa no biscoito", migração `0033_esmaltacao`, aplicada só no
-banco local de demonstração). Entregas 2 e 3 por fazer. *Até 11/12/2026 esta linha dizia:
-"proposta em discussão, nada planejado nem construído" (10/12/2026).* Proposta visual
+Estado (11/12/2026, madrugada): **entregas 1 e 2 feitas no `main` local, NÃO publicadas** —
+quick 261211-0fm (tipo e código no item do Estoque, caminho "Começa no biscoito", migração
+`0033_esmaltacao`) e quick 261211-0zn (plano das peças em `ordem_peca_linhas`, botão "Planejar" no
+card Peças, "Material usado" por argila e esmalte, migração `0034_plano-das-pecas`). As duas migrações
+foram aplicadas só no banco local de demonstração (evidência: `/api/health/plano` e
+`/api/health/esmaltacao` ok no `next dev` local; `git log origin/main..main` com 19 commits). Falta a
+entrega 3. *Até a 261211-0zn esta linha dizia: "entrega 1 feita no `main` local, NÃO publicada — …
+Entregas 2 e 3 por fazer." Até 11/12/2026 dizia: "proposta em discussão, nada planejado nem
+construído" (10/12/2026).* Proposta visual
 publicada como artefato privado do Theo ("Esmaltação na Produção", claude.ai). Origem: chat de
 10/12/2026 — o Theo comprou 73 peças prontas em biscoito para esmaltar e quer que a Produção
 registre qual esmalte vai em qual peça, gasto previsto × real, e um catálogo que aprende.
