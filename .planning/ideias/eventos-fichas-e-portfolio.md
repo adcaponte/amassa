@@ -1,6 +1,8 @@
 # Ideia: fichas de evento, evento lançado pela ficha e portfólio
 
-Estado (11/12/2026): **proposta aceita no essencial, nada construído.** Começa pela entrega 1 (fichas),
+Estado (11/12/2026, tarde): **entrega 1 (fichas) feita no `main` local, NÃO publicada (quick 261211-fa2).** Aba "Fichas" na Agenda, migração `0037_fichas-de-evento` (automática pelo detector) aplicada só no banco LOCAL; demo local com 4 fichas; e2e `fichas-evento.spec.ts` verde (6 ok) e `npm run verificar` exit 0 (164 arquivos, 3646 testes). Como sei que não está no ar: `curl https://amuleto.art.br/api/health/fichas-evento` = 404 em 11/12. Falta o "pode" do Theo para o push; depois, a entrega 2.
+
+*Até a quick 261211-fa2 esta linha dizia:* Estado (11/12/2026): **proposta aceita no essencial, nada construído.** Começa pela entrega 1 (fichas),
 só no `main` local — nada vai ao ar sem o "pode" do Theo. Proposta visual: artefato privado do Theo
 "Fichas de evento e Portfólio" (claude.ai). Protótipos do Theo: "Eventos e custos AMULETO" (fichas,
 eventos, mês) e "Portfólio Amuleto" (a tira com o fio e as folhas A5).
