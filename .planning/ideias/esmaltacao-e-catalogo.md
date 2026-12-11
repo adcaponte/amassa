@@ -1,12 +1,19 @@
 # Ideia: esmaltação registrada e catálogo argila + esmalte
 
-Estado (11/12/2026, madrugada): **entregas 1 e 2 feitas no `main` local, NÃO publicadas** —
+Estado (11/12/2026): **as três entregas feitas no `main` local, NÃO publicadas** — a entrega 3 é a quick
+261211-1tx (fotos por linha do plano no card Peças, ficha da combinação argila + esmalte com capa e
+observações, página "Combinações"; tabelas `combinacoes` e `combinacao_fotos`, migração
+`0035_combinacoes`, automática pelo detector). As três migrações (0033, 0034, 0035) estão aplicadas só no banco
+local de demonstração (evidência: `/api/health/combinacoes` = 200 no `next dev` local; `git log
+origin/main..main` com 27 commits antes do commit de docs da 261211-1tx; `origin/main` em `743bb39`, sem
+`git fetch`). O push aplica as três pelo pipeline (Roteiro 27). *Até a 261211-1tx esta linha dizia:*
+"Estado (11/12/2026, madrugada): **entregas 1 e 2 feitas no `main` local, NÃO publicadas** —
 quick 261211-0fm (tipo e código no item do Estoque, caminho "Começa no biscoito", migração
 `0033_esmaltacao`) e quick 261211-0zn (plano das peças em `ordem_peca_linhas`, botão "Planejar" no
 card Peças, "Material usado" por argila e esmalte, migração `0034_plano-das-pecas`). As duas migrações
 foram aplicadas só no banco local de demonstração (evidência: `/api/health/plano` e
 `/api/health/esmaltacao` ok no `next dev` local; `git log origin/main..main` com 19 commits). Falta a
-entrega 3. *Até a 261211-0zn esta linha dizia: "entrega 1 feita no `main` local, NÃO publicada — …
+entrega 3." *Até a 261211-0zn esta linha dizia: "entrega 1 feita no `main` local, NÃO publicada — …
 Entregas 2 e 3 por fazer." Até 11/12/2026 dizia: "proposta em discussão, nada planejado nem
 construído" (10/12/2026).* Proposta visual
 publicada como artefato privado do Theo ("Esmaltação na Produção", claude.ai). Origem: chat de
