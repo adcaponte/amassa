@@ -7,15 +7,22 @@ import { exigirUsuario } from "@/lib/auth/exigir-usuario";
 import { hojeEmBrasilia } from "@/lib/financeiro/formato";
 import { diasEntre, formatarDiaMes } from "@/lib/producao/calendario";
 import { derivarPeca } from "@/lib/producao/conclusao";
-import { dadosDaConclusao, materialDaOrdem, obterOrdem } from "@/lib/producao/consultas";
+import {
+  dadosDaConclusao,
+  listarOpcoesDoPlano,
+  materialDaOrdem,
+  obterOrdem,
+} from "@/lib/producao/consultas";
 import {
   etapasOrdenadas,
   leituraDaOrdem,
   levouDias,
   seloDaOrdem,
 } from "@/lib/producao/leitura";
+import { rotuloDoItem } from "@/lib/producao/plano";
 import {
   DICA_ETAPA_INTEIRA,
+  ROTULO_DO_MATERIAL,
   ROTULO_IMPRIMIR_FOLHA,
   ROTULO_VOLTAR_PRODUCAO,
   SELO_CONCLUIDA,
@@ -91,6 +98,9 @@ export default async function PaginaOrdem({ params }: { params: Promise<{ id: st
   // mudou. O aviso traz o "Cancelar ordem" dentro, e o bloco de baixo some.
   const avisoVisivel = ordem.status === "ativa" && ordem.vendaCancelada && ordem.vendaNumero !== null;
   const cancelarNoBloco = emAberto && !avisoVisivel;
+  // Quick 261211-0zn: "Planejar" só com a ordem aguardando ou ativa — a lista de materiais do plano só
+  // é lida então.
+  const opcoesDoPlano = emAberto ? await listarOpcoesDoPlano() : [];
 
   const blocoMaterial = (
     <BlocoMaterial
@@ -99,16 +109,23 @@ export default async function PaginaOrdem({ params }: { params: Promise<{ id: st
       previsto={material.previsto}
       algumaPecaComFicha={material.algumaPecaComFicha}
       ultimoItem={material.ultimoItem}
-      baixas={material.baixas.map((baixa) => ({
-        id: baixa.id,
-        itemId: baixa.itemId,
-        nome: baixa.nome,
-        unidade: baixa.unidade,
-        quantidadeMilesimos: baixa.quantidadeMilesimos,
-        material: baixa.material,
-        // O dia de Brasília do instante gravado — decidido no servidor.
-        diaMes: formatarDiaMes(hojeEmBrasilia(baixa.criadoEm)),
-        registradoPorNome: baixa.registradoPorNome,
+      linhas={material.linhas.map((linha) => ({
+        chave: linha.chave,
+        material: linha.material,
+        itemId: linha.itemId,
+        // Genérica: "Argila"/"Esmalte"; de um item: "MA · Marfim" (o código e o nome, lidos ao vivo).
+        rotulo:
+          linha.itemId === null && linha.material !== null
+            ? ROTULO_DO_MATERIAL[linha.material]
+            : linha.item
+              ? rotuloDoItem(linha.item)
+              : "—",
+        unidade: linha.item?.unidade ?? null,
+        previstoMg: linha.previstoMg,
+        baixadoMg: linha.baixadoMg,
+        baixadoMilesimos: linha.baixadoMilesimos,
+        foraDaConta: linha.foraDaConta,
+        situacao: linha.situacao,
       }))}
     />
   );
@@ -306,6 +323,8 @@ export default async function PaginaOrdem({ params }: { params: Promise<{ id: st
         <div className="flex flex-col gap-6">
           <BlocoPecas
             ordemId={ordem.id}
+            podePlanejar={emAberto}
+            opcoesDoPlano={opcoesDoPlano}
             podeDefinirAMais={
               ordem.tipo === "encomenda" &&
               (ordem.status === "aguardando_sinal" || ordem.status === "ativa")

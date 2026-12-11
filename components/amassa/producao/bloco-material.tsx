@@ -5,8 +5,7 @@ import { useRef, useState } from "react";
 import { ROTULO_UNIDADE, type Unidade } from "@/lib/cadastros/catalogo";
 import { textoDeMilesimos } from "@/lib/estoque/saldo";
 import {
-  baixadoEmMg,
-  situacaoDoMaterial,
+  miligramasPorMilesimo,
   type MaterialDaOrdem,
   type MaterialPrevisto,
   type SituacaoDoMaterial,
@@ -18,34 +17,40 @@ import {
   ROTULO_BAIXA_DE_OUTRO_MATERIAL,
   ROTULO_BAIXA_PARCIAL,
   ROTULO_BAIXA_TOTAL,
-  ROTULO_DO_MATERIAL,
+  TEXTO_OUTRO_MATERIAL,
   TEXTO_PREVISTO_TODO_BAIXADO,
-  TITULO_BAIXAS_FEITAS,
+  TEXTO_SEM_PREVISTO_DO_ITEM,
   TITULO_MATERIAL,
   ariaLabelBaixa,
+  ariaLabelBaixaDoItem,
   textoBaixadoDoPrevisto,
   textoBaixasEmOutrasUnidades,
   textoFaltamDoPrevisto,
   textoGastouAMais,
   textoPecasSemFichaNoPrevisto,
-  textoSubLinhaDaBaixa,
+  textoSoOBaixado,
 } from "@/lib/producao/textos";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 import { FolhaBaixa, type PedidoDeBaixa } from "./folha-baixa";
 
-// Uma baixa feita, pronta para a tela: o dia (`dd/mm`, Brasília) já vem calculado no servidor.
-export type BaixaNaTela = {
-  id: string;
-  itemId: string;
-  nome: string;
-  unidade: Unidade;
-  // Com sinal, como gravado (a saída é negativa).
-  quantidadeMilesimos: number;
+// Uma linha do "Material usado" pronta para a tela (quick 261211-0zn): a genérica "Argila"/"Esmalte"
+// (`itemId` nulo), a de um item do plano ("MA · Marfim", "B07 · Verde lago") ou a de um "outro material"
+// (`material` nulo — reagente e o que mais saiu por "+ Dar baixa de outro material"). O rótulo vem do
+// servidor. Nada de lista de baixas: o total e o "faltam" bastam (Theo, 11/12/2026).
+export type LinhaDoMaterialNaTela = {
+  chave: string;
   material: MaterialDaOrdem | null;
-  diaMes: string;
-  registradoPorNome: string;
+  itemId: string | null;
+  rotulo: string;
+  // A unidade do item (só nas linhas de um item): em un/ml/l/m o total sai na unidade dele.
+  unidade: Unidade | null;
+  previstoMg: number;
+  baixadoMg: number;
+  baixadoMilesimos: number;
+  foraDaConta: number;
+  situacao: SituacaoDoMaterial | null;
 };
 
 export type BlocoMaterialProps = {
@@ -54,14 +59,11 @@ export type BlocoMaterialProps = {
   emAberto: boolean;
   previsto: MaterialPrevisto;
   algumaPecaComFicha: boolean;
-  baixas: BaixaNaTela[];
+  linhas: LinhaDoMaterialNaTela[];
   ultimoItem: Record<MaterialDaOrdem, string | null>;
 };
 
-const MATERIAIS: readonly MaterialDaOrdem[] = ["argila", "esmalte"];
-
 const CLASSE_BOTAO = "text-corpo h-auto min-h-[44px] px-4 font-semibold";
-
 
 function textoDaSituacao(situacao: SituacaoDoMaterial): string {
   if (situacao.tipo === "completo") {
@@ -72,44 +74,64 @@ function textoDaSituacao(situacao: SituacaoDoMaterial): string {
     : textoFaltamDoPrevisto(textoDePeso(situacao.diferencaMg));
 }
 
-// O bloco "Material usado" da ordem (UI-SPEC §"Coluna da direita — Bloco Material usado"): a dica,
-// uma linha por material com previsto (esmalte só no caminho completo — o módulo puro já o zera no
-// biscoito, Pitfall 9) com "{X} de {Y} kg" e a situação, as notas (peças sem ficha, baixas em outras
-// unidades), "Baixas feitas" e os botões — "Baixa parcial" e "Baixa total" (`outline` os dois, UI-D5:
-// o terracota da ordem ativa é o "Terminei"; "Baixa total" desabilitado quando nada falta) e
-// "+ Dar baixa de outro material". Concluída e cancelada: só leitura.
+// O total baixado de uma linha: em peso ("850 g", "1,25 kg") — ou, na linha de um item contado em un/ml/
+// l/m, na unidade dele ("3 un").
+function textoDoBaixado(linha: LinhaDoMaterialNaTela): string {
+  if (linha.unidade !== null && miligramasPorMilesimo(linha.unidade) === null) {
+    return `${textoDeMilesimos(linha.baixadoMilesimos)} ${ROTULO_UNIDADE[linha.unidade]}`;
+  }
+  return textoDePeso(linha.baixadoMg);
+}
+
+function testIdDaLinha(linha: LinhaDoMaterialNaTela): string {
+  if (linha.material === null) {
+    return "ordem-material-outro";
+  }
+  return linha.itemId === null ? `ordem-material-${linha.material}` : "ordem-material-item";
+}
+
+// O bloco "Material usado" da ordem (UI-SPEC §"Coluna da direita — Bloco Material usado"; por item do
+// plano desde a quick 261211-0zn): a dica e uma linha por material — Argila e Esmalte genéricos (o que
+// não tem item escolhido no plano; ordem sem plano fica igual a antes), uma por argila e uma por esmalte
+// do plano e, no fim, uma por "outro material" baixado. Com previsto: "{X} de {Y}" e a situação; sem
+// previsto (peça sem ficha, biscoito comprado): só o real. "Baixa parcial" e "Baixa total" (`outline`
+// os dois, UI-D5; total desabilitado quando nada falta) abrem a folha com o item da linha já escolhido;
+// "+ Dar baixa de outro material" continua. Concluída e cancelada: só leitura.
 export function BlocoMaterial({
   ordemId,
   emAberto,
   previsto,
   algumaPecaComFicha,
-  baixas,
+  linhas,
   ultimoItem,
 }: BlocoMaterialProps) {
   const [folha, setFolha] = useState<{ pedido: PedidoDeBaixa; chave: number } | null>(null);
   const ultimaChave = useRef(0);
 
-  const linhas = MATERIAIS.flatMap((material) => {
-    const previstoMg = material === "argila" ? previsto.argilaMg : previsto.esmalteMg;
-    if (previstoMg <= 0) {
-      return [];
-    }
-    const baixado = baixadoEmMg(baixas, material);
-    return [
-      {
-        material,
-        previstoMg,
-        baixadoMg: baixado.mg,
-        foraDaConta: baixado.foraDaConta,
-        situacao: situacaoDoMaterial(previstoMg, baixado.mg),
-      },
-    ];
-  });
-  const foraDaConta = linhas.reduce((total, linha) => total + linha.foraDaConta, 0);
+  // A nota "baixas em outras unidades" só vale para as genéricas (misturam itens); a linha de um item
+  // já mostra o total na unidade dele.
+  const foraDaConta = linhas
+    .filter((linha) => linha.itemId === null)
+    .reduce((total, linha) => total + linha.foraDaConta, 0);
 
   function abrir(pedido: PedidoDeBaixa) {
     ultimaChave.current += 1;
     setFolha({ pedido, chave: ultimaChave.current });
+  }
+
+  function pedidoDaLinha(linha: LinhaDoMaterialNaTela, modo: "total" | "parcial"): PedidoDeBaixa | null {
+    if (linha.material === null) {
+      return null;
+    }
+    return {
+      modo,
+      material: linha.material,
+      previstoMg: linha.previstoMg,
+      baixadoMg: linha.baixadoMg,
+      itemPreEscolhidoId: linha.itemId ?? ultimoItem[linha.material],
+      itemDaLinhaId: linha.itemId,
+      rotuloDoItem: linha.itemId === null ? null : linha.rotulo,
+    };
   }
 
   return (
@@ -125,78 +147,90 @@ export function BlocoMaterial({
 
       {linhas.length > 0 ? (
         <ul className="flex flex-col">
-          {linhas.map((linha) => (
-            <li
-              key={linha.material}
-              data-testid={`ordem-material-${linha.material}`}
-              data-situacao={linha.situacao.tipo}
-              className="border-borda flex flex-col gap-2 border-b py-4 last:border-b-0"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <span className="text-corpo text-tinta font-semibold">
-                  {ROTULO_DO_MATERIAL[linha.material]}
-                </span>
-                <span
-                  data-testid="ordem-material-conta"
-                  className="text-corpo text-tinta font-semibold tabular-nums"
-                >
-                  {textoBaixadoDoPrevisto(textoDePeso(linha.baixadoMg), textoDePeso(linha.previstoMg))}
-                </span>
-              </div>
-              <p
-                data-testid="ordem-material-situacao"
-                className={cn(
-                  "text-apoio",
-                  linha.situacao.tipo === "passou"
-                    ? "text-atencao font-semibold"
-                    : "text-tinta-media",
-                )}
+          {linhas.map((linha) => {
+            const parcial = pedidoDaLinha(linha, "parcial");
+            const total = pedidoDaLinha(linha, "total");
+            const ariaParcial =
+              linha.material === null
+                ? ROTULO_BAIXA_PARCIAL
+                : linha.itemId === null
+                  ? ariaLabelBaixa(ROTULO_BAIXA_PARCIAL, linha.material)
+                  : ariaLabelBaixaDoItem(ROTULO_BAIXA_PARCIAL, linha.rotulo);
+            const ariaTotal =
+              linha.material === null
+                ? ROTULO_BAIXA_TOTAL
+                : linha.itemId === null
+                  ? ariaLabelBaixa(ROTULO_BAIXA_TOTAL, linha.material)
+                  : ariaLabelBaixaDoItem(ROTULO_BAIXA_TOTAL, linha.rotulo);
+            const sufixo = linha.itemId === null && linha.material !== null ? `-${linha.material}` : "-item";
+            return (
+              <li
+                key={linha.chave}
+                data-testid={testIdDaLinha(linha)}
+                data-material={linha.material ?? "outro"}
+                data-item-id={linha.itemId ?? undefined}
+                data-situacao={linha.situacao?.tipo ?? "sem-previsto"}
+                className="border-borda flex flex-col gap-2 border-b py-4 last:border-b-0"
               >
-                {textoDaSituacao(linha.situacao)}
-              </p>
-              {emAberto ? (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    data-testid={`ordem-baixa-parcial-${linha.material}`}
-                    aria-label={ariaLabelBaixa(ROTULO_BAIXA_PARCIAL, linha.material)}
-                    onClick={() =>
-                      abrir({
-                        modo: "parcial",
-                        material: linha.material,
-                        previstoMg: linha.previstoMg,
-                        baixadoMg: linha.baixadoMg,
-                        itemPreEscolhidoId: ultimoItem[linha.material],
-                      })
-                    }
-                    className={CLASSE_BOTAO}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span
+                    data-testid="ordem-material-rotulo"
+                    className="text-corpo text-tinta font-semibold [overflow-wrap:anywhere]"
                   >
-                    {ROTULO_BAIXA_PARCIAL}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    data-testid={`ordem-baixa-total-${linha.material}`}
-                    aria-label={ariaLabelBaixa(ROTULO_BAIXA_TOTAL, linha.material)}
-                    disabled={linha.situacao.tipo !== "faltam"}
-                    onClick={() =>
-                      abrir({
-                        modo: "total",
-                        material: linha.material,
-                        previstoMg: linha.previstoMg,
-                        baixadoMg: linha.baixadoMg,
-                        itemPreEscolhidoId: ultimoItem[linha.material],
-                      })
-                    }
-                    className={CLASSE_BOTAO}
+                    {linha.rotulo}
+                  </span>
+                  <span
+                    data-testid="ordem-material-conta"
+                    className="text-corpo text-tinta font-semibold tabular-nums"
                   >
-                    {ROTULO_BAIXA_TOTAL}
-                  </Button>
+                    {linha.situacao
+                      ? textoBaixadoDoPrevisto(textoDoBaixado(linha), textoDePeso(linha.previstoMg))
+                      : textoSoOBaixado(textoDoBaixado(linha))}
+                  </span>
                 </div>
-              ) : null}
-            </li>
-          ))}
+                <p
+                  data-testid="ordem-material-situacao"
+                  className={cn(
+                    "text-apoio",
+                    linha.situacao?.tipo === "passou" ? "text-atencao font-semibold" : "text-tinta-media",
+                  )}
+                >
+                  {linha.situacao
+                    ? textoDaSituacao(linha.situacao)
+                    : linha.material === null
+                      ? TEXTO_OUTRO_MATERIAL
+                      : TEXTO_SEM_PREVISTO_DO_ITEM}
+                </p>
+                {emAberto && parcial && total ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      data-testid={`ordem-baixa-parcial${sufixo}`}
+                      aria-label={ariaParcial}
+                      onClick={() => abrir(parcial)}
+                      className={CLASSE_BOTAO}
+                    >
+                      {ROTULO_BAIXA_PARCIAL}
+                    </Button>
+                    {linha.situacao ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        data-testid={`ordem-baixa-total${sufixo}`}
+                        aria-label={ariaTotal}
+                        disabled={linha.situacao.tipo !== "faltam"}
+                        onClick={() => abrir(total)}
+                        className={CLASSE_BOTAO}
+                      >
+                        {ROTULO_BAIXA_TOTAL}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
 
@@ -215,36 +249,6 @@ export function BlocoMaterial({
         </p>
       ) : null}
 
-      {baixas.length > 0 ? (
-        <div className="flex flex-col gap-1 pt-2">
-          <h3 className="text-apoio text-tinta-fraca font-semibold tracking-[0.06em] uppercase">
-            {TITULO_BAIXAS_FEITAS}
-          </h3>
-          <ul data-testid="ordem-baixas-feitas" className="flex flex-col">
-            {baixas.map((baixa) => (
-              <li
-                key={baixa.id}
-                data-testid="ordem-baixa-feita"
-                className="border-borda flex flex-col gap-1 border-b py-2 last:border-b-0"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-corpo text-tinta min-w-0 [overflow-wrap:anywhere]">
-                    {baixa.nome}
-                  </span>
-                  <span className="text-corpo text-tinta shrink-0 whitespace-nowrap tabular-nums">
-                    {textoDeMilesimos(Math.abs(baixa.quantidadeMilesimos))}{" "}
-                    {ROTULO_UNIDADE[baixa.unidade]}
-                  </span>
-                </div>
-                <span className="text-apoio text-tinta-fraca [overflow-wrap:anywhere]">
-                  {textoSubLinhaDaBaixa(baixa.diaMes, baixa.registradoPorNome)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
       {emAberto ? (
         <div className="flex pt-2">
           <Button
@@ -258,6 +262,8 @@ export function BlocoMaterial({
                 previstoMg: 0,
                 baixadoMg: 0,
                 itemPreEscolhidoId: null,
+                itemDaLinhaId: null,
+                rotuloDoItem: null,
               })
             }
             className={cn(CLASSE_BOTAO, "whitespace-normal")}

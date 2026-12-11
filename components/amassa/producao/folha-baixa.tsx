@@ -56,13 +56,17 @@ import { SeletorMaterial } from "@/components/amassa/estoque/seletor-material";
 
 // O que abriu a folha: "Baixa total" / "Baixa parcial" de argila ou esmalte, ou "+ Dar baixa de outro
 // material" (`material` nulo, previsto e baixado zero). `itemPreEscolhidoId` = o item da última
-// baixa do mesmo material nesta ordem (UI-D6).
+// baixa do mesmo material nesta ordem (UI-D6) — ou, aberta da linha de um item do plano (quick
+// 261211-0zn), o próprio item. `itemDaLinhaId` = o item da linha do "Material usado" (nulo na genérica e
+// no "outro"): a "Baixa total" confere, sob a trava, o baixado DAQUELE item. `rotuloDoItem` vai no título.
 export type PedidoDeBaixa = {
   modo: "total" | "parcial" | "outro";
   material: MaterialDaOrdem | null;
   previstoMg: number;
   baixadoMg: number;
   itemPreEscolhidoId: string | null;
+  itemDaLinhaId: string | null;
+  rotuloDoItem: string | null;
 };
 
 type CampoDaBaixa = "material" | "quantidade" | "geral";
@@ -193,6 +197,7 @@ export function FolhaBaixa({
         // Revisão 06.1, WR-101: na "Baixa total", o que esta tela acreditava já baixado — o servidor
         // refaz a soma sob a trava da ordem e recusa se outra baixa entrou no meio.
         baixadoEsperadoMg: pedido.modo === "total" ? pedido.baixadoMg : null,
+        itemDaLinhaId: pedido.itemDaLinhaId,
       });
       if (!resposta.ok && resposta.recarregar) {
         // O "total" desta folha já não vale: ela fecha, a frase fica no toast (que sobrevive à
@@ -273,7 +278,7 @@ export function FolhaBaixa({
     );
   }
 
-  const titulo = tituloDaFolhaDeBaixa(pedido.modo, pedido.material);
+  const titulo = tituloDaFolhaDeBaixa(pedido.modo, pedido.material, pedido.rotuloDoItem);
   const dica = pedido.modo === "total" ? DICA_BAIXA_TOTAL : DICA_BAIXA_PARCIAL;
   // Com material escolhido e a situação calculada, a descrição visível é o resumo do previsto.
   const temResumo = pedido.material !== null && situacao;

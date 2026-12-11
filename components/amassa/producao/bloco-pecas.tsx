@@ -1,12 +1,12 @@
 import { hrefDoCaixa, hrefDoOrcamento } from "@/lib/financeiro/navegacao";
-import type { OrigemDaOrdem, PecaDaOrdem } from "@/lib/producao/consultas";
+import type { OpcaoDoPlano, OrigemDaOrdem, PecaDaOrdem } from "@/lib/producao/consultas";
 import { horasDaOrdem, horasDaPeca } from "@/lib/producao/horas";
+import { textoDaLinhaDoPlano } from "@/lib/producao/plano";
 import {
   TEXTO_NO_FINANCEIRO,
   TEXTO_SEM_ESTIMATIVA,
   TEXTO_TRABALHO_ESTIMADO,
   TEXTO_VEIO_DO,
-  TITULO_PECAS,
   altDaFotoDeReferencia,
   textoAMais,
   textoHoras,
@@ -16,13 +16,18 @@ import {
   textoVendaDaOrigem,
 } from "@/lib/producao/textos";
 import { rotaDeGestao } from "@/lib/rotas/gestao";
-import { CampoAMais } from "./campo-a-mais";
+import { CabecalhoPecasPlanejavel } from "./cabecalho-pecas-planejavel";
 
 export type BlocoPecasProps = {
   ordemId: string;
-  // O campo "fazer a mais, de segurança" só existe em encomenda aguardando o sinal ou ativa (D-15;
-  // na casa todas as boas vão para o estoque). Quem decide é a página; o servidor confere de novo.
+  // "Planejar" (quick 261211-0zn) só com a ordem aguardando o sinal ou em andamento. Quem decide é a
+  // página; o servidor confere de novo, sob a trava.
+  podePlanejar: boolean;
+  // As peças de segurança (o antigo "fazer a mais", que saiu da vista normal e foi para o "Planejar")
+  // só existem em encomenda aguardando o sinal ou ativa (D-15; na casa todas as boas vão para o estoque).
   podeDefinirAMais: boolean;
+  // Os materiais que se escolhem numa linha do plano — só carregados quando dá para planejar.
+  opcoesDoPlano: OpcaoDoPlano[];
   pecas: PecaDaOrdem[];
   // Ids de `orcamento_fotos` — a foto sai pela rota autenticada que já existe; nada é copiado.
   fotos: string[];
@@ -37,7 +42,18 @@ const CLASSE_LINK = "text-acento font-semibold underline underline-offset-2";
 // foto inteira em nova aba por `/gestao/api/orcamentos/fotos/{id}` — a rota que já existe, com
 // `exigirUsuario()`; nenhum arquivo copiado) e a linha de origem com os links para o orçamento e
 // para a venda.
-export function BlocoPecas({ ordemId, podeDefinirAMais, pecas, fotos, origem }: BlocoPecasProps) {
+//
+// Quick 261211-0zn: o "Planejar" no canto de cima abre o modo de edição do plano (`EditorDoPlano`); a
+// vista normal é só texto — com plano, as linhas dele ("8× MA · B07 Verde lago") no lugar da cor.
+export function BlocoPecas({
+  ordemId,
+  podePlanejar,
+  podeDefinirAMais,
+  opcoesDoPlano,
+  pecas,
+  fotos,
+  origem,
+}: BlocoPecasProps) {
   // Horas da ficha × (pedido + a mais) — as a mais dão o mesmo trabalho (`lib/producao/horas.ts`).
   const horasPorPeca = pecas.map(horasDaPeca);
   const horasDaOrdemToda = horasDaOrdem(pecas);
@@ -48,9 +64,27 @@ export function BlocoPecas({ ordemId, podeDefinirAMais, pecas, fotos, origem }: 
       data-testid="ordem-pecas"
       className="bg-superficie border-borda flex flex-col gap-2 rounded-lg border p-4"
     >
-      <h2 id="ordem-pecas-titulo" className="text-titulo text-tinta">
-        {TITULO_PECAS}
-      </h2>
+      <CabecalhoPecasPlanejavel
+        ordemId={ordemId}
+        podePlanejar={podePlanejar}
+        podeDefinirAMais={podeDefinirAMais}
+        opcoes={opcoesDoPlano}
+        pecas={pecas.map((peca) => ({
+          id: peca.id,
+          descricao: peca.descricao,
+          quantidade: peca.quantidade,
+          aMais: peca.aMais,
+          linhas: peca.linhas.map((linha) => ({
+            id: linha.id,
+            quantidade: linha.quantidade,
+            argilaItemId: linha.argila?.id ?? null,
+            esmalteItemId: linha.esmalte?.id ?? null,
+            pintada: linha.pintada,
+            argila: linha.argila,
+            esmalte: linha.esmalte,
+          })),
+        }))}
+      >
       <ul className="flex flex-col">
         {pecas.map((peca, indice) => {
           const horas = horasPorPeca[indice];
@@ -82,29 +116,36 @@ export function BlocoPecas({ ordemId, podeDefinirAMais, pecas, fotos, origem }: 
                   </span>
                 ) : null}
               </div>
+              {peca.linhas.length > 0 ? (
+                <ul data-testid="ordem-peca-plano" className="flex flex-col">
+                  {peca.linhas.map((linha) => (
+                    <li
+                      key={linha.id}
+                      data-testid="ordem-peca-plano-linha"
+                      className="text-corpo text-tinta tabular-nums [overflow-wrap:anywhere]"
+                    >
+                      {textoDaLinhaDoPlano(linha)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <span
                 data-testid="ordem-peca-sub-linha"
                 className="text-apoio text-tinta-fraca [overflow-wrap:anywhere]"
               >
                 {textoSubLinhaDaPeca({
-                  cor: peca.cor,
+                  // Com plano, a cor do orçamento dá lugar às linhas (a escolha de verdade).
+                  cor: peca.linhas.length > 0 ? null : peca.cor,
                   personalizacao: peca.personalizacao,
                   temFicha: peca.fichaId !== null,
                   exclusiva: peca.exclusiva === true,
                 })}
               </span>
-              {podeDefinirAMais ? (
-                <CampoAMais
-                  ordemId={ordemId}
-                  pecaId={peca.id}
-                  nomeDaPeca={peca.descricao}
-                  aMais={peca.aMais}
-                />
-              ) : null}
             </li>
           );
         })}
       </ul>
+      </CabecalhoPecasPlanejavel>
 
       {fotos.length > 0 ? (
         <div className="flex flex-wrap gap-2 pt-2">
