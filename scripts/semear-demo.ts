@@ -830,6 +830,10 @@ async function criarCatalogo(): Promise<void> {
     ["cone", { nome: "Cone pirométrico 6", unidade: "un", categoriaCompra: CATEGORIA_INSUMO, minimoMilesimos: 20000, fornecedor: "ferramentas", pacoteMilesimos: 50000, pacoteCentavos: 21000, acabando: true }],
     ["embalagem", { nome: "Papel de seda para embalar peças", unidade: "un", categoriaCompra: CATEGORIA_INSUMO, minimoMilesimos: 100000, fornecedor: "embalagens", pacoteMilesimos: 500000, pacoteCentavos: 9500 }],
     ["pincel_aula", { nome: "Pincel para aula", unidade: "un", categoriaCompra: "Material de aula", minimoMilesimos: 10000, fornecedor: "ferramentas", pacoteMilesimos: 20000, pacoteCentavos: 24000 }],
+    // Quick 261211-fa2: o material das fichas de evento (aquarela e aniversário).
+    ["papel_aquarela", { nome: "Papel para aquarela A4 300 g", unidade: "un", categoriaCompra: "Material de aula", minimoMilesimos: 20000, fornecedor: "ferramentas", pacoteMilesimos: 50000, pacoteCentavos: 15000 }],
+    ["aquarela", { nome: "Tinta aquarela (mistura de cores)", unidade: "ml", categoriaCompra: "Material de aula", minimoMilesimos: 100000, fornecedor: "ferramentas", pacoteMilesimos: 500000, pacoteCentavos: 9000 }],
+    ["avental_aula", { nome: "Avental de aula infantil", unidade: "un", categoriaCompra: "Material de aula", minimoMilesimos: 5000, fornecedor: "ferramentas", pacoteMilesimos: 10000, pacoteCentavos: 25000 }],
     ["cafe_grao", { nome: "Café em grão (torra média)", unidade: "kg", categoriaCompra: "Insumos da cafeteria", minimoMilesimos: 3000, fornecedor: "torrefacao", pacoteMilesimos: 5000, pacoteCentavos: 42000, atalhoCompra: true }],
     ["leite", { nome: "Leite integral", unidade: "l", categoriaCompra: "Insumos da cafeteria", minimoMilesimos: 12000, fornecedor: "laticinio", pacoteMilesimos: 24000, pacoteCentavos: 13000, acabando: true }],
     ["polvilho", { nome: "Polvilho azedo", unidade: "kg", categoriaCompra: "Insumos da cafeteria", minimoMilesimos: 5000, fornecedor: "laticinio", pacoteMilesimos: 10000, pacoteCentavos: 12000 }],
@@ -920,6 +924,7 @@ function estoqueDePartida(): void {
   agendar(dia(-92), "09:00", () =>
     comprar(dia(-92), "09:00", "ferramentas", [
       { chave: "mat:cone", pacotes: 1 }, { chave: "mat:pincel_aula", pacotes: 1 },
+      { chave: "mat:papel_aquarela", pacotes: 1 }, { chave: "mat:aquarela", pacotes: 1 }, { chave: "mat:avental_aula", pacotes: 1 },
       { chave: "loja:avental", pacotes: 1 }, { chave: "loja:kit_pinceis", pacotes: 1 },
     ]),
   );
@@ -2403,6 +2408,111 @@ async function deixarAcabando(): Promise<void> {
 // Resumo
 // ---------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------
+// Fichas de evento (quick 261211-fa2, entrega 1 de 4) — o modelo de preço de cada tipo de evento, na aba
+// Fichas da Agenda. Só apontam para itens do catálogo: o custo do material vem AO VIVO do custo médio do
+// Estoque (D-05), então a ordem em relação à linha do tempo não importa. Nomes e valores inventados.
+// ---------------------------------------------------------------------------------------------
+
+type FichaDaDemo = {
+  nome: string;
+  tipo: "aula_avulsa" | "oficina" | "aniversario" | "evento_contratado";
+  vagas: number;
+  preco:
+    | { modelo: "por_pessoa"; centavos: number; minimo: number | null }
+    | { modelo: "pacote"; centavos: number; ate: number; extra: number };
+  meio: "pix" | "dinheiro" | "cartao";
+  materiais: { chave: string; milesimos: number; usos?: number }[];
+  custos: { descricao: string; centavos: number; base: "evento" | "pessoa" }[];
+  observacao?: string;
+};
+
+async function criarFichasDeEvento(): Promise<void> {
+  const fichas: FichaDaDemo[] = [
+    {
+      nome: "Aula de aquarela",
+      tipo: "aula_avulsa",
+      vagas: 10,
+      preco: { modelo: "por_pessoa", centavos: 9000, minimo: null },
+      meio: "cartao",
+      materiais: [
+        { chave: "mat:papel_aquarela", milesimos: 1000 },
+        { chave: "mat:aquarela", milesimos: 5000 },
+        { chave: "mat:pincel_aula", milesimos: 1000, usos: 50 },
+      ],
+      custos: [],
+      observacao: "Cada pessoa leva a pintura para casa.",
+    },
+    {
+      nome: "Oficina de modelagem",
+      tipo: "oficina",
+      vagas: 8,
+      preco: { modelo: "por_pessoa", centavos: 18000, minimo: 4 },
+      meio: "pix",
+      materiais: [{ chave: "mat:argila", milesimos: 1000 }],
+      custos: [{ descricao: "Queima das peças", centavos: 1500, base: "pessoa" }],
+    },
+    {
+      nome: "Aniversário infantil — pintura de pecinhas",
+      tipo: "aniversario",
+      vagas: 15,
+      preco: { modelo: "pacote", centavos: 90000, ate: 10, extra: 6000 },
+      meio: "pix",
+      materiais: [{ chave: "mat:avental_aula", milesimos: 1000, usos: 30 }],
+      custos: [{ descricao: "Monitora auxiliar", centavos: 15000, base: "evento" }],
+    },
+    {
+      nome: "Evento de empresa — modelagem em equipe",
+      tipo: "evento_contratado",
+      vagas: 25,
+      preco: { modelo: "pacote", centavos: 350000, ate: 20, extra: 15000 },
+      meio: "cartao",
+      materiais: [{ chave: "mat:argila", milesimos: 1500 }],
+      custos: [
+        { descricao: "Deslocamento e montagem", centavos: 25000, base: "evento" },
+        { descricao: "Professora convidada", centavos: 40000, base: "evento" },
+      ],
+    },
+  ];
+  for (const ficha of fichas) {
+    const fichaId = await idDe(
+      `insert into fichas_evento
+         (nome, tipo, vagas, observacao, modelo_preco, preco_pessoa_centavos, minimo_pessoas, pacote_centavos,
+          pacote_ate_pessoas, extra_pessoa_centavos, meio_estimado, criado_por)
+       values ($1, $2::tipo_ficha_evento, $3, $4, $5::modelo_preco_ficha, $6, $7, $8, $9, $10, $11::forma_pagamento, $12)
+       returning id`,
+      [
+        ficha.nome,
+        ficha.tipo,
+        ficha.vagas,
+        ficha.observacao ?? null,
+        ficha.preco.modelo,
+        ficha.preco.modelo === "por_pessoa" ? ficha.preco.centavos : null,
+        ficha.preco.modelo === "por_pessoa" ? ficha.preco.minimo : null,
+        ficha.preco.modelo === "pacote" ? ficha.preco.centavos : null,
+        ficha.preco.modelo === "pacote" ? ficha.preco.ate : null,
+        ficha.preco.modelo === "pacote" ? ficha.preco.extra : null,
+        ficha.meio,
+        usuarioId,
+      ],
+    );
+    for (const [posicao, material] of ficha.materiais.entries()) {
+      await cliente.query(
+        `insert into ficha_evento_materiais (ficha_evento_id, item_id, quantidade_milesimos, duravel, usos, posicao)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [fichaId, item(material.chave).id, material.milesimos, material.usos !== undefined, material.usos ?? null, posicao],
+      );
+    }
+    for (const [posicao, custo] of ficha.custos.entries()) {
+      await cliente.query(
+        `insert into ficha_evento_custos (ficha_evento_id, descricao, valor_centavos, base, posicao)
+         values ($1, $2, $3, $4::base_custo_ficha, $5)`,
+        [fichaId, custo.descricao, custo.centavos, custo.base, posicao],
+      );
+    }
+  }
+}
+
 async function resumo(): Promise<void> {
   const consultas: [string, string][] = [
     ["Produção — ordens", "select count(*) from ordens_producao"],
@@ -2434,6 +2544,7 @@ async function resumo(): Promise<void> {
     ["Caixa — parcelas a pagar (em aberto)", "select count(*) from parcelas p join documentos d on d.id = p.documento_id where d.tipo = 'despesa' and p.pago_em is null"],
     ["Caixa — contas fixas", "select count(*) from contas_fixas"],
     ["Caixa — vendido nos últimos 30 dias (R$)", "select to_char(coalesce(sum(p.valor_centavos), 0) / 100.0, 'FM999G999D00') from parcelas p join documentos d on d.id = p.documento_id where d.tipo = 'venda' and p.pago_em >= (now() at time zone 'America/Sao_Paulo')::date - 30"],
+    ["Fichas de evento (ativas) / materiais / outros custos", "select (select count(*) from fichas_evento where arquivada_em is null) || ' / ' || (select count(*) from ficha_evento_materiais) || ' / ' || (select count(*) from ficha_evento_custos)"],
     ["Lembretes (abertos / feitos)", "select count(*) filter (where feito_em is null) || ' / ' || count(*) filter (where feito_em is not null) from lembretes"],
   ];
   console.log("\nResumo do banco depois da semeadura (contado no banco):");
@@ -2508,6 +2619,7 @@ async function main(): Promise<void> {
     await criarLembretes();
     console.log(`Gravando a linha do tempo (${tarefas.length} acontecimentos)...`);
     await executarLinhaDoTempo();
+    await criarFichasDeEvento();
     await ajustarFichasDaDemo();
     await deixarAcabando();
     await cliente.query("commit");
