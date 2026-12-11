@@ -290,7 +290,7 @@ export type MovimentoDoEvento = { itemId: string; destino: string | null; quanti
 export async function movimentosDoEvento(eventoId: string): Promise<MovimentoDoEvento[]> {
   return comCliente(async (cliente) => {
     const { rows } = await cliente.query<MovimentoDoEvento>(
-      `select item_id as "itemId", destino::text as destino, quantidade_milesimos as "quantidadeMilesimos"
+      `select item_id as "itemId", destino::text as destino, quantidade_milesimos::int as "quantidadeMilesimos"
          from movimentacoes_estoque where evento_id = $1 order by numero`,
       [eventoId],
     );
