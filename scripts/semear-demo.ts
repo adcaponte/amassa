@@ -36,6 +36,14 @@ import path from "node:path";
 import { Client } from "pg";
 import sharp from "sharp";
 
+import {
+  copiaDaFicha,
+  planejarCobrancaDoContratado,
+  valorSugeridoDoContratado,
+  type FichaParaCopia,
+} from "../lib/agenda/evento-pela-ficha";
+import { paraFichaDeConta } from "../lib/agenda/ficha-evento";
+import { descricaoDaVendaDoContratado } from "../lib/agenda/textos-fichas";
 import { datasDaTurma, diaDaSemanaDe } from "../lib/agenda/turma";
 import { valorProporcional, vencimentoDaMensalidade } from "../lib/agenda/mensalidade";
 import { gerarHash } from "../lib/auth/senha";
@@ -2427,6 +2435,9 @@ type FichaDaDemo = {
   observacao?: string;
 };
 
+// As fichas gravadas, no formato que a cópia do dia lê (quick 261211-guo) — por nome.
+const fichasDaDemo = new Map<string, FichaParaCopia>();
+
 async function criarFichasDeEvento(): Promise<void> {
   const fichas: FichaDaDemo[] = [
     {
@@ -2510,6 +2521,168 @@ async function criarFichasDeEvento(): Promise<void> {
         [fichaId, custo.descricao, custo.centavos, custo.base, posicao],
       );
     }
+    const materiais: FichaParaCopia["materiais"][number][] = [];
+    for (const material of ficha.materiais) {
+      const doCatalogo = await uma<{ nome: string; unidade: string }>(
+        "select nome, coalesce(unidade::text, 'un') as unidade from itens_catalogo where id = $1",
+        [item(material.chave).id],
+      );
+      materiais.push({
+        itemId: item(material.chave).id,
+        nome: doCatalogo.nome,
+        unidade: doCatalogo.unidade,
+        quantidadeMilesimos: material.milesimos,
+        duravel: material.usos !== undefined,
+        usos: material.usos ?? null,
+      });
+    }
+    fichasDaDemo.set(ficha.nome, {
+      id: fichaId,
+      nome: ficha.nome,
+      tipo: ficha.tipo,
+      vagas: ficha.vagas,
+      modeloPreco: ficha.preco.modelo,
+      precoPessoaCentavos: ficha.preco.modelo === "por_pessoa" ? ficha.preco.centavos : null,
+      minimoPessoas: ficha.preco.modelo === "por_pessoa" ? ficha.preco.minimo : null,
+      pacoteCentavos: ficha.preco.modelo === "pacote" ? ficha.preco.centavos : null,
+      pacoteAtePessoas: ficha.preco.modelo === "pacote" ? ficha.preco.ate : null,
+      extraPessoaCentavos: ficha.preco.modelo === "pacote" ? ficha.preco.extra : null,
+      meioEstimado: ficha.meio,
+      materiais,
+      custos: ficha.custos.map((custo) => ({ descricao: custo.descricao, valorCentavos: custo.centavos, base: custo.base })),
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Eventos lançados pela ficha (quick 261211-guo, entrega 2 de 4): duas aulas com a cópia do dia e dois eventos
+// contratados com a venda e as parcelas em aberto. A cópia sai SEMPRE de `copiaDaFicha()` (o módulo puro), com os
+// estados do Estoque que o próprio semeador valorou (`valorarMovimento`, o mesmo cálculo da aba Fichas). As
+// parcelas saem de `planejarCobrancaDoContratado`. Nomes, endereço e valores inventados.
+// ---------------------------------------------------------------------------------------------
+
+function fichaDaDemo(nome: string): FichaParaCopia {
+  const ficha = fichasDaDemo.get(nome);
+  if (!ficha) {
+    throw new Error(`A ficha de evento "${nome}" não foi criada.`);
+  }
+  return ficha;
+}
+
+function copiaDoDia(ficha: FichaParaCopia, pessoas: number, receitaCentavos: number): string {
+  return JSON.stringify(
+    copiaDaFicha({
+      ficha,
+      estados,
+      taxaCartaoPontosBase: TAXA_CARTAO_PONTOS_BASE,
+      hoje: HOJE,
+      pessoas,
+      receitaDoEventoCentavos: receitaCentavos,
+    }),
+  );
+}
+
+async function criarEventosPelaFicha(): Promise<void> {
+  const aulas = [
+    { ficha: "Aula de aquarela", data: dia(5), inicio: "15:00", fim: "17:30", tema: "Inverno na janela" },
+    { ficha: "Oficina de modelagem", data: dia(12), inicio: "09:00", fim: "12:00", tema: "Tigelas do cerrado" },
+  ];
+  for (const aula of aulas) {
+    const ficha = fichaDaDemo(aula.ficha);
+    const preco = ficha.precoPessoaCentavos ?? 0;
+    await cliente.query(
+      `insert into eventos (tipo, data, inicio, fim, titulo, vagas, preco_centavos, publico, ficha_evento_id,
+         copia_da_ficha, tema, criado_por)
+       values ('avulsa', $1, $2, $3, $4, $5, $6, true, $7, $8::jsonb, $9, $10)`,
+      [aula.data, aula.inicio, aula.fim, ficha.nome, ficha.vagas, preco, ficha.id, copiaDoDia(ficha, ficha.vagas, preco * ficha.vagas), aula.tema, usuarioId],
+    );
+  }
+
+  const contratados = [
+    {
+      ficha: "Aniversário infantil — pintura de pecinhas",
+      cliente: { nome: "Rosana Teixeira", telefone: "(62) 9 0000-7310" },
+      titulo: "Aniversário do Davi — 7 anos",
+      data: dia(9),
+      inicio: "15:00",
+      fim: "18:00",
+      convidados: 12,
+      local: "atelie" as const,
+      endereco: null,
+      tema: "Dinossauros",
+      vezes: 1,
+    },
+    {
+      ficha: "Evento de empresa — modelagem em equipe",
+      cliente: { nome: "Grupo Ipê Amarelo Consultoria", telefone: "(62) 9 0000-7425" },
+      titulo: "Integração da equipe Ipê Amarelo",
+      data: dia(24),
+      inicio: "09:00",
+      fim: "13:00",
+      convidados: 22,
+      local: "cliente" as const,
+      endereco: "Rua das Cigarras, 140 — Setor Inventado",
+      tema: null,
+      vezes: 3,
+    },
+  ];
+  for (const contratado of contratados) {
+    const ficha = fichaDaDemo(contratado.ficha);
+    const conta = paraFichaDeConta(ficha, estados);
+    const valor = valorSugeridoDoContratado(conta.preco, contratado.convidados);
+    const cobranca = planejarCobrancaDoContratado({
+      totalCentavos: valor,
+      dataDoEvento: contratado.data,
+      hoje: HOJE,
+      vezes: contratado.vezes,
+    });
+    if (!cobranca.ok) {
+      throw new Error(`As parcelas do contratado "${contratado.titulo}" não cabem: ${cobranca.erro}`);
+    }
+    const clienteId = await idDe(
+      "insert into clientes (nome, telefone, criado_por) values ($1, $2, $3) returning id",
+      [contratado.cliente.nome, contratado.cliente.telefone, usuarioId],
+    );
+    const venda = await lancarDocumento({
+      tipo: "venda",
+      data: HOJE,
+      hora: "11:00",
+      pessoaNome: contratado.cliente.nome,
+      clienteId,
+      linhas: [
+        {
+          descricao: descricaoDaVendaDoContratado(contratado.titulo, contratado.data, contratado.convidados),
+          categoria: item("sistema:inscricao_oficina").categoriaVenda ?? "Aulas e oficinas",
+          valorCentavos: valor,
+        },
+      ],
+      parcelas: cobranca.parcelas.map((parcela) => ({
+        vencimento: parcela.vencimento,
+        valorCentavos: parcela.valorCentavos,
+        forma: "pix" as const,
+        pagoEm: null,
+      })),
+    });
+    await cliente.query(
+      `insert into eventos (tipo, data, inicio, fim, titulo, vagas, preco_centavos, publico, cliente_id, local, endereco,
+         documento_id, ficha_evento_id, copia_da_ficha, tema, criado_por)
+       values ('contratado', $1, $2, $3, $4, $5, null, false, $6, $7::local_evento, $8, $9, $10, $11::jsonb, $12, $13)`,
+      [
+        contratado.data,
+        contratado.inicio,
+        contratado.fim,
+        contratado.titulo,
+        contratado.convidados,
+        clienteId,
+        contratado.local,
+        contratado.endereco,
+        venda.id,
+        ficha.id,
+        copiaDoDia(ficha, contratado.convidados, valor),
+        contratado.tema,
+        usuarioId,
+      ],
+    );
   }
 }
 
@@ -2544,6 +2717,8 @@ async function resumo(): Promise<void> {
     ["Caixa — parcelas a pagar (em aberto)", "select count(*) from parcelas p join documentos d on d.id = p.documento_id where d.tipo = 'despesa' and p.pago_em is null"],
     ["Caixa — contas fixas", "select count(*) from contas_fixas"],
     ["Caixa — vendido nos últimos 30 dias (R$)", "select to_char(coalesce(sum(p.valor_centavos), 0) / 100.0, 'FM999G999D00') from parcelas p join documentos d on d.id = p.documento_id where d.tipo = 'venda' and p.pago_em >= (now() at time zone 'America/Sao_Paulo')::date - 30"],
+    ["Agenda — aulas pela ficha / eventos contratados", "select count(*) filter (where tipo = 'avulsa' and ficha_evento_id is not null) || ' / ' || count(*) filter (where tipo::text = 'contratado') from eventos"],
+    ["  contratados: parcelas em aberto", "select count(*) from parcelas p join eventos e on e.documento_id = p.documento_id where p.pago_em is null"],
     ["Fichas de evento (ativas) / materiais / outros custos", "select (select count(*) from fichas_evento where arquivada_em is null) || ' / ' || (select count(*) from ficha_evento_materiais) || ' / ' || (select count(*) from ficha_evento_custos)"],
     ["Lembretes (abertos / feitos)", "select count(*) filter (where feito_em is null) || ' / ' || count(*) filter (where feito_em is not null) from lembretes"],
   ];
@@ -2620,6 +2795,7 @@ async function main(): Promise<void> {
     console.log(`Gravando a linha do tempo (${tarefas.length} acontecimentos)...`);
     await executarLinhaDoTempo();
     await criarFichasDeEvento();
+    await criarEventosPelaFicha();
     await ajustarFichasDaDemo();
     await deixarAcabando();
     await cliente.query("commit");
