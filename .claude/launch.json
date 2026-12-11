@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gestao-dev",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": ["-NoLogo", "-Command", "npm run dev"],
+      "port": 3000
+    }
+  ]
+}
