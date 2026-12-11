@@ -20,7 +20,8 @@ const B07 = { id: "e-b07", nome: "Verde lago", codigo: "B07" };
 const B13 = { id: "e-b13", nome: "Pitanga", codigo: "B13" };
 const T00 = { id: "e-t00", nome: "Transparente", codigo: "T00" };
 
-const combinacao = (id: string, argila: typeof MA, esmalte: typeof B07) => ({ id, argila, esmalte });
+type Item = { id: string; nome: string; codigo: string | null };
+const combinacao = (id: string, argila: Item, esmalte: Item) => ({ id, argila, esmalte });
 
 describe("codigoDaCombinacao", () => {
   it("junta o código da argila e o do esmalte (MA + B07 → MAB07)", () => {
