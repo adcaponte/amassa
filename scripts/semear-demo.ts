@@ -183,18 +183,26 @@ async function executarLinhaDoTempo(): Promise<void> {
 }
 
 const categorias = new Map<string, { id: string; area: string }>();
+// As categorias com `chave_do_sistema` também entram como "@chave" — as três de material da 0036
+// (quick 261211-cj7) são achadas assim, nunca pelo nome (que o dono pode trocar).
+const CATEGORIA_ARGILA = "@argila";
+const CATEGORIA_ESMALTE = "@esmalte";
+const CATEGORIA_INSUMO = "@insumo_pecas";
 async function carregarCategorias(): Promise<void> {
-  const todas = await linhas<{ id: string; nome: string; area: string }>(
-    "select id, nome, area from categorias",
+  const todas = await linhas<{ id: string; nome: string; area: string; chave: string | null }>(
+    "select id, nome, area, chave_do_sistema as chave from categorias",
   );
   for (const categoria of todas) {
     categorias.set(categoria.nome, { id: categoria.id, area: categoria.area });
+    if (categoria.chave) {
+      categorias.set(`@${categoria.chave}`, { id: categoria.id, area: categoria.area });
+    }
   }
 }
 function categoria(nome: string): { id: string; area: string } {
   const encontrada = categorias.get(nome);
   if (!encontrada) {
-    throw new Error(`Categoria "${nome}" não existe — o banco está migrado (semente da 0016)?`);
+    throw new Error(`Categoria "${nome}" não existe — o banco está migrado (sementes da 0016 e da 0036)?`);
   }
   return encontrada;
 }
@@ -339,7 +347,8 @@ function saldo(chave: string): number {
 }
 
 // Os esmaltes e reagentes que a casa já usa (Theo, chat, 10/12/2026): código, nome, tipo e se começa
-// acabando (para o banner do Estoque ter o que mostrar).
+// acabando (para o banner do Estoque ter o que mostrar). Desde a quick 261211-cj7 todos vão na categoria
+// Esmalte (reagente é esmalte); o "tipo" aqui só muda o mínimo e o pacote.
 const ESMALTES_DA_CASA: readonly [string, string, "esmalte" | "reagente", boolean][] = [
   ["R25", "Maldivas", "reagente", false],
   ["R64", "Búzios", "reagente", false],
@@ -370,8 +379,7 @@ async function criarItem(
     atalhoCompra?: boolean;
     minimoMilesimos?: number;
     observacoes?: string;
-    // Quick 261211-0fm (0033): o tipo e o código do material.
-    tipoMaterial?: "argila" | "esmalte" | "reagente" | "insumo";
+    // Quick 261211-0fm (0033): o código do material.
     codigo?: string;
   } & Omit<Partial<Item>, "id" | "nome" | "precoCentavos" | "categoriaVenda" | "categoriaCompra">,
 ): Promise<Item> {
@@ -379,8 +387,8 @@ async function criarItem(
     `insert into itens_catalogo
        (nome, categoria_venda_id, preco_venda_centavos, aparece_na_venda, atalho_venda,
         controla_estoque, unidade, categoria_compra_id, atalho_compra, estoque_minimo_milesimos,
-        observacoes, tipo_material, codigo)
-     values ($1, $2, $3, $4, $5, $6, $7::unidade_estoque, $8, $9, $10, $11, $12::tipo_material, $13) returning id`,
+        observacoes, codigo)
+     values ($1, $2, $3, $4, $5, $6, $7::unidade_estoque, $8, $9, $10, $11, $12) returning id`,
     [
       dados.nome,
       dados.categoriaVenda ? categoria(dados.categoriaVenda).id : null,
@@ -393,7 +401,6 @@ async function criarItem(
       dados.atalhoCompra ?? false,
       dados.minimoMilesimos ?? 0,
       dados.observacoes ?? null,
-      dados.tipoMaterial ?? null,
       dados.codigo ?? null,
     ],
   );
@@ -502,7 +509,7 @@ async function comprar(
     fornecedorId: fornecedor.id,
     linhas: linhasDaCompra.map((linha) => ({
       descricao: linha.alvo.nome,
-      categoria: linha.alvo.categoriaCompra ?? "Argila, esmalte e insumos",
+      categoria: linha.alvo.categoriaCompra ?? CATEGORIA_INSUMO,
       quantidade: 1,
       quantidadeEstoque: String(linha.milesimos / 1000),
       valorCentavos: linha.valor,
@@ -796,22 +803,22 @@ async function criarCatalogo(): Promise<void> {
     fornecedor: "ferramentas", pacoteMilesimos: 12000, pacoteCentavos: 38400,
   });
 
-  // Materiais: só estoque. Argilas e esmaltes com o tipo e o código da casa (quick 261211-0fm, decisões
-  // do Theo em 10–11/12/2026): argilas MA, LO, BE; esmaltes B (brilhante), A (acetinado), T
-  // (transparente); reagentes R. As chaves `mat:argila` (Marfim) e `mat:argila_be` (Branco everest, a
+  // Materiais: só estoque. Argilas e esmaltes com o código da casa (quick 261211-0fm, decisões do Theo
+  // em 10–11/12/2026): argilas MA, LO, BE; esmaltes B (brilhante), A (acetinado), T (transparente);
+  // reagentes R. Quick 261211-cj7: as argilas na categoria Argila, os 14 esmaltes e reagentes na Esmalte,
+  // e o resto da produção (óxido, cone, papel de seda) na Insumo — o planejador lista só Argila e Esmalte. As chaves `mat:argila` (Marfim) e `mat:argila_be` (Branco everest, a
   // das xícaras) substituem a antiga "Argila de alta temperatura (grês)" e a "Massa de porcelana".
   const materiais: [string, Parameters<typeof criarItem>[1]][] = [
-    ["argila", { nome: "Marfim", tipoMaterial: "argila", codigo: "MA", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 60000, fornecedor: "ceramica", pacoteMilesimos: 100000, pacoteCentavos: 52000, atalhoCompra: true }],
-    ["argila_lo", { nome: "Londres", tipoMaterial: "argila", codigo: "LO", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 25000, fornecedor: "ceramica", pacoteMilesimos: 50000, pacoteCentavos: 31000 }],
-    ["argila_be", { nome: "Branco everest", tipoMaterial: "argila", codigo: "BE", unidade: "kg", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 20000, fornecedor: "ceramica", pacoteMilesimos: 40000, pacoteCentavos: 38000 }],
+    ["argila", { nome: "Marfim", codigo: "MA", unidade: "kg", categoriaCompra: CATEGORIA_ARGILA, minimoMilesimos: 60000, fornecedor: "ceramica", pacoteMilesimos: 100000, pacoteCentavos: 52000, atalhoCompra: true }],
+    ["argila_lo", { nome: "Londres", codigo: "LO", unidade: "kg", categoriaCompra: CATEGORIA_ARGILA, minimoMilesimos: 25000, fornecedor: "ceramica", pacoteMilesimos: 50000, pacoteCentavos: 31000 }],
+    ["argila_be", { nome: "Branco everest", codigo: "BE", unidade: "kg", categoriaCompra: CATEGORIA_ARGILA, minimoMilesimos: 20000, fornecedor: "ceramica", pacoteMilesimos: 40000, pacoteCentavos: 38000 }],
     ...ESMALTES_DA_CASA.map(([codigo, nome, tipo, acabando]): [string, Parameters<typeof criarItem>[1]] => [
       `esm_${codigo.toLowerCase()}`,
       {
         nome,
-        tipoMaterial: tipo,
         codigo,
         unidade: "kg",
-        categoriaCompra: "Argila, esmalte e insumos",
+        categoriaCompra: CATEGORIA_ESMALTE,
         minimoMilesimos: tipo === "reagente" ? 300 : 1000,
         fornecedor: "esmaltes",
         pacoteMilesimos: tipo === "reagente" ? 1000 : 5000,
@@ -819,9 +826,9 @@ async function criarCatalogo(): Promise<void> {
         acabando,
       },
     ]),
-    ["oxido", { nome: "Óxido de ferro vermelho", tipoMaterial: "reagente", unidade: "g", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 500000, fornecedor: "esmaltes", pacoteMilesimos: 1000000, pacoteCentavos: 8500 }],
-    ["cone", { nome: "Cone pirométrico 6", tipoMaterial: "insumo", unidade: "un", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 20000, fornecedor: "ferramentas", pacoteMilesimos: 50000, pacoteCentavos: 21000, acabando: true }],
-    ["embalagem", { nome: "Papel de seda para embalar peças", tipoMaterial: "insumo", unidade: "un", categoriaCompra: "Argila, esmalte e insumos", minimoMilesimos: 100000, fornecedor: "embalagens", pacoteMilesimos: 500000, pacoteCentavos: 9500 }],
+    ["oxido", { nome: "Óxido de ferro vermelho", unidade: "g", categoriaCompra: CATEGORIA_INSUMO, minimoMilesimos: 500000, fornecedor: "esmaltes", pacoteMilesimos: 1000000, pacoteCentavos: 8500 }],
+    ["cone", { nome: "Cone pirométrico 6", unidade: "un", categoriaCompra: CATEGORIA_INSUMO, minimoMilesimos: 20000, fornecedor: "ferramentas", pacoteMilesimos: 50000, pacoteCentavos: 21000, acabando: true }],
+    ["embalagem", { nome: "Papel de seda para embalar peças", unidade: "un", categoriaCompra: CATEGORIA_INSUMO, minimoMilesimos: 100000, fornecedor: "embalagens", pacoteMilesimos: 500000, pacoteCentavos: 9500 }],
     ["pincel_aula", { nome: "Pincel para aula", unidade: "un", categoriaCompra: "Material de aula", minimoMilesimos: 10000, fornecedor: "ferramentas", pacoteMilesimos: 20000, pacoteCentavos: 24000 }],
     ["cafe_grao", { nome: "Café em grão (torra média)", unidade: "kg", categoriaCompra: "Insumos da cafeteria", minimoMilesimos: 3000, fornecedor: "torrefacao", pacoteMilesimos: 5000, pacoteCentavos: 42000, atalhoCompra: true }],
     ["leite", { nome: "Leite integral", unidade: "l", categoriaCompra: "Insumos da cafeteria", minimoMilesimos: 12000, fornecedor: "laticinio", pacoteMilesimos: 24000, pacoteCentavos: 13000, acabando: true }],
