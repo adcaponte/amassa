@@ -101,7 +101,7 @@ test.describe("producao material", () => {
     const esmalte = bloco.getByTestId("ordem-material-esmalte");
     await expect(esmalte.getByTestId("ordem-material-conta")).toHaveText("0 g de 480 g");
 
-    // Sem baixa: "Baixas feitas" não aparece; os botões são `outline` e existem os três.
+    // A lista "Baixas feitas" saiu (quick 261211-0zn); os botões são `outline` e existem os três.
     await expect(bloco.getByTestId("ordem-baixas-feitas")).toHaveCount(0);
     await expect(bloco.getByTestId("ordem-baixa-total-argila")).toBeEnabled();
     await expect(bloco.getByTestId("ordem-baixa-parcial-esmalte")).toBeVisible();
@@ -143,10 +143,8 @@ test.describe("producao material", () => {
     await expect(argila.getByTestId("ordem-material-conta")).toHaveText("4,2 kg de 4,2 kg");
     await expect(argila.getByTestId("ordem-material-situacao")).toHaveText("previsto todo baixado");
     await expect(bloco.getByTestId("ordem-baixa-total-argila")).toBeDisabled();
-    const feitas = bloco.getByTestId("ordem-baixas-feitas");
-    await expect(feitas.getByTestId("ordem-baixa-feita")).toHaveCount(1);
-    await expect(feitas).toContainText(cenario.materialNome);
-    await expect(feitas).toContainText("4,2 kg");
+    // Sem lista de baixas (quick 261211-0zn): o total e a situação bastam.
+    await expect(bloco.getByTestId("ordem-baixas-feitas")).toHaveCount(0);
 
     // No livro: UMA saída manual "consumo em encomenda", ligada à ordem, com o material e o nome.
     const noBanco = await baixasDaOrdemNoBanco(cenario.ordemId);
@@ -209,7 +207,6 @@ test.describe("producao material", () => {
       "gastou 300 g a mais que o previsto",
     );
     await expect(bloco.getByTestId("ordem-baixa-total-argila")).toBeDisabled();
-    await expect(bloco.getByTestId("ordem-baixas-feitas").getByTestId("ordem-baixa-feita")).toHaveCount(2);
   });
 
   test("(d) ordem do caminho “termina no biscoito” não mostra a linha de esmalte", async ({
@@ -251,11 +248,15 @@ test.describe("producao material", () => {
     await folha.getByTestId("folha-baixa-dar").click();
     await expect(page.getByText(`Baixa registrada: 1 kg de ${cenario.materialNome}.`)).toBeVisible();
 
-    // A baixa de outro material não entra na conta da argila, mas aparece em "Baixas feitas".
+    // A baixa de outro material não entra na conta da argila; vira uma linha própria, só com o total
+    // (quick 261211-0zn — sem lista de baixas).
     await expect(
       bloco.getByTestId("ordem-material-argila").getByTestId("ordem-material-conta"),
     ).toHaveText("0 g de 4,2 kg");
-    await expect(bloco.getByTestId("ordem-baixas-feitas").getByTestId("ordem-baixa-feita")).toHaveCount(1);
+    const outro = bloco.locator(`[data-testid="ordem-material-outro"][data-item-id="${cenario.itemId}"]`);
+    await expect(outro.getByTestId("ordem-material-rotulo")).toHaveText(cenario.materialNome);
+    await expect(outro.getByTestId("ordem-material-conta")).toHaveText("1 kg baixados");
+    await expect(outro.getByTestId("ordem-material-situacao")).toHaveText("outro material");
 
     const noBanco = await baixasDaOrdemNoBanco(cenario.ordemId);
     expect(noBanco).toHaveLength(1);

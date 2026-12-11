@@ -226,3 +226,31 @@ describe("texto da linha", () => {
     expect(rotuloDoItem({ nome: "Óxido", codigo: null })).toBe("Óxido");
   });
 });
+
+describe("esquemaSalvarPlanoDaOrdem — a forma do que chega do Salvar", async () => {
+  const { esquemaSalvarPlanoDaOrdem } = await import("@/lib/producao/esquemas");
+  const ORDEM = "55555555-5555-4555-8555-555555555555";
+  const PECA = "66666666-6666-4666-8666-666666666666";
+
+  it("aceita peça da casa (a mais nulo) e de encomenda (a mais em texto vira número)", () => {
+    const resultado = esquemaSalvarPlanoDaOrdem.safeParse({
+      ordemId: ORDEM,
+      pecas: [
+        { pecaId: PECA, aMaisTexto: null, linhas: [linha(8, { argilaItemId: MA }), linha(4, { pintada: true, esmalteItemId: T00 })] },
+        { pecaId: PECA, aMaisTexto: "2", linhas: [linha(5)] },
+      ],
+    });
+    expect(resultado.success && resultado.data.pecas.map((p) => p.aMais)).toEqual([null, 2]);
+  });
+
+  it("recusa linha com 0, a mais inválido, id de material que não é uuid e peça sem linha", () => {
+    const base = { ordemId: ORDEM, pecas: [{ pecaId: PECA, aMaisTexto: null, linhas: [linha(12)] }] };
+    expect(esquemaSalvarPlanoDaOrdem.safeParse(base).success).toBe(true);
+    expect(esquemaSalvarPlanoDaOrdem.safeParse({ ...base, pecas: [{ ...base.pecas[0], linhas: [linha(0)] }] }).success).toBe(false);
+    expect(esquemaSalvarPlanoDaOrdem.safeParse({ ...base, pecas: [{ ...base.pecas[0], aMaisTexto: "2,5" }] }).success).toBe(false);
+    expect(
+      esquemaSalvarPlanoDaOrdem.safeParse({ ...base, pecas: [{ ...base.pecas[0], linhas: [linha(12, { argilaItemId: "MA" })] }] }).success,
+    ).toBe(false);
+    expect(esquemaSalvarPlanoDaOrdem.safeParse({ ...base, pecas: [{ ...base.pecas[0], linhas: [] }] }).success).toBe(false);
+  });
+});

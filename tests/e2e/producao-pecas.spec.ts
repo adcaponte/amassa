@@ -170,10 +170,11 @@ test.describe("producao pecas", () => {
   });
 });
 
-// "Fazer a mais, de segurança" (plano 04, PRD-08): só em encomenda, grava ao sair do campo, e o
-// cliente nunca vê — as linhas da venda e do orçamento continuam com as mesmas quantidades.
+// "Fazer a mais, de segurança" (plano 04, PRD-08): só em encomenda, e o cliente nunca vê — as linhas da
+// venda e do orçamento continuam com as mesmas quantidades. Desde a quick 261211-0zn o campo saiu da vista
+// normal e virou "Peças de segurança" no "Planejar" (grava no "Salvar").
 test.describe("producao a mais", () => {
-  test("(a) encomenda ativa: 5 a mais gravam ao sair do campo — chip na peça, cartão do quadro, e a venda intacta", async ({
+  test("(a) encomenda ativa: 5 peças de segurança no Planejar gravam no Salvar — chip na peça, cartão do quadro, e a venda intacta", async ({
     page,
   }) => {
     const nome = nomeUnico("Xícaras de segurança");
@@ -194,16 +195,18 @@ test.describe("producao a mais", () => {
     await expect(peca.getByTestId("ordem-a-mais-chip")).toHaveCount(0);
     // 2 peças de 0,6 h.
     await expect(peca.getByTestId("ordem-peca-horas")).toHaveText("1,2 h");
-    const campo = page.getByLabel(`Peças a mais de ${nomeDaPecaSemeada(nome, 0)}`);
+    // A vista normal não tem mais o campo: ele mora no "Planejar".
+    await expect(page.getByTestId("ordem-a-mais")).toHaveCount(0);
+    await page.getByTestId("ordem-planejar").click();
+    const campo = page.getByLabel(`Peças de segurança de ${nomeDaPecaSemeada(nome, 0)}`, { exact: true });
     await expect(campo).toHaveValue("0");
-    await expect(peca).toContainText("fazer a mais, de segurança");
     await expect(campo).toHaveAttribute("inputmode", "numeric");
     await campo.fill("5");
-    await campo.blur();
+    await expect(page.getByTestId("ordem-plano-fazer")).toHaveText("Fazer 7 (2 + 5 de segurança)");
+    await page.getByTestId("ordem-plano-salvar").click();
 
     await expect(peca.getByTestId("ordem-a-mais-chip")).toHaveText("+5 a mais");
-    await expect(campo).toHaveValue("5");
-    await expect(page.getByTestId("ordem-a-mais-erro")).toHaveCount(0);
+    await expect(page.getByTestId("ordem-plano-editor")).toHaveCount(0);
     expect(await aMaisDasPecasNoBanco(ordemId)).toEqual([5]);
     // As a mais contam no trabalho estimado, como no material (dono, 01/10/2026): 7 × 0,6 h.
     await expect(peca.getByTestId("ordem-peca-horas")).toHaveText("4,2 h");
@@ -218,7 +221,7 @@ test.describe("producao a mais", () => {
     await expect(cartao).toContainText("2 peças + 5 a mais");
   });
 
-  test("(b) “2,5” é recusado embaixo do campo, o número digitado fica e nada é gravado; o Enter também grava", async ({
+  test("(b) “2,5” é recusado embaixo da peça, o número digitado fica e o Salvar não grava; corrigido, grava", async ({
     page,
   }) => {
     const nome = nomeUnico("A mais inválido");
@@ -227,27 +230,28 @@ test.describe("producao a mais", () => {
     await fazerLogin(page);
     await page.goto(`/gestao/producao/${ordemId}`);
 
-    // Aguardando o sinal também tem o campo (encomenda aguardando ou ativa).
-    const campo = page.getByLabel(`Peças a mais de ${nomeDaPecaSemeada(nome, 0)}`);
+    // Aguardando o sinal também tem as peças de segurança (encomenda aguardando ou ativa).
+    await page.getByTestId("ordem-planejar").click();
+    const campo = page.getByLabel(`Peças de segurança de ${nomeDaPecaSemeada(nome, 0)}`, { exact: true });
     await campo.fill("2,5");
-    await campo.press("Enter");
 
-    const erro = page.getByTestId("ordem-a-mais-erro");
-    await expect(erro).toHaveText("Diga um número inteiro, zero ou mais.");
+    const erro = page.getByTestId("ordem-plano-erro");
+    await expect(erro).toContainText("Diga um número inteiro, zero ou mais.");
     await expect(erro).toHaveAttribute("role", "alert");
     await expect(campo).toHaveValue("2,5");
-    await expect(campo).toHaveAttribute("aria-invalid", "true");
+    await page.getByTestId("ordem-plano-salvar").click();
+    await expect(page.getByTestId("ordem-plano-editor")).toBeVisible();
     expect(await aMaisDasPecasNoBanco(ordemId)).toEqual([0]);
 
-    // Corrigido e confirmado com Enter: grava, e a frase some.
+    // Corrigido: grava no Salvar, e a frase some.
     await campo.fill("3");
-    await campo.press("Enter");
-    await expect(page.getByTestId("ordem-a-mais-chip")).toHaveText("+3 a mais");
     await expect(erro).toHaveCount(0);
+    await page.getByTestId("ordem-plano-salvar").click();
+    await expect(page.getByTestId("ordem-a-mais-chip")).toHaveText("+3 a mais");
     expect(await aMaisDasPecasNoBanco(ordemId)).toEqual([3]);
   });
 
-  test("(c) produção da casa: o campo não existe", async ({ page }) => {
+  test("(c) produção da casa: as peças de segurança não existem", async ({ page }) => {
     const nome = nomeUnico("Casa sem a mais");
     const ordemId = await semearOrdem({
       nome,
@@ -264,6 +268,9 @@ test.describe("producao a mais", () => {
 
     await expect(page.getByTestId("ordem-peca")).toHaveCount(1);
     await expect(page.getByTestId("ordem-a-mais")).toHaveCount(0);
-    await expect(page.getByTestId("ordem-pecas")).not.toContainText("fazer a mais, de segurança");
+    // O "Planejar" existe (argila e esmalte por linha), mas sem peças de segurança.
+    await page.getByTestId("ordem-planejar").click();
+    await expect(page.getByTestId("ordem-plano-editor")).toBeVisible();
+    await expect(page.getByTestId("ordem-plano-a-mais")).toHaveCount(0);
   });
 });

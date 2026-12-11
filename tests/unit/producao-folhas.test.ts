@@ -423,3 +423,25 @@ describe("secoesDaFolhaGeral — o quadro no papel", () => {
     expect(folha.vazia).toBe(true);
   });
 });
+
+// Quick 261211-0zn: o plano de cada peça vai para o papel, em texto; sem plano, a lista fica vazia.
+describe("folha da ordem — plano das peças", () => {
+  it("as linhas do plano em texto, na ordem; peça sem plano com a lista vazia", () => {
+    const folha = linhasDaFolhaDaOrdem(
+      ordem({
+        pecas: [
+          peca({
+            posicao: 0,
+            linhas: [
+              { quantidade: 8, argila: { nome: "Marfim", codigo: "MA" }, esmalte: { nome: "Verde lago", codigo: "B07" }, pintada: false },
+              { quantidade: 4, argila: { nome: "Londres", codigo: "LO" }, esmalte: { nome: "Transparente", codigo: "T00" }, pintada: true },
+            ],
+          }),
+          peca({ posicao: 1 }),
+        ],
+      }),
+    );
+    expect(folha.pecas[0].plano).toEqual(["8× MA · B07 Verde lago", "4× LO · T00 Transparente · pintada"]);
+    expect(folha.pecas[1].plano).toEqual([]);
+  });
+});
