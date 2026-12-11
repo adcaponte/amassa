@@ -833,7 +833,7 @@ async function provar(url, bancoDaProva) {
       itensSemCategoria.length === 0,
       `(g) item do sistema sem categoria de venda: ${itensSemCategoria.map((item) => item.nome).join(", ")}`,
     );
-    caso("(g) as consultas das 10 rotas de saúde respondem; queima_externa_p, índice, régua e folha presentes:");
+    caso(`(g) as consultas das ${Object.keys(consultasDeSaude).length} rotas de saúde respondem; queima_externa_p, índice, régua e folha presentes:`);
 
     // (h) idempotência
     resultado = rodarLimpeza(url, ["--confirmar", "--banco", bancoDaProva]);
