@@ -64,6 +64,9 @@ export type BlocoMaterialProps = {
 };
 
 const CLASSE_BOTAO = "text-corpo h-auto min-h-[44px] px-4 font-semibold";
+// Os dois botões de cada linha (quick 261211-cj7, Theo: "um pouco menores"): rótulo e folga menores, o
+// alvo de toque continua com 44px de altura (regra do projeto).
+const CLASSE_BOTAO_DA_LINHA = "text-apoio h-auto min-h-[44px] px-3 font-semibold";
 
 function textoDaSituacao(situacao: SituacaoDoMaterial): string {
   if (situacao.tipo === "completo") {
@@ -170,37 +173,42 @@ export function BlocoMaterial({
                 data-material={linha.material ?? "outro"}
                 data-item-id={linha.itemId ?? undefined}
                 data-situacao={linha.situacao?.tipo ?? "sem-previsto"}
-                className="border-borda flex flex-col gap-2 border-b py-4 last:border-b-0"
+                className="border-borda flex flex-col gap-2 border-b py-3 last:border-b-0"
               >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <span
-                    data-testid="ordem-material-rotulo"
-                    className="text-corpo text-tinta font-semibold [overflow-wrap:anywhere]"
-                  >
-                    {linha.rotulo}
-                  </span>
+                {/* Quick 261211-cj7 (Theo): nome, situação e conta numa linha só — "LO · Londres — previsto
+                    todo baixado … 9 kg de 9 kg". A conta fica sempre à direita, sem quebrar; num celular de
+                    320–375px é o nome e a situação que quebram, entre palavras, na coluna da esquerda. */}
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <span data-testid="ordem-material-rotulo" className="text-corpo text-tinta font-semibold">
+                      {linha.rotulo}
+                    </span>
+                    <span aria-hidden="true" className="text-apoio text-tinta-fraca">
+                      {" — "}
+                    </span>
+                    <span
+                      data-testid="ordem-material-situacao"
+                      className={cn(
+                        "text-apoio",
+                        linha.situacao?.tipo === "passou" ? "text-atencao font-semibold" : "text-tinta-media",
+                      )}
+                    >
+                      {linha.situacao
+                        ? textoDaSituacao(linha.situacao)
+                        : linha.material === null
+                          ? TEXTO_OUTRO_MATERIAL
+                          : TEXTO_SEM_PREVISTO_DO_ITEM}
+                    </span>
+                  </p>
                   <span
                     data-testid="ordem-material-conta"
-                    className="text-corpo text-tinta font-semibold tabular-nums"
+                    className="text-corpo text-tinta shrink-0 font-semibold whitespace-nowrap tabular-nums"
                   >
                     {linha.situacao
                       ? textoBaixadoDoPrevisto(textoDoBaixado(linha), textoDePeso(linha.previstoMg))
                       : textoSoOBaixado(textoDoBaixado(linha))}
                   </span>
                 </div>
-                <p
-                  data-testid="ordem-material-situacao"
-                  className={cn(
-                    "text-apoio",
-                    linha.situacao?.tipo === "passou" ? "text-atencao font-semibold" : "text-tinta-media",
-                  )}
-                >
-                  {linha.situacao
-                    ? textoDaSituacao(linha.situacao)
-                    : linha.material === null
-                      ? TEXTO_OUTRO_MATERIAL
-                      : TEXTO_SEM_PREVISTO_DO_ITEM}
-                </p>
                 {emAberto && parcial && total ? (
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -209,7 +217,7 @@ export function BlocoMaterial({
                       data-testid={`ordem-baixa-parcial${sufixo}`}
                       aria-label={ariaParcial}
                       onClick={() => abrir(parcial)}
-                      className={CLASSE_BOTAO}
+                      className={CLASSE_BOTAO_DA_LINHA}
                     >
                       {ROTULO_BAIXA_PARCIAL}
                     </Button>
@@ -221,7 +229,7 @@ export function BlocoMaterial({
                         aria-label={ariaTotal}
                         disabled={linha.situacao.tipo !== "faltam"}
                         onClick={() => abrir(total)}
-                        className={CLASSE_BOTAO}
+                        className={CLASSE_BOTAO_DA_LINHA}
                       >
                         {ROTULO_BAIXA_TOTAL}
                       </Button>
