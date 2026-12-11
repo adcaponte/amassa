@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -296,6 +296,16 @@ export function EditorFichaEvento({ ficha, taxaCartaoPontosBase }: EditorFichaEv
   const [area, setArea] = useState<AreaFinanceira | null>("espaco");
   const emVoo = useRef(false);
   const formulario = useRef<HTMLFormElement>(null);
+  // O campo da linha recém-criada recebe o foco DEPOIS de a linha existir (efeito pós-commit), nunca num
+  // `requestAnimationFrame` solto: o quadro podia chegar quando a pessoa já digitava no campo seguinte e
+  // roubar o foco no meio da digitação (o valor ia parar na descrição).
+  const focarDepoisDoCommit = useRef<string | null>(null);
+  useEffect(() => {
+    if (focarDepoisDoCommit.current !== null) {
+      document.getElementById(focarDepoisDoCommit.current)?.focus();
+      focarDepoisDoCommit.current = null;
+    }
+  });
 
   // O estado de cada item no Estoque agora (o custo médio, D-05) — só com a lista pronta.
   const estados = useMemo(() => {
@@ -394,10 +404,11 @@ export function EditorFichaEvento({ ficha, taxaCartaoPontosBase }: EditorFichaEv
       return;
     }
     const indice = materiais.length;
+    const chave = novaChave();
     setMateriais((anteriores) => [
       ...anteriores,
       {
-        chave: novaChave(),
+        chave,
         itemId,
         nome: saldo.nome,
         codigo: saldo.codigo,
@@ -1024,8 +1035,9 @@ export function EditorFichaEvento({ ficha, taxaCartaoPontosBase }: EditorFichaEv
             disabled={travado}
             onClick={() => {
               const indice = custos.length;
-              setCustos((anteriores) => [...anteriores, { chave: novaChave(), descricao: "", valor: "", base: "evento" }]);
-              focarCampo(idDoCampo(`custos.${indice}.descricao`));
+              const chave = novaChave();
+              setCustos((anteriores) => [...anteriores, { chave, descricao: "", valor: "", base: "evento" }]);
+              focarDepoisDoCommit.current = idDoCampo(`custos.${indice}.descricao`);
             }}
             className="text-corpo h-auto min-h-[52px] self-start px-4 font-semibold whitespace-normal"
           >
