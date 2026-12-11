@@ -247,6 +247,15 @@ describe("fotografia do histórico de db/migrations", () => {
       motivos: [],
     });
   });
+  // Quick 261211-guo: ADD VALUE (`contratado` no `tipo_evento`), CREATE TYPE (`local_evento`), ADD COLUMN
+  // (sete, todas anuláveis), ADD CONSTRAINT (chaves estrangeiras sem `on delete`, o `unique` e os checks) e
+  // CREATE INDEX — nenhum desses apaga linha, coluna ou tabela.
+  it("a 0038_eventos-pela-ficha.sql é automática", () => {
+    expect(classificarSql(readFileSync(join(pasta, "0038_eventos-pela-ficha.sql"), "utf8"))).toEqual({
+      destrutiva: false,
+      motivos: [],
+    });
+  });
 
 });
 

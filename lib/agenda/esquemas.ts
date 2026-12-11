@@ -57,6 +57,7 @@ import {
   FRASE_FALHA_AO_DISPENSAR,
   FRASE_MOTIVO_DISPENSA_LONGO,
 } from "./textos";
+import { FRASE_FICHA_INDISPONIVEL, FRASE_TEMA_LONGO } from "./textos-fichas";
 
 // "Veio" / "Faltou" / desmarcar: o id da inscrição e o estado DESEJADO (Pattern 2) — nunca
 // "inverter". `null` é desmarcar.
@@ -109,6 +110,24 @@ const precoDoCampo = z.string({ error: FRASE_PRECO_POR_PESSOA }).transform((text
   return convertido.centavos;
 });
 
+// Quick 261211-guo (D-02): o tema, opcional — aparado, vazio vira nulo, até 80 (check `eventos_tema_comprimento`,
+// contado em pontos de código como o `length()` do Postgres).
+const temaDoCampo = z
+  .string({ error: FRASE_TEMA_LONGO })
+  .nullish()
+  .transform((texto) => {
+    const aparado = (texto ?? "").normalize("NFC").trim();
+    return aparado === "" ? null : aparado;
+  })
+  .refine((texto) => texto === null || [...texto].length <= 80, { error: FRASE_TEMA_LONGO });
+
+// Quick 261211-guo (D-01): a ficha escolhida, opcional. Só o id — a ficha é relida no servidor (ativa e elegível)
+// e a cópia do dia é calculada lá, nunca vinda do navegador (T-guo-02, T-guo-03).
+const fichaDoCampo = z
+  .uuid({ error: FRASE_FICHA_INDISPONIVEL })
+  .nullish()
+  .transform((id) => id ?? null);
+
 // "Lançar aula" — uma aula ou oficina avulsa (AGE-12). O erro de "fim antes do começo" mora no
 // campo do fim; quem falta é apontado campo a campo (o `path` de cada problema).
 export const esquemaLancarAvulsa = z
@@ -120,6 +139,8 @@ export const esquemaLancarAvulsa = z
     vagas: vagasDoCampo,
     preco: precoDoCampo,
     publico: z.boolean({ error: FRASE_FALHA_AO_LANCAR }),
+    fichaId: fichaDoCampo,
+    tema: temaDoCampo,
   })
   .superRefine((dados, contexto) => {
     // O Zod 4 roda este refinamento mesmo com um campo já recusado: só compara horas legíveis.

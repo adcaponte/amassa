@@ -71,6 +71,6 @@ describe("lerJornalDoCheckout", () => {
       expect(entrada.hash).toMatch(/^[0-9a-f]{64}$/);
       expect(Number.isSafeInteger(entrada.when)).toBe(true);
     }
-    expect(entradas.at(-1)?.tag).toBe("0037_fichas-de-evento");
+    expect(entradas.at(-1)?.tag).toBe("0038_eventos-pela-ficha");
   });
 });

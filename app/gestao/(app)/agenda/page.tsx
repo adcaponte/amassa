@@ -35,6 +35,7 @@ import {
 } from "@/lib/agenda/consultas";
 import { listarFichasEvento } from "@/lib/agenda/consultas-fichas";
 import { paraFichaDeConta, resumoDaFicha } from "@/lib/agenda/ficha-evento";
+import type { FichaResumida } from "@/lib/agenda/evento-pela-ficha";
 import { garantirMensalidadesDoMesNaRequisicao } from "@/lib/agenda/mensalidades-da-requisicao";
 import { mesDaData } from "@/lib/agenda/mensalidade";
 import { numerosDoMes } from "@/lib/agenda/numeros";
@@ -404,14 +405,37 @@ function hrefsDaVista(semanaNaTela: string, mesNaTela: string): Record<VistaDaAg
 
 // A folha "Lançar na agenda" com o preço da hora do uso livre (D-17: o item "Uso livre (hora)",
 // achado pela chave). Sem o preço — ou sem conseguir lê-lo — a dica diz onde cadastrar.
+//
+// Quick 261211-guo (DP-12): as fichas ATIVAS, em paralelo com o preço da hora, resumidas para a folha ("Usar uma
+// ficha" na aula avulsa e no evento contratado). Falha ao ler: `null` — a folha funciona sem ficha e avisa.
 async function FolhaLancarCarregada({ hoje }: { hoje: string }) {
-  let precoDaHoraCentavos: number | null = null;
-  try {
-    precoDaHoraCentavos = await precoDaHoraDoUsoLivre();
-  } catch (erro) {
-    console.error("Falha ao ler o preço da hora do uso livre:", erro);
+  const [preco, fichas] = await Promise.allSettled([precoDaHoraDoUsoLivre(), listarFichasEvento()]);
+  if (preco.status === "rejected") {
+    console.error("Falha ao ler o preço da hora do uso livre:", preco.reason);
   }
-  return <FolhaLancar hoje={hoje} precoDaHoraCentavos={precoDaHoraCentavos} />;
+  if (fichas.status === "rejected") {
+    console.error("Falha ao ler as fichas para a folha Lançar:", fichas.reason);
+  }
+  const resumidas: FichaResumida[] | null =
+    fichas.status === "fulfilled"
+      ? fichas.value
+          .filter((ficha) => ficha.arquivadaEm === null)
+          .map((ficha) => ({
+            id: ficha.id,
+            nome: ficha.nome,
+            tipo: ficha.tipo,
+            modeloPreco: ficha.modeloPreco,
+            vagas: ficha.vagas,
+            preco: paraFichaDeConta(ficha, new Map()).preco,
+          }))
+      : null;
+  return (
+    <FolhaLancar
+      hoje={hoje}
+      precoDaHoraCentavos={preco.status === "fulfilled" ? preco.value : null}
+      fichas={resumidas}
+    />
+  );
 }
 
 // O uso livre de `?uso=` (plano 09): a leitura que falha mostra o erro DENTRO da folha.

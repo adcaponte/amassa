@@ -20,6 +20,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
+import type { CopiaDaFicha } from "../lib/agenda/evento-pela-ficha";
+
 // Tabela deliberadamente mínima: existe apenas para provar que `drizzle-kit generate`
 // produz uma migração real e que `/api/health` consegue fazer uma consulta real ao
 // Postgres. Nenhuma tabela de produto é modelada nesta fase — isso é Fase 2 em diante.
@@ -1872,7 +1874,11 @@ export const movimentacoesEstoque = pgTable(
 // movimentação (AGE-20).
 // =================================================================================================
 
-export const tipoEvento = pgEnum("tipo_evento", ["turma", "avulsa", "fechado"]);
+// `contratado` (quick 261211-guo, 0038): o evento contratado — aniversário, empresa —, sempre na Agenda e nunca no
+// site. Entrou no FIM da lista com `ALTER TYPE … ADD VALUE`; o porquê do `::text` está no comentário de `eventos`.
+export const tipoEvento = pgEnum("tipo_evento", ["turma", "avulsa", "fechado", "contratado"]);
+// Onde acontece o evento contratado (0038): no ateliê (ocupa o espaço) ou no local do cliente.
+export const localEvento = pgEnum("local_evento", ["atelie", "cliente"]);
 export const tipoInscricao = pgEnum("tipo_inscricao", ["aluno", "reposicao", "experimental", "oficina"]);
 // "Nada marcado" é NULL na coluna, nunca um valor do enum.
 export const presencaDaInscricao = pgEnum("presenca", ["veio", "faltou"]);
@@ -1991,6 +1997,17 @@ export const turmaAlunos = pgTable(
 // Uma DATA na agenda: a data de uma turma fixa, uma aula/oficina avulsa ou o dia fechado ("dia
 // todo", com o motivo em `titulo`). Cancelar uma data é `cancelado_em` (a data continua visível
 // riscada); o dia fechado não se cancela, remove-se.
+//
+// Quick 261211-guo (0038) — eventos lançados pela FICHA e o EVENTO CONTRATADO:
+//   * `ficha_evento_id` + `copia_da_ficha` andam juntas: a ficha usada e a cópia do dia (o custo de cada
+//     material pelo custo médio daquele dia, calculada no servidor por `copiaDaFicha`, nunca vinda do
+//     navegador); `tema` é opcional. Só em avulsa e contratado. Apagar ficha usada dá 23503 (sem `on delete`).
+//   * O contratado guarda os CONVIDADOS em `vagas` (o check `eventos_aula_com_horario` já exige vagas,
+//     início e fim) e NUNCA `preco_centavos`: o valor mora na venda ligada por `documento_id` (a soma das
+//     parcelas — o Financeiro é a fonte do dinheiro). Sempre com cliente, local, venda e título; nunca público.
+//   * REGRA DA TRANSAÇÃO: o migrador do Drizzle aplica as pendentes numa transação só e o Postgres não deixa
+//     USAR um valor novo de enum antes do commit. Por isso todo check que cita `contratado` compara COMO TEXTO
+//     (`tipo::text = 'contratado'`, molde da 0026) — senão a 0038 (ou o banco do e2e criado do zero) falharia.
 export const eventos = pgTable(
   "eventos",
   {
@@ -2006,6 +2023,14 @@ export const eventos = pgTable(
     vagas: integer("vagas"),
     precoCentavos: integer("preco_centavos"),
     publico: boolean("publico").notNull().default(false),
+    // 0038 (quick 261211-guo). `fichasEvento` é declarado depois: referência preguiçosa.
+    fichaEventoId: uuid("ficha_evento_id").references((): AnyPgColumn => fichasEvento.id),
+    copiaDaFicha: jsonb("copia_da_ficha").$type<CopiaDaFicha>(),
+    tema: text("tema"),
+    clienteId: uuid("cliente_id").references(() => clientes.id),
+    local: localEvento("local"),
+    endereco: text("endereco"),
+    documentoId: uuid("documento_id").references(() => documentos.id),
     canceladoEm: timestamp("cancelado_em", { withTimezone: true }),
     canceladoPor: uuid("cancelado_por").references(() => usuarios.id),
     criadoPor: uuid("criado_por").references(() => usuarios.id, { onDelete: "set null" }),
@@ -2045,6 +2070,42 @@ export const eventos = pgTable(
     // NULL não colide: avulsa e fechado (sem turma) nunca conflitam aqui.
     unique("eventos_turma_data_uk").on(tabela.turmaId, tabela.data),
     index("eventos_data_idx").on(tabela.data),
+    // ——— 0038 (quick 261211-guo). Todo literal `contratado` comparado COMO TEXTO (regra da transação, acima).
+    check(
+      "eventos_ficha_e_copia_juntas",
+      sql`(${tabela.fichaEventoId} is null) = (${tabela.copiaDaFicha} is null)`,
+    ),
+    check(
+      "eventos_ficha_so_em_avulsa_ou_contratado",
+      sql`${tabela.fichaEventoId} is null or ${tabela.tipo}::text in ('avulsa', 'contratado')`,
+    ),
+    check(
+      "eventos_tema_comprimento",
+      sql`${tabela.tema} is null or length(trim(${tabela.tema})) between 1 and 80`,
+    ),
+    check(
+      "eventos_tema_so_em_avulsa_ou_contratado",
+      sql`${tabela.tema} is null or ${tabela.tipo}::text in ('avulsa', 'contratado')`,
+    ),
+    check(
+      "eventos_contratado_completo",
+      sql`${tabela.tipo}::text <> 'contratado' or (${tabela.clienteId} is not null and ${tabela.local} is not null and ${tabela.documentoId} is not null and ${tabela.titulo} is not null and not ${tabela.publico} and ${tabela.turmaId} is null and ${tabela.precoCentavos} is null)`,
+    ),
+    check(
+      "eventos_dados_do_contratado_so_nele",
+      sql`${tabela.tipo}::text = 'contratado' or (${tabela.clienteId} is null and ${tabela.local} is null and ${tabela.endereco} is null and ${tabela.documentoId} is null)`,
+    ),
+    check(
+      "eventos_endereco_so_no_cliente",
+      sql`${tabela.endereco} is null or ${tabela.local} = 'cliente'`,
+    ),
+    check(
+      "eventos_endereco_comprimento",
+      sql`${tabela.endereco} is null or length(trim(${tabela.endereco})) between 1 and 200`,
+    ),
+    unique("eventos_documento_uk").on(tabela.documentoId),
+    index("eventos_cliente_idx").on(tabela.clienteId),
+    index("eventos_ficha_idx").on(tabela.fichaEventoId),
   ],
 );
 

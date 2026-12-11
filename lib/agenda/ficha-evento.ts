@@ -137,7 +137,21 @@ export function resultadoComPessoas(
       margemPontosBase: null,
     };
   }
-  const receita = receitaCentavos(ficha.preco, pessoas);
+  return resultadoComReceita(ficha, pessoas, receitaCentavos(ficha.preco, pessoas), taxaCartaoPontosBase);
+}
+
+// A mesma conta de `resultadoComPessoas`, com a RECEITA dada de fora (quick 261211-guo): a cópia do dia de um
+// evento lançado pela ficha usa a receita DO EVENTO — o preço da data × vagas na aula, o valor combinado no
+// evento contratado —, não a receita que a ficha sugeriria. Material, outros custos e taxa saem iguais.
+export function resultadoComReceita(
+  ficha: FichaParaConta,
+  pessoas: number,
+  receita: number,
+  taxaCartaoPontosBase: number,
+): ResultadoDaFicha {
+  if (pessoas <= 0) {
+    return resultadoComPessoas(ficha, 0, taxaCartaoPontosBase);
+  }
   const material = materialPorPessoaCentavos(ficha.materiais) * pessoas;
   const outros = ficha.custos.reduce(
     (total, custo) => total + (custo.base === "pessoa" ? custo.valorCentavos * pessoas : custo.valorCentavos),

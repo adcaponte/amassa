@@ -69,7 +69,15 @@ export type EventoDaSemana = {
   // (Plano 13) Quantas inscrições cobradas desta data estão em “A receber” — a tag “{n} a receber” do
   // cartão (0 = sem tag; data cancelada = 0, porque ela sai de “A receber”).
   aReceber: number;
+  // Quick 261211-guo (0038): o tema (aula pela ficha ou contratado), o nome da ficha usada (da cópia do dia) e,
+  // só no contratado, onde ele acontece — no contratado, `vagas` são os convidados (DP-03).
+  tema: string | null;
+  fichaNome: string | null;
+  local: "atelie" | "cliente" | null;
 };
+
+// O nome da ficha como foi copiado no dia (a ficha pode ter mudado de nome depois — vale o do lançamento).
+const NOME_DA_FICHA_COPIADA = sql<string | null>`${eventos.copiaDaFicha}->>'nome'`;
 
 // O motivo do fechado de cada dia (o primeiro lançado, se houver mais de um), entre os eventos lidos.
 function motivosDosFechados(linhas: readonly { tipo: TipoEvento; data: string; titulo: string | null }[]): Map<string, string> {
@@ -114,6 +122,9 @@ export async function lerSemana(segunda: string, hoje: string): Promise<ItemDaSe
       inscritos: contagem.inscritos,
       semMarcacao: contagem.semMarcacao,
       canceladoEm: eventos.canceladoEm,
+      tema: eventos.tema,
+      fichaNome: NOME_DA_FICHA_COPIADA,
+      local: eventos.local,
     })
     .from(eventos)
     .leftJoin(turmas, eq(turmas.id, eventos.turmaId))
@@ -147,6 +158,9 @@ export async function lerSemana(segunda: string, hoje: string): Promise<ItemDaSe
     diaFechadoMotivo: linha.tipo === "turma" ? (motivos.get(linha.data) ?? null) : null,
     marcarPresenca: pedePresenca(linha, Number(linha.inscritos ?? 0), Number(linha.semMarcacao ?? 0), hoje),
     aReceber: aReceberDasDatas[linha.id] ?? 0,
+    tema: linha.tema,
+    fichaNome: linha.fichaNome,
+    local: linha.local,
   }));
   return [...dosEventos, ...doEspaco];
 }
@@ -158,7 +172,8 @@ function pedePresenca(
   semMarcacao: number,
   hoje: string,
 ): boolean {
-  if (evento.tipo === "fechado") {
+  // O contratado não tem lista de presença (quick 261211-guo).
+  if (evento.tipo === "fechado" || evento.tipo === "contratado") {
     return false;
   }
   const lista = Array.from({ length: inscritos }, (_, indice) => ({
@@ -255,6 +270,9 @@ export async function obterEvento(id: string, hoje: string): Promise<EventoCarre
       publico: eventos.publico,
       canceladoEm: eventos.canceladoEm,
       mensalidadeCentavos: turmas.mensalidadeCentavos,
+      tema: eventos.tema,
+      fichaNome: NOME_DA_FICHA_COPIADA,
+      local: eventos.local,
     })
     .from(eventos)
     .leftJoin(turmas, eq(turmas.id, eventos.turmaId))
@@ -328,6 +346,7 @@ export async function obterEvento(id: string, hoje: string): Promise<EventoCarre
     diaFechadoMotivo: fechadosDoDia[0]?.motivo ?? null,
     marcarPresenca:
       evento.tipo !== "fechado" &&
+      evento.tipo !== "contratado" &&
       precisaMarcarPresenca({ data: evento.data, cancelada: evento.canceladoEm !== null, inscritos }, hoje),
     aReceber: cancelado
       ? 0
@@ -342,6 +361,9 @@ export async function obterEvento(id: string, hoje: string): Promise<EventoCarre
     inscricoes: ordenarInscritos(inscritos),
     perdasAoCancelar: perdas,
     sugestaoDaAula,
+    tema: evento.tema,
+    fichaNome: evento.fichaNome,
+    local: evento.local,
   };
 }
 
@@ -370,7 +392,7 @@ export type DiaParaLancar = {
 
 export async function lerDiaParaLancar(data: string, ate?: string): Promise<DiaParaLancar> {
   const linhas = await db
-    .select({ tipo: eventos.tipo, titulo: eventos.titulo })
+    .select({ tipo: eventos.tipo, titulo: eventos.titulo, local: eventos.local })
     .from(eventos)
     .where(and(eq(eventos.data, data), isNull(eventos.canceladoEm)))
     .orderBy(asc(eventos.criadoEm), asc(eventos.id));
@@ -383,7 +405,10 @@ export async function lerDiaParaLancar(data: string, ate?: string): Promise<DiaP
   const fechado = linhas.find((linha) => linha.tipo === "fechado");
   return {
     fechadoMotivo: fechado ? (fechado.titulo ?? "") : null,
-    lancamentos: linhas.filter((linha) => linha.tipo !== "fechado").length + Number(usos?.quantos ?? 0),
+    // DP-08 (quick 261211-guo): o contratado no local do cliente não ocupa o ateliê — fica fora do aviso.
+    lancamentos:
+      linhas.filter((linha) => linha.tipo !== "fechado" && !(linha.tipo === "contratado" && linha.local === "cliente"))
+        .length + Number(usos?.quantos ?? 0),
     fechados: ate === undefined ? [] : await fechadosEntre(data, ate),
   };
 }

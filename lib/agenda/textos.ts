@@ -12,9 +12,12 @@ export const ROTULO_DIA_TODO = "dia todo";
 export const ROTULO_CANCELADA = "cancelada";
 
 // A sub-linha do cartão: o TIPO sempre escrito (a cor da borda é decorativa — UI-D12) + o fim.
-export function subLinhaDoCartao(tipo: "turma" | "avulsa" | "fechado", fim: string | null): string {
+export function subLinhaDoCartao(tipo: "turma" | "avulsa" | "fechado" | "contratado", fim: string | null): string {
   if (tipo === "fechado" || fim === null) {
     return "Fechado · o dia todo";
+  }
+  if (tipo === "contratado") {
+    return `${ROTULO_EVENTO_CONTRATADO} · até ${fim}`;
   }
   return tipo === "turma" ? `Turma fixa · até ${fim}` : `Oficina · até ${fim}`;
 }
@@ -29,6 +32,8 @@ export const ROTULO_FECHAR = "Fechar";
 export const ROTULO_PRONTO = "Pronto";
 export const ROTULO_TURMA_FIXA = "Turma fixa";
 export const ROTULO_AULA_AVULSA = "Aula ou oficina avulsa";
+// Quick 261211-guo (D-04): "Evento contratado", nunca "evento fechado" (a Agenda já tem "dia fechado").
+export const ROTULO_EVENTO_CONTRATADO = "Evento contratado";
 
 export function tituloQuemVem(inscritos: number, vagas: number): string {
   return `Quem vem · ${inscritos} de ${vagas}`;
@@ -330,7 +335,7 @@ export const ROTULO_GRUPO_PESSOAS = "Pessoas";
 
 // O grupo do contexto: na oficina, "Inscrever"; em data de turma, "Aula experimental / avulsa"; sem
 // data (o "Quem" do uso livre), "Pessoas".
-export function rotuloDoGrupoDoSeletor(tipoDoEvento: "turma" | "avulsa" | "fechado" | null): string {
+export function rotuloDoGrupoDoSeletor(tipoDoEvento: "turma" | "avulsa" | "fechado" | "contratado" | null): string {
   if (tipoDoEvento === "avulsa") {
     return ROTULO_GRUPO_INSCREVER;
   }

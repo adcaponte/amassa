@@ -852,6 +852,7 @@ async function provar(url, bancoDaProva) {
       "/api/health/fichas-evento":
         "select (select modelo_preco from fichas_evento limit 1), (select arquivada_em from fichas_evento limit 1), " +
         "(select usos from ficha_evento_materiais limit 1), (select base from ficha_evento_custos limit 1)",
+      "/api/health/eventos-ficha": "select id, copia_da_ficha, local, documento_id, tema from eventos limit 1",
       "/api/health/esmaltacao":
         "select (select codigo from itens_catalogo limit 1), 'comeca_no_biscoito'::caminho_ordem, " +
         "(select count(*) from categorias where chave_do_sistema in ('argila', 'esmalte', 'insumo_pecas'))",

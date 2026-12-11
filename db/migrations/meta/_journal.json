@@ -267,6 +267,13 @@
       "when": 1796998515731,
       "tag": "0037_fichas-de-evento",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797002785523,
+      "tag": "0038_eventos-pela-ficha",
+      "breakpoints": true
     }
   ]
 }

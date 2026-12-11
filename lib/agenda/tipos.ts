@@ -5,8 +5,9 @@
 // é permitido aqui; `tests/unit/agenda-paridade.test.ts` compara as listas com os `enumValues`.
 
 // O que ocupa uma data na agenda: a data de uma turma fixa, uma aula/oficina avulsa, ou o dia
-// fechado (sem aula — "dia todo"). O uso livre do espaço é tabela própria (`usos_livres`).
-export const TIPOS_DE_EVENTO = ["turma", "avulsa", "fechado"] as const;
+// fechado (sem aula — "dia todo"). O uso livre do espaço é tabela própria (`usos_livres`). `contratado`
+// (quick 261211-guo, 0038): o evento contratado — aniversário, empresa —, sempre na Agenda e nunca no site.
+export const TIPOS_DE_EVENTO = ["turma", "avulsa", "fechado", "contratado"] as const;
 export type TipoEvento = (typeof TIPOS_DE_EVENTO)[number];
 
 // Por que a pessoa está na lista daquela data: aluno da turma, reposição de uma falta, aula

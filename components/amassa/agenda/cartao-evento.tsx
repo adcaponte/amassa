@@ -20,6 +20,7 @@ import {
   TAG_RESERVADO,
   tituloDoUsoLivre,
 } from "@/lib/agenda/textos";
+import { linhaDoContratado } from "@/lib/agenda/textos-fichas";
 import { cn } from "@/lib/utils";
 
 // A cor da borda esquerda é DECORATIVA (UI-D12): o tipo está sempre escrito na sub-linha. Exportada para
@@ -28,6 +29,7 @@ export const BORDA_DO_TIPO = {
   turma: "border-l-area-espaco",
   avulsa: "border-l-ouro",
   fechado: "border-l-area-geral",
+  contratado: "border-l-area-pecas",
   uso_livre: "border-l-area-loja",
 } as const;
 
@@ -144,11 +146,17 @@ export function CartaoEvento({ evento, aoTocar }: CartaoEventoProps) {
         )}
       >
         {uso ? tituloDoUsoLivre(uso.titulo) : evento.titulo}
+        {/* Quick 261211-guo (D-02): o tema da aula ou do evento pela ficha, como segunda linha. */}
+        {doCalendario?.tema ? (
+          <span data-testid="cartao-tema" className="text-apoio text-tinta-media block font-normal">
+            {doCalendario.tema}
+          </span>
+        ) : null}
       </span>
       <span className="text-apoio text-tinta-media font-semibold tabular-nums">
         {uso
           ? ocupacaoDoEspaco(uso.pessoas)
-          : doCalendario?.vagas === null || doCalendario === null
+          : doCalendario === null || doCalendario.vagas === null || doCalendario.tipo === "contratado"
             ? null
             : ocupacaoDoCartao(doCalendario.inscritos, doCalendario.vagas)}
       </span>
@@ -167,6 +175,10 @@ export function CartaoEvento({ evento, aoTocar }: CartaoEventoProps) {
         ) : doCalendario ? (
           <>
             <span>{subLinhaDoCartao(doCalendario.tipo, doCalendario.fim)}</span>
+            {/* O contratado não tem inscritos: "{N} convidados · no ateliê | no local do cliente" (DP-03). */}
+            {doCalendario.tipo === "contratado" && doCalendario.local !== null ? (
+              <span data-testid="cartao-contratado">{linhaDoContratado(doCalendario.vagas ?? 0, doCalendario.local)}</span>
+            ) : null}
             {doCalendario.cancelado ? (
               <span className="bg-erro-fundo text-erro rounded-sm px-2 font-semibold">{ROTULO_CANCELADA}</span>
             ) : null}

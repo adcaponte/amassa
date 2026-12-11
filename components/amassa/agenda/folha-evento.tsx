@@ -16,6 +16,7 @@ import {
   FRASE_ERRO_CARREGAR_AULA,
   ROTULO_AULA_AVULSA,
   ROTULO_CANCELADA,
+  ROTULO_EVENTO_CONTRATADO,
   ROTULO_FECHAR,
   ROTULO_PRONTO,
   ROTULO_TENTAR_DE_NOVO,
@@ -24,6 +25,7 @@ import {
   tituloQuemVem,
 } from "@/lib/agenda/textos";
 import { PRECO_GRATUITO } from "@/lib/agenda/publico/agenda";
+import { ROTULO_FICHA_NA_FOLHA, ROTULO_TEMA_NA_FOLHA } from "@/lib/agenda/textos-fichas";
 import { diaDaSemanaDe, NOMES_CURTOS_DOS_DIAS } from "@/lib/agenda/turma";
 import { formatarReais } from "@/lib/financeiro/formato";
 import { formatarDiaMes } from "@/lib/producao/calendario";
@@ -47,15 +49,47 @@ const PONTO_DO_TIPO = {
   turma: "bg-area-espaco",
   avulsa: "bg-ouro outline outline-1 outline-tinta-fraca",
   fechado: "bg-area-geral",
+  contratado: "bg-area-pecas",
 } as const;
 
 const LINHAS_DO_ESQUELETO = [0, 1, 2, 3] as const;
+
+// Quick 261211-guo (D-09): "Ficha: {nome}" e "Tema: {tema}" quando o evento nasceu de uma ficha ou tem tema.
+export function FichaETema({ evento }: { evento: EventoDaSemana }) {
+  if (evento.fichaNome === null && evento.tema === null) {
+    return null;
+  }
+  return (
+    <dl data-testid="folha-evento-ficha-e-tema" className="text-apoio grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+      {evento.fichaNome !== null ? (
+        <>
+          <dt className="text-tinta-media font-semibold">{ROTULO_FICHA_NA_FOLHA}</dt>
+          <dd data-testid="folha-evento-ficha" className="text-tinta min-w-0 break-words">
+            {evento.fichaNome}
+          </dd>
+        </>
+      ) : null}
+      {evento.tema !== null ? (
+        <>
+          <dt className="text-tinta-media font-semibold">{ROTULO_TEMA_NA_FOLHA}</dt>
+          <dd data-testid="folha-evento-tema" className="text-tinta min-w-0 break-words">
+            {evento.tema}
+          </dd>
+        </>
+      ) : null}
+    </dl>
+  );
+}
 
 // "{Turma fixa | Aula ou oficina avulsa} · {dia da semana}, {dd/mm} · {hh:mm} às {hh:mm}" +
 // " · cancelada" + avulsa: " · {R$} por pessoa" (05-UI-SPEC.md §"Folha do evento — linhas de leitura").
 function subTitulo(evento: EventoDaSemana, precoCentavos: number | null): string {
   const partes = [
-    evento.tipo === "turma" ? ROTULO_TURMA_FIXA : ROTULO_AULA_AVULSA,
+    evento.tipo === "turma"
+      ? ROTULO_TURMA_FIXA
+      : evento.tipo === "contratado"
+        ? ROTULO_EVENTO_CONTRATADO
+        : ROTULO_AULA_AVULSA,
     `${diaDaSemanaPorExtenso(evento.data)}, ${formatarDiaMes(evento.data)}`,
   ];
   if (evento.inicio !== null && evento.fim !== null) {
@@ -227,6 +261,7 @@ export function FolhaEvento({
                   <CancelarEstaData key={carregado.id} evento={carregado} />
                 </div>
               ) : null}
+              <FichaETema evento={carregado} />
               {/* "{n} de {vagas}": n conta TODAS as inscrições da data (alunos, reposições,
                   experimentais, oficina — AGE-11); passar das vagas só avisa (UI-D16). */}
               <h3

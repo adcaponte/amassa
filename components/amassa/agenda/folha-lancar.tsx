@@ -9,7 +9,10 @@ import { diaDaUrl, lancarDaUrl } from "@/lib/agenda/abas";
 import { conferirDiaParaLancar, fecharDia, lancarAvulsa, lancarTurma, reservarUsoLivre } from "@/lib/agenda/acoes";
 import type { DiaParaLancar } from "@/lib/agenda/consultas";
 import { esquemaFecharDia, esquemaLancarAvulsa, esquemaLancarTurma, esquemaReservarUsoLivre } from "@/lib/agenda/esquemas";
+import { fichaServeParaAula, type FichaResumida } from "@/lib/agenda/evento-pela-ficha";
 import type { PessoaDoSeletor } from "@/lib/agenda/seletor";
+import { FRASE_NENHUMA_FICHA_DE_AULA } from "@/lib/agenda/textos-fichas";
+import { centavosParaCampo } from "@/lib/financeiro/dinheiro";
 import {
   ARIA_O_QUE_LANCAR,
   avisoDiaComLancamentos,
@@ -68,6 +71,7 @@ import { Input } from "@/components/ui/input";
 import { irParaSemNavegar } from "@/components/amassa/abertura/url-sem-navegar";
 import { Folha, FolhaCorpo, FolhaRodape } from "@/components/amassa/folha";
 
+import { CamposFichaDaAula } from "./campos-ficha-da-aula";
 import { CamposTurma, type CampoControlado } from "./campos-turma";
 import { CamposUsoLivre } from "./campos-uso-livre";
 import { enderecoDaAgendaCom } from "./url-da-agenda";
@@ -91,6 +95,8 @@ const ROTULO_DE_GRAVAR: Record<TipoDeLancamento, { parado: string; gravando: str
 };
 
 type Campo =
+  | "fichaId"
+  | "tema"
   | "titulo"
   | "data"
   | "inicio"
@@ -110,7 +116,7 @@ type Campo =
 // A ordem em que o foco procura o primeiro erro — a ordem dos campos na tela.
 const ORDEM_DOS_CAMPOS: Record<TipoDeLancamento, readonly Campo[]> = {
   turma: ["titulo", "diaSemana", "data", "inicio", "fim", "vagas", "mensalidade", "semanas", "diaVencimento"],
-  avulsa: ["titulo", "data", "inicio", "fim", "vagas", "preco"],
+  avulsa: ["fichaId", "tema", "titulo", "data", "inicio", "fim", "vagas", "preco"],
   uso_livre: ["clienteId", "data", "chegadaPrevista", "horasPrevistas", "pessoas"],
   fechado: ["data", "motivo"],
 };
@@ -158,6 +164,8 @@ export type FolhaLancarProps = {
   // O preço do item "Uso livre (hora)" do Catálogo (achado pela chave — D-17), para a dica do uso
   // livre; `null` quando ainda não foi cadastrado (dá para reservar, não para encerrar).
   precoDaHoraCentavos: number | null;
+  // Quick 261211-guo (DP-12): as fichas ATIVAS resumidas; `null` quando não deu para ler — a folha lança sem ficha.
+  fichas: readonly FichaResumida[] | null;
 };
 
 // A folha "Lançar na agenda" (05-UI-SPEC.md §"Folha "Lançar na agenda" (diálogo)"), aberta por
@@ -179,7 +187,7 @@ function novaChaveDeEnvio(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export function FolhaLancar({ hoje, precoDaHoraCentavos }: FolhaLancarProps) {
+export function FolhaLancar({ hoje, precoDaHoraCentavos, fichas }: FolhaLancarProps) {
   const parametros = useSearchParams();
   const [ultimoTipo, setUltimoTipo] = useState<TipoDeLancamento>("avulsa");
 
@@ -197,6 +205,7 @@ export function FolhaLancar({ hoje, precoDaHoraCentavos }: FolhaLancarProps) {
       tipoInicial={ultimoTipo}
       aoMudarTipo={setUltimoTipo}
       precoDaHoraCentavos={precoDaHoraCentavos}
+      fichas={fichas}
       aoFechar={() => irParaSemNavegar(enderecoDaAgendaCom({ lancar: null, dia: null }))}
     />
   );
@@ -208,6 +217,7 @@ type FormularioLancarProps = {
   tipoInicial: TipoDeLancamento;
   aoMudarTipo: (tipo: TipoDeLancamento) => void;
   precoDaHoraCentavos: number | null;
+  fichas: readonly FichaResumida[] | null;
   aoFechar: () => void;
 };
 
@@ -217,6 +227,7 @@ function FormularioLancar({
   tipoInicial,
   aoMudarTipo,
   precoDaHoraCentavos,
+  fichas,
   aoFechar,
 }: FormularioLancarProps) {
   const router = useRouter();
@@ -233,6 +244,9 @@ function FormularioLancar({
   // lançamento sem escolha explícita não vai para o site.
   const [publico, setPublico] = useState(false);
   const [motivo, setMotivo] = useState("");
+  // Quick 261211-guo (D-01, D-02): a ficha escolhida ("" = sem ficha) e o tema — da aula avulsa e do contratado.
+  const [fichaId, setFichaId] = useState("");
+  const [tema, setTema] = useState("");
   // Só da turma.
   const [diaSemana, setDiaSemana] = useState(diaSemanaInicial);
   const [mensalidade, setMensalidade] = useState("");
@@ -372,7 +386,7 @@ function FormularioLancar({
             publica: publico,
           }
         : tipo === "avulsa"
-          ? { titulo, data, inicio, fim, vagas, preco, publico }
+          ? { titulo, data, inicio, fim, vagas, preco, publico, fichaId: fichaId === "" ? null : fichaId, tema }
           : tipo === "uso_livre"
             ? { clienteId: pessoa?.id ?? "", data, chegadaPrevista, horasPrevistas, pessoas }
             : { data, motivo };
@@ -490,6 +504,29 @@ function FormularioLancar({
         {mensagem}
       </p>
     );
+  }
+
+  // As fichas da aula (DP-05): só aula avulsa/oficina POR PESSOA; as de pacote ficam de fora, com a explicação.
+  const fichasDaAula = fichas === null ? null : fichas.filter(fichaServeParaAula);
+  const haFichaDePacoteDeAula =
+    fichas !== null &&
+    fichas.some((ficha) => (ficha.tipo === "aula_avulsa" || ficha.tipo === "oficina") && !fichaServeParaAula(ficha));
+
+  // Escolher a ficha preenche título, vagas e preço (D-01) — os três continuam editáveis.
+  function escolherFichaDaAula(ficha: FichaResumida | null) {
+    setFichaId(ficha?.id ?? "");
+    limparErro("fichaId");
+    if (ficha === null) {
+      return;
+    }
+    setTitulo(ficha.nome);
+    setVagas(String(ficha.vagas));
+    if (ficha.preco.modelo === "por_pessoa") {
+      setPreco(centavosParaCampo(ficha.preco.precoPessoaCentavos));
+    }
+    for (const campo of ["titulo", "vagas", "preco"] as const) {
+      limparErro(campo);
+    }
   }
 
   const avisos: string[] = [];
@@ -639,6 +676,18 @@ function FormularioLancar({
               />
             ) : tipo === "avulsa" ? (
               <div className="flex flex-wrap gap-4">
+                <CamposFichaDaAula
+                  ficha={{
+                    fichas: fichasDaAula,
+                    haFichasForaDaLista: haFichaDePacoteDeAula,
+                    fichaId,
+                    aoEscolher: escolherFichaDaAula,
+                    erro: erros.fichaId,
+                    registrar: registrar("fichaId"),
+                    fraseNenhuma: FRASE_NENHUMA_FICHA_DE_AULA,
+                  }}
+                  tema={controlado("tema", tema, setTema)}
+                />
                 <div className="flex w-full min-w-0 flex-col gap-2">
                   <label htmlFor="lancar-nome" className="text-apoio text-tinta font-semibold">
                     {ROTULO_NOME}

@@ -10,6 +10,7 @@ import {
   LEGENDA_TURMA_FIXA,
   LEGENDA_USO_LIVRE,
   ROTULO_AULA_AVULSA,
+  ROTULO_EVENTO_CONTRATADO,
   ROTULO_FECHADO_BLOQUEIO,
 } from "@/lib/agenda/textos";
 import { rotaDeGestao } from "@/lib/rotas/gestao";
@@ -22,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export const COR_DO_PONTO: Record<TipoDoPonto, string> = {
   turma: "bg-area-espaco",
   avulsa: "bg-ouro outline outline-1 -outline-offset-1 outline-tinta-fraca",
+  contratado: "bg-area-pecas",
   uso_livre: "bg-area-loja",
   fechado: "bg-area-geral",
 };
@@ -29,6 +31,7 @@ export const COR_DO_PONTO: Record<TipoDoPonto, string> = {
 const LEGENDA: readonly { tipo: TipoDoPonto; rotulo: string }[] = [
   { tipo: "turma", rotulo: LEGENDA_TURMA_FIXA },
   { tipo: "avulsa", rotulo: ROTULO_AULA_AVULSA },
+  { tipo: "contratado", rotulo: ROTULO_EVENTO_CONTRATADO },
   { tipo: "uso_livre", rotulo: LEGENDA_USO_LIVRE },
   { tipo: "fechado", rotulo: ROTULO_FECHADO_BLOQUEIO },
 ];

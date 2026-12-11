@@ -33,6 +33,9 @@
 --   11/12/2026 (quick 261211-fa2): `fichas_evento`, `ficha_evento_materiais` e `ficha_evento_custos` (0037, as
 --   fichas de evento da Agenda) entraram em APAGA — as linhas apontam para itens do catálogo, que saem (o mesmo
 --   destino de `fichas_precificacao`). São 53 tabelas, 38 a apagar.
+--   11/12/2026 (quick 261211-guo): a 0038 só acrescenta COLUNAS a `eventos` (ficha, cópia do dia, tema, cliente,
+--   local, endereço, venda) — nenhuma tabela nova; `eventos`, `clientes`, `documentos` e `fichas_evento` já
+--   estão em APAGA. Continuam 53 tabelas, 38 a apagar.
 --
 -- Por que TRUNCATE e não DELETE: as restrições de soma do Financeiro são `constraint trigger`
 -- adiadas (0015: `conferir_soma_apos_linha`, `_apos_parcela`, `_apos_documento`) que um DELETE

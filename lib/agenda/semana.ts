@@ -67,7 +67,8 @@ export type ItemDoDia = {
 // Ordem alfabética de gente: sem diferença de caixa nem de acento ("Ágata" junto de "agata").
 const ORDEM_DE_TITULO = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
 
-// O uso livre vem depois dos três tipos de evento no desempate (o título já desempatou antes).
+// O uso livre vem depois dos tipos de evento no desempate (o título já desempatou antes); o contratado
+// (quick 261211-guo) fica depois da avulsa e antes do uso livre — a ordem de `TIPOS_DE_EVENTO`.
 const POSICAO_DO_TIPO: ReadonlyMap<TipoDoPonto, number> = new Map(
   [...TIPOS_DE_EVENTO, "uso_livre" as const].map((tipo, indice) => [tipo, indice]),
 );
@@ -180,6 +181,7 @@ export function pontosDoDia(lancamentos: readonly LancamentoDoDia[]): TipoDoPont
 const PLURAL_DO_TIPO: Record<Exclude<TipoDoPonto, "fechado">, readonly [string, string]> = {
   turma: ["turma fixa", "turmas fixas"],
   avulsa: ["oficina", "oficinas"],
+  contratado: ["evento contratado", "eventos contratados"],
   uso_livre: ["uso livre", "usos livres"],
 };
 
@@ -192,7 +194,7 @@ export function resumoDoDia(lancamentos: readonly LancamentoDoDia[]): string {
   if (validos.some((lancamento) => lancamento.tipo === "fechado")) {
     partes.push("dia fechado");
   }
-  for (const tipo of ["turma", "avulsa", "uso_livre"] as const) {
+  for (const tipo of ["turma", "avulsa", "contratado", "uso_livre"] as const) {
     const quantos = validos.filter((lancamento) => lancamento.tipo === tipo).length;
     if (quantos > 0) {
       const [singular, plural] = PLURAL_DO_TIPO[tipo];

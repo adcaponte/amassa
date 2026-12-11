@@ -5,6 +5,7 @@ import { formatarPercentual, formatarReais } from "@/lib/financeiro/formato";
 
 import type { BaseDoCusto, MeioEstimado, ModeloDePreco, ModeloDePrecoDaFicha, TipoDeFichaEvento } from "./ficha-evento";
 import { LIMITE_DE_PESSOAS } from "./ficha-evento";
+import { ROTULO_EVENTO_CONTRATADO } from "./textos";
 
 // D-03.
 export const ROTULO_TIPO_DE_FICHA: Record<TipoDeFichaEvento, string> = {
@@ -242,3 +243,120 @@ export const FRASE_TAXA_NAO_CONFIGURADA =
   "A taxa do cartão não está configurada — configure em Cadastros → Configuração financeira.";
 export const FRASE_ERRO_CARREGAR_ESTOQUE_DA_FICHA =
   "Não deu para carregar o custo dos materiais do Estoque. Tente de novo.";
+
+// ——— Eventos lançados pela ficha (quick 261211-guo, entrega 2 de 4) ———
+// D-04: "Evento contratado", nunca "evento fechado" (a Agenda já tem "dia fechado").
+
+export { ROTULO_EVENTO_CONTRATADO };
+export const ROTULO_USAR_UMA_FICHA = "Usar uma ficha";
+export const ROTULO_SEM_FICHA = "Sem ficha";
+export const ROTULO_TEMA = "Tema (opcional)";
+export const PLACEHOLDER_TEMA = "Ex.: Inverno na janela";
+export const ROTULO_FICHA_NA_FOLHA = "Ficha";
+export const ROTULO_TEMA_NA_FOLHA = "Tema";
+export const DICA_USAR_UMA_FICHA =
+  "Preenche o título, as vagas e o preço — dá para mudar depois. A conta do dia fica guardada no evento.";
+// DP-05: a aula cobra cada inscrição pelo preço da data — pacote não tem preço por pessoa.
+export const DICA_FICHA_DE_PACOTE_NA_AULA =
+  "Fichas de pacote não aparecem aqui: a aula cobra cada inscrição por pessoa.";
+// DP-12.
+export const FRASE_FICHAS_NAO_CARREGARAM = "Não deu para carregar as fichas agora — lance sem ficha ou tente de novo.";
+export const FRASE_NENHUMA_FICHA_DE_AULA = "Nenhuma ficha de aula ou oficina ativa — crie na aba Fichas.";
+export const FRASE_NENHUMA_FICHA_DE_CONTRATADO =
+  "Nenhuma ficha de aniversário ou evento contratado ativa — crie na aba Fichas, ou lance sem ficha.";
+export const ROTULO_IR_PARA_FICHAS = "Abrir a aba Fichas";
+export const FRASE_FICHA_INDISPONIVEL = "Essa ficha não está mais disponível — escolha outra ou lance sem ficha.";
+export const FRASE_TEMA_LONGO = "O tema passa de 80 letras — encurte.";
+
+// Locais do evento contratado (DP-02).
+export const ROTULO_LOCAL_DO_EVENTO = "Onde";
+export const ROTULO_NO_ATELIE = "No ateliê";
+export const ROTULO_NO_LOCAL_DO_CLIENTE = "No local do cliente";
+export const ROTULO_ENDERECO = "Endereço (opcional)";
+export const PLACEHOLDER_ENDERECO = "Rua, número, bairro";
+export function textoLocalCurto(local: "atelie" | "cliente"): string {
+  return local === "atelie" ? "no ateliê" : "no local do cliente";
+}
+
+export function textoConvidados(convidados: number): string {
+  return convidados === 1 ? "1 convidado" : `${convidados} convidados`;
+}
+
+// "Aniversário da Lia · 12 convidados · no ateliê".
+export function linhaDoContratado(convidados: number, local: "atelie" | "cliente"): string {
+  return `${textoConvidados(convidados)} · ${textoLocalCurto(local)}`;
+}
+
+// Campos do contratado.
+export const ROTULO_CLIENTE_DO_EVENTO = "Cliente";
+export const ROTULO_TITULO_DO_CONTRATADO = "Título";
+export const PLACEHOLDER_TITULO_DO_CONTRATADO = "Ex.: Aniversário da Lia";
+export const ROTULO_CONVIDADOS = "Convidados";
+export const ROTULO_VALOR_DO_EVENTO = "Valor do evento (R$)";
+export function textoValorPelaFicha(valor: string): string {
+  return `pela ficha: ${valor}`;
+}
+export const ROTULO_COBRANCA = "Cobrança";
+export const ROTULO_DE_UMA_VEZ = "De uma vez";
+export const ROTULO_PARCELADO = "Parcelado";
+export const ROTULO_NUMERO_DE_VEZES = "Em quantas vezes";
+export const TITULO_PREVIA_DAS_PARCELAS = "Parcelas";
+export const DICA_VENDA_DO_CONTRATADO =
+  "A venda nasce no Financeiro com as parcelas em aberto; o Caixa marca “Recebi” quando o dinheiro entrar.";
+export const ROTULO_LANCAR_EVENTO = "Lançar evento";
+export const ROTULO_LANCANDO_EVENTO = "Lançando…";
+
+// Erros do contratado (validação no servidor).
+export const FRASE_TITULO_DO_CONTRATADO = "Dê um título ao evento (até 120 letras).";
+export const FRASE_ESCOLHA_O_CLIENTE = "Escolha o cliente (ou cadastre pelo nome).";
+export const FRASE_CONVIDADOS = "Os convidados são um número inteiro de 1 a 999.";
+export const FRASE_LOCAL_DO_EVENTO = "Escolha onde: no ateliê ou no local do cliente.";
+export const FRASE_ENDERECO_LONGO = "O endereço passa de 200 letras — encurte.";
+export const FRASE_VALOR_DO_EVENTO = "Informe o valor do evento, maior que zero (ex.: 940,00).";
+export const FRASE_FALHA_AO_LANCAR_CONTRATADO = "Não deu para lançar o evento agora. Nada foi gravado — tente de novo.";
+
+// As parcelas do contratado (D-06, DP-06) — frases da regra pura `planejarCobrancaDoContratado`.
+export const MAXIMO_DE_VEZES_DO_CONTRATADO = 12;
+export const FRASE_VEZES_FORA_DA_FAIXA = `Escolha de 1 a ${MAXIMO_DE_VEZES_DO_CONTRATADO} vezes.`;
+export const FRASE_SO_DE_UMA_VEZ = "O evento é hoje ou já passou — só dá para cobrar de uma vez.";
+export function fraseNaoCabemParcelas(vezes: number, vesperaDiaMes: string, maximo: number): string {
+  const saida = maximo <= 1 ? "cobre de uma vez" : `escolha no máximo ${maximo} vezes`;
+  return `Até a véspera do evento (${vesperaDiaMes}) não cabem ${vezes} parcelas — ${saida}.`;
+}
+export function fraseValorPequenoDemais(vezes: number): string {
+  return `O valor é pequeno demais para dividir em ${vezes} vezes.`;
+}
+
+// A linha LIVRE da venda (DP-07): "Evento contratado — Aniversário da Lia, 20/12/2026, 12 pessoas".
+export function descricaoDaVendaDoContratado(titulo: string, dataDoEvento: string, convidados: number): string {
+  const [ano, mes, dia] = dataDoEvento.split("-");
+  return `${ROTULO_EVENTO_CONTRATADO} — ${titulo.trim()}, ${dia}/${mes}/${ano}, ${textoPessoas(convidados)}`;
+}
+
+// A folha do evento contratado (D-09).
+export const TITULO_COBRANCA_DO_CONTRATADO = "Cobrança";
+export const ROTULO_VALOR_TOTAL = "Valor";
+export function textoParcelaRecebida(diaMes: string): string {
+  return `Recebida em ${diaMes}`;
+}
+export function textoParcelaEmAberto(diaMes: string): string {
+  return `Em aberto · vence ${diaMes}`;
+}
+export function textoParcelaVencida(diaMes: string): string {
+  return `Vencida em ${diaMes}`;
+}
+export function rotuloAbrirVenda(numero: number): string {
+  return `Abrir a venda nº ${numero} no Financeiro`;
+}
+export function fraseVendaCanceladaNoFinanceiro(numero: number): string {
+  return `A venda nº ${numero} foi cancelada no Financeiro.`;
+}
+
+// Cancelar o contratado (D-10, DP-09): a venda nunca é cancelada pela Agenda (AGE-20).
+export function fraseVendaContinuaAoCancelar(numero: number, parcelasEmAberto: number, emAberto: string): string {
+  const parcelas = parcelasEmAberto === 1 ? "1 parcela em aberto" : `${parcelasEmAberto} parcelas em aberto`;
+  return `A venda nº ${numero} continua ativa no Financeiro, com ${parcelas} (${emAberto}). Cancelar o evento não cancela a venda — se o cliente não vai pagar, cancele a venda no Financeiro.`;
+}
+export function rotuloAbrirVendaCurto(numero: number): string {
+  return `Abrir a venda nº ${numero}`;
+}

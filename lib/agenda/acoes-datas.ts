@@ -11,6 +11,7 @@ import { clientes, eventos, inscricoes, turmaAlunos } from "@/db/schema";
 import { exigirUsuario } from "@/lib/auth/exigir-usuario";
 import { FRASE_CLIENTE_NAO_EXISTE } from "@/lib/clientes/textos";
 import { codigoDoErroPostgres } from "@/lib/erro/postgres";
+import { hojeEmBrasilia } from "@/lib/financeiro/formato";
 
 import {
   creditosDoCliente,
@@ -44,7 +45,10 @@ import {
   travarInscricaoComVenda,
   type PerdasAoCancelar,
 } from "./gravacao";
+import { fichaServeParaAula } from "./evento-pela-ficha";
+import { copiaParaOEvento, lerFichaParaLancar } from "./ficha-para-lancar";
 import { planejarPresenca, type PresencaPlanejada } from "./presenca";
+import { FRASE_FICHA_INDISPONIVEL } from "./textos-fichas";
 import { chaveDoEnvio, umaVezPorEnvio } from "./envios";
 import type { TipoInscricao } from "./tipos";
 import {
@@ -207,6 +211,10 @@ export type Lancado = { id: string; data: string };
 // `insert`. NUNCA recusa por dia fechado (D-13: avisa e não bloqueia) nem por haver outro evento no
 // mesmo horário (briefing §2.8 — sem aviso de sobreposição entre lançamentos): dois gestores
 // lançando ao mesmo tempo criam dois lançamentos independentes.
+//
+// Quick 261211-guo (D-01..D-03): com `fichaId`, a ficha é relida AQUI (ativa e elegível — `fichaServeParaAula`)
+// e a cópia do dia (`copiaDaFicha`: pessoas = vagas da data, receita = preço da data × vagas) é calculada no
+// servidor — o navegador manda só o id. Inscrições e vendas da aula seguem exatamente como antes.
 export async function lancarAvulsa(entradaBruta: unknown): Promise<ResultadoDoLancamento<Lancado>> {
   const usuario = await exigirUsuario();
 
@@ -223,6 +231,22 @@ export async function lancarAvulsa(entradaBruta: unknown): Promise<ResultadoDoLa
   return umaVezPorEnvio(chaveDoEnvio(usuario.id, "lancarAvulsa", entradaBruta, dados), async () => {
     let lancado: Lancado;
     try {
+      let pelaFicha: { fichaEventoId: string; copiaDaFicha: ReturnType<typeof copiaParaOEvento> } | null = null;
+      if (dados.fichaId !== null) {
+        const lida = await lerFichaParaLancar(dados.fichaId, fichaServeParaAula);
+        if (lida === null) {
+          return { ok: false, erro: FRASE_FICHA_INDISPONIVEL, campos: { fichaId: FRASE_FICHA_INDISPONIVEL } };
+        }
+        pelaFicha = {
+          fichaEventoId: lida.ficha.id,
+          copiaDaFicha: copiaParaOEvento(
+            lida,
+            hojeEmBrasilia(new Date()),
+            dados.vagas,
+            dados.precoCentavos * dados.vagas,
+          ),
+        };
+      }
       const [linha] = await db
         .insert(eventos)
         .values({
@@ -234,6 +258,9 @@ export async function lancarAvulsa(entradaBruta: unknown): Promise<ResultadoDoLa
           vagas: dados.vagas,
           precoCentavos: dados.precoCentavos,
           publico: dados.publico,
+          fichaEventoId: pelaFicha?.fichaEventoId ?? null,
+          copiaDaFicha: pelaFicha?.copiaDaFicha ?? null,
+          tema: dados.tema,
           criadoPor: usuario.id,
         })
         .returning({ id: eventos.id, data: eventos.data });

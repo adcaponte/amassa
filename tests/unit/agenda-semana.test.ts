@@ -264,6 +264,29 @@ describe("rotuloDaCelulaDoMes", () => {
   });
 });
 
+// Quick 261211-guo: o evento contratado na semana e no mês.
+describe("evento contratado na semana e no mês", () => {
+  it("no mesmo horário e título, fica depois da avulsa e antes do uso livre", () => {
+    const itens = [
+      { id: "u", data: "2026-12-19", tipo: "uso_livre" as const, inicio: "14:00", titulo: "Igual" },
+      { id: "c", data: "2026-12-19", tipo: "contratado" as const, inicio: "14:00", titulo: "Igual" },
+      { id: "a", data: "2026-12-19", tipo: "avulsa" as const, inicio: "14:00", titulo: "Igual" },
+    ];
+    expect(ordenarNoDia(itens).map((item) => item.tipo)).toEqual(["avulsa", "contratado", "uso_livre"]);
+  });
+
+  it("tem ponto próprio; cancelado não tem ponto nem conta no resumo", () => {
+    expect(pontosDoDia([{ tipo: "avulsa" }, { tipo: "contratado" }, { tipo: "contratado", cancelado: true }])).toEqual([
+      "avulsa",
+      "contratado",
+    ]);
+    expect(resumoDoDia([{ tipo: "contratado" }, { tipo: "contratado" }, { tipo: "contratado", cancelado: true }])).toBe(
+      "2 eventos contratados",
+    );
+    expect(resumoDoDia([{ tipo: "contratado" }])).toBe("1 evento contratado");
+  });
+});
+
 describe("pureza", () => {
   it("lib/agenda/semana.ts só importa módulos puros", () => {
     const fonte = readFileSync(join(process.cwd(), "lib/agenda/semana.ts"), "utf8");

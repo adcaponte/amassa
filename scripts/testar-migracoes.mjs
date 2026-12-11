@@ -7731,12 +7731,13 @@ async function provarRenomeacaoDoLoginEmBancoProprio() {
 // `scripts/migracoes-pendentes.mjs` contra o banco de PRODUÇÃO para saber o que está pendente e se algo apaga
 // dado. Esta prova roda a MESMA CLI, como processo filho, contra um banco próprio com a tabela de controle
 // do Drizzle semeada à mão (a DDL do migrador: `id serial`, `hash text not null`, `created_at bigint`):
-// (a) sem o schema `drizzle`, todas as pendentes (38 desde a 0037), destrutiva, e o schema continua sem
+// (a) sem o schema `drizzle`, todas as pendentes (39 desde a 0038), destrutiva, e o schema continua sem
 // existir — a CLI só LÊ; (b) parado na 0023 → destrutiva por causa da 0024 e da 0025; (c) parado na 0031 →
 // da 0032 à 0035, automáticas; (c2) parado na 0032 → da 0033 (quick 261211-0fm) à 0035, automáticas;
 // (c3) parado na 0033 → a 0034 (quick 261211-0zn) e a 0035, automáticas; (c4) parado na 0034 → da 0035
-// (quick 261211-1tx) em diante, automáticas; (c5) parado na 0035 → a 0036 e a 0037; (c6) parado na 0036 → só a
-// 0037 (quick 261211-fa2), automática; (d) parado na 0037 → nenhuma. O banco inteiro é apagado no fim.
+// (quick 261211-1tx) em diante, automáticas; (c5) parado na 0035 → da 0036 à 0038; (c6) parado na 0036 → a
+// 0037 (quick 261211-fa2) e a 0038, automáticas; (c7) parado na 0037 → só a 0038 (quick 261211-guo), automática;
+// (d) parado na 0038 → nenhuma. O banco inteiro é apagado no fim.
 async function provarDetectorDePendentesEmBancoProprio() {
   const banco = await criarBancoProprio("pendentes");
   try {
@@ -7792,8 +7793,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate31.situacao === "automatica" &&
           JSON.stringify(ate31.pendentes) ===
-            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql"]),
-        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql e a 0037_fichas-de-evento.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
+            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql"]),
+        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql e a 0038_eventos-pela-ficha.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
       );
 
       // (c2) Parado na 0032 — quick 261211-0fm: a 0033 (ADD VALUE, ADD COLUMN, ADD CONSTRAINT; o CREATE
@@ -7803,8 +7804,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate32.situacao === "automatica" &&
           JSON.stringify(ate32.pendentes) ===
-            JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql"]),
-        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql e a 0037_fichas-de-evento.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
+            JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql"]),
+        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql e a 0038_eventos-pela-ficha.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
       );
 
       // (c3) Parado na 0033 — quick 261211-0zn: a 0034 (CREATE TABLE, ADD CONSTRAINT, CREATE INDEX,
@@ -7814,8 +7815,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate33.situacao === "automatica" &&
           JSON.stringify(ate33.pendentes) ===
-            JSON.stringify(["0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql"]),
-        `Detector (até 0033): deveria ser "automatica" com a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql e a 0037_fichas-de-evento.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
+            JSON.stringify(["0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql"]),
+        `Detector (até 0033): deveria ser "automatica" com a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql e a 0038_eventos-pela-ficha.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
       );
 
       // (c4) Parado na 0034 — quick 261211-1tx: a 0035 (CREATE TABLE, ADD CONSTRAINT com `on delete set
@@ -7824,8 +7825,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate34 = rodarDetector();
       afirmar(
         ate34.situacao === "automatica" &&
-          JSON.stringify(ate34.pendentes) === JSON.stringify(["0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql"]),
-        `Detector (até 0034): deveria ser "automatica" com a 0035_combinacoes.sql, a 0036_categorias-de-material.sql e a 0037_fichas-de-evento.sql, veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
+          JSON.stringify(ate34.pendentes) === JSON.stringify(["0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql"]),
+        `Detector (até 0034): deveria ser "automatica" com a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql e a 0038_eventos-pela-ficha.sql, veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
       );
 
       // (c5) Parado na 0035 — quick 261211-cj7: a 0036 (DROP/ADD CONSTRAINT do check, UPDATE que preenche
@@ -7834,8 +7835,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate35 = rodarDetector();
       afirmar(
         ate35.situacao === "automatica" &&
-          JSON.stringify(ate35.pendentes) === JSON.stringify(["0036_categorias-de-material.sql", "0037_fichas-de-evento.sql"]),
-        `Detector (até 0035): deveria ser "automatica" com a 0036_categorias-de-material.sql e a 0037_fichas-de-evento.sql, veio "${ate35.situacao}" com ${JSON.stringify(ate35.pendentes)}.`,
+          JSON.stringify(ate35.pendentes) === JSON.stringify(["0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql"]),
+        `Detector (até 0035): deveria ser "automatica" com a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql e a 0038_eventos-pela-ficha.sql, veio "${ate35.situacao}" com ${JSON.stringify(ate35.pendentes)}.`,
       );
 
       // (c6) Parado na 0036 — quick 261211-fa2: a 0037 (CREATE TYPE, CREATE TABLE, ADD CONSTRAINT com `ON DELETE
@@ -7845,18 +7846,29 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate36 = rodarDetector();
       afirmar(
         ate36.situacao === "automatica" &&
-          JSON.stringify(ate36.pendentes) === JSON.stringify(["0037_fichas-de-evento.sql"]),
-        `Detector (até 0036): deveria ser "automatica" com só a 0037_fichas-de-evento.sql, veio "${ate36.situacao}" com ${JSON.stringify(ate36.pendentes)}.`,
+          JSON.stringify(ate36.pendentes) === JSON.stringify(["0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql"]),
+        `Detector (até 0036): deveria ser "automatica" com a 0037_fichas-de-evento.sql e a 0038_eventos-pela-ficha.sql, veio "${ate36.situacao}" com ${JSON.stringify(ate36.pendentes)}.`,
       );
 
-      // (d) Em dia.
+      // (c7) Parado na 0037 — quick 261211-guo: a 0038 (ADD VALUE `contratado`, CREATE TYPE `local_evento`, ADD
+      // COLUMN anuláveis, ADD CONSTRAINT — chaves sem `on delete`, o `unique` e os checks — e CREATE INDEX) só
+      // acrescenta, e o pipeline a aplica sozinho depois do backup.
       await semearAte(37);
       const ate37 = rodarDetector();
       afirmar(
-        ate37.situacao === "nenhuma" && ate37.pendentes.length === 0,
-        `Detector (até 0037): deveria ser "nenhuma", veio "${ate37.situacao}" com ${JSON.stringify(ate37.pendentes)}.`,
+        ate37.situacao === "automatica" &&
+          JSON.stringify(ate37.pendentes) === JSON.stringify(["0038_eventos-pela-ficha.sql"]),
+        `Detector (até 0037): deveria ser "automatica" com só a 0038_eventos-pela-ficha.sql, veio "${ate37.situacao}" com ${JSON.stringify(ate37.pendentes)}.`,
       );
-      console.log("  provarDetectorDePendentesEmBancoProprio: 38 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032…0037 automática; 0032 → 0033…0037 automática; 0033 → 0034…0037 automática; 0034 → 0035…0037 automática; 0035 → 0036+0037 automática; 0036 → 0037 automática; 0037 → nenhuma, ok.");
+
+      // (d) Em dia.
+      await semearAte(38);
+      const ate38 = rodarDetector();
+      afirmar(
+        ate38.situacao === "nenhuma" && ate38.pendentes.length === 0,
+        `Detector (até 0038): deveria ser "nenhuma", veio "${ate38.situacao}" com ${JSON.stringify(ate38.pendentes)}.`,
+      );
+      console.log("  provarDetectorDePendentesEmBancoProprio: 39 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032…0038 automática; 0032 → 0033…0038 automática; 0033 → 0034…0038 automática; 0034 → 0035…0038 automática; 0035 → 0036…0038 automática; 0036 → 0037+0038 automática; 0037 → 0038 automática; 0038 → nenhuma, ok.");
     } finally {
       await cliente.end();
     }
@@ -8518,6 +8530,182 @@ async function conferirFichasEvento(conexao) {
   console.log("  conferirFichasEvento: colunas, privilégios, coerência por modelo, durável ⇔ usos, item único, cascata e gatilho, ok.");
 }
 
+// Quick 261211-guo (11/12/2026; migração 0038_eventos-pela-ficha). Roda como `amassa_app`, DEPOIS do commit da
+// migração (o valor `contratado` do enum só pode ser usado depois do commit — esta prova é também a de que a 0038
+// aplica do zero numa transação só sem erro de enum: os checks comparam o valor COMO TEXTO). Prova as sete
+// colunas, um contratado válido e cada check novo, o `unique` da venda e a FK da ficha usada (23503 —
+// `apagarFichaEvento` traduz para "arquive em vez de apagar"). Tudo numa transação desfeita no fim.
+async function conferirEventosPelaFicha(conexao) {
+  console.log("  conferirEventosPelaFicha...");
+
+  const { rows: colunas } = await conexao.query(
+    `select column_name, data_type, udt_name, is_nullable from information_schema.columns
+      where table_schema = 'public' and table_name = 'eventos'
+        and column_name in ('ficha_evento_id', 'copia_da_ficha', 'tema', 'cliente_id', 'local', 'endereco', 'documento_id')
+      order by column_name`,
+  );
+  const vistas = colunas.map((c) => `${c.column_name}:${c.udt_name}:${c.is_nullable}`).join(",");
+  afirmar(
+    vistas ===
+      "cliente_id:uuid:YES,copia_da_ficha:jsonb:YES,documento_id:uuid:YES,endereco:text:YES,ficha_evento_id:uuid:YES,local:local_evento:YES,tema:text:YES",
+    `Eventos pela ficha: colunas novas de eventos inesperadas — veio ${vistas}.`,
+  );
+  const { rows: valores } = await conexao.query(
+    "select enum_range(null::tipo_evento)::text as tipos, enum_range(null::local_evento)::text as locais",
+  );
+  afirmar(
+    valores[0].tipos === "{turma,avulsa,fechado,contratado}" && valores[0].locais === "{atelie,cliente}",
+    `Eventos pela ficha: enums inesperados — ${JSON.stringify(valores[0])}.`,
+  );
+
+  await conexao.query("begin");
+  try {
+    const { rows: usuarios } = await conexao.query(
+      `insert into usuarios (nome, email, senha_hash)
+       values ('[migracao] Gestora dos eventos', 'gestora-eventos-ficha@exemplo.test', 'hash-fake-de-teste')
+       returning id`,
+    );
+    const usuarioId = usuarios[0].id;
+    await conexao.query("set local role amassa_app");
+
+    const { rows: clientes } = await conexao.query(
+      "insert into clientes (nome) values ('[migracao] Cliente do aniversário') returning id",
+    );
+    const clienteId = clientes[0].id;
+    const novaVenda = async () =>
+      (
+        await conexao.query(
+          "insert into documentos (tipo, data, pessoa_nome, cliente_id, criado_por) values ('venda', current_date, '[migracao] Cliente do aniversário', $1, $2) returning id",
+          [clienteId, usuarioId],
+        )
+      ).rows[0].id;
+    const vendaId = await novaVenda();
+    const { rows: fichas } = await conexao.query(
+      `insert into fichas_evento (nome, tipo, vagas, modelo_preco, pacote_centavos, pacote_ate_pessoas, extra_pessoa_centavos)
+       values ('[migracao] Aniversário', 'aniversario', 15, 'pacote', 80000, 10, 7000) returning id`,
+    );
+    const fichaId = fichas[0].id;
+    const copia = JSON.stringify({ versao: 1, fichaId, nome: "[migracao] Aniversário" });
+
+    // Um contratado válido: cliente, local no cliente com endereço, venda, ficha + cópia, tema, convidados em vagas.
+    const { rows: contratado } = await conexao.query(
+      `insert into eventos (tipo, data, inicio, fim, titulo, vagas, cliente_id, local, endereco, documento_id,
+                            ficha_evento_id, copia_da_ficha, tema, criado_por)
+       values ('contratado', current_date + 10, '14:00', '17:00', '[migracao] Aniversário da Lia', 12, $1, 'cliente',
+               'Rua das Flores, 10', $2, $3, $4::jsonb, 'Fundo do mar', $5)
+       returning id, publico, preco_centavos, copia_da_ficha->>'nome' as nome_da_copia`,
+      [clienteId, vendaId, fichaId, copia, usuarioId],
+    );
+    afirmar(
+      contratado.length === 1 && contratado[0].publico === false && contratado[0].preco_centavos === null &&
+        contratado[0].nome_da_copia === "[migracao] Aniversário",
+      `Eventos pela ficha: o contratado válido deveria entrar privado, sem preço, com a cópia — veio ${JSON.stringify(contratado[0])}.`,
+    );
+    // Uma aula pela ficha (avulsa com ficha + cópia + tema) também entra.
+    await conexao.query(
+      `insert into eventos (tipo, data, inicio, fim, titulo, vagas, preco_centavos, ficha_evento_id, copia_da_ficha, tema)
+       values ('avulsa', current_date + 11, '19:00', '21:00', '[migracao] Aquarela', 8, 9000, $1, $2::jsonb, 'Inverno na janela')`,
+      [fichaId, copia],
+    );
+    await conexao.query("savepoint s");
+
+    const casos = [
+      [
+        "contratado sem cliente",
+        async () =>
+          conexao.query(
+            `insert into eventos (tipo, data, inicio, fim, titulo, vagas, local, documento_id)
+             values ('contratado', current_date, '10:00', '12:00', 'x', 5, 'atelie', $1)`,
+            [await novaVenda()],
+          ),
+        "23514",
+        "eventos_contratado_completo",
+      ],
+      [
+        "contratado público",
+        async () =>
+          conexao.query(
+            `insert into eventos (tipo, data, inicio, fim, titulo, vagas, cliente_id, local, documento_id, publico)
+             values ('contratado', current_date, '10:00', '12:00', 'x', 5, $1, 'atelie', $2, true)`,
+            [clienteId, await novaVenda()],
+          ),
+        "23514",
+        "eventos_contratado_completo",
+      ],
+      [
+        "endereço com local no ateliê",
+        async () =>
+          conexao.query(
+            `insert into eventos (tipo, data, inicio, fim, titulo, vagas, cliente_id, local, endereco, documento_id)
+             values ('contratado', current_date, '10:00', '12:00', 'x', 5, $1, 'atelie', 'Rua A, 1', $2)`,
+            [clienteId, await novaVenda()],
+          ),
+        "23514",
+        "eventos_endereco_so_no_cliente",
+      ],
+      [
+        "tema no dia fechado",
+        () =>
+          conexao.query(
+            "insert into eventos (tipo, data, titulo, tema) values ('fechado', current_date + 40, 'Feriado', 'x')",
+          ),
+        "23514",
+        "eventos_tema_so_em_avulsa_ou_contratado",
+      ],
+      [
+        "avulsa com ficha e sem cópia",
+        () =>
+          conexao.query(
+            `insert into eventos (tipo, data, inicio, fim, titulo, vagas, preco_centavos, ficha_evento_id)
+             values ('avulsa', current_date, '10:00', '12:00', 'x', 5, 100, $1)`,
+            [fichaId],
+          ),
+        "23514",
+        "eventos_ficha_e_copia_juntas",
+      ],
+      [
+        "venda na avulsa",
+        async () =>
+          conexao.query(
+            `insert into eventos (tipo, data, inicio, fim, titulo, vagas, preco_centavos, documento_id)
+             values ('avulsa', current_date, '10:00', '12:00', 'x', 5, 100, $1)`,
+            [await novaVenda()],
+          ),
+        "23514",
+        "eventos_dados_do_contratado_so_nele",
+      ],
+      [
+        "dois eventos com a mesma venda",
+        () =>
+          conexao.query(
+            `insert into eventos (tipo, data, inicio, fim, titulo, vagas, cliente_id, local, documento_id)
+             values ('contratado', current_date, '10:00', '12:00', 'x', 5, $1, 'atelie', $2)`,
+            [clienteId, vendaId],
+          ),
+        "23505",
+        "eventos_documento_uk",
+      ],
+      [
+        "apagar a ficha usada por evento",
+        () => conexao.query("delete from fichas_evento where id = $1", [fichaId]),
+        "23503",
+        "eventos_ficha_evento_id_fichas_evento_id_fk",
+      ],
+    ];
+    for (const [descricao, executar, codigo, restricao] of casos) {
+      const resultado = await erroDoBanco(executar);
+      await conexao.query("rollback to savepoint s");
+      afirmar(
+        resultado.codigo === codigo && resultado.restricao === restricao,
+        `Eventos pela ficha: ${descricao} deveria dar ${codigo} (${restricao}), veio ${resultado.codigo} (${resultado.restricao}).`,
+      );
+    }
+  } finally {
+    await conexao.query("rollback");
+  }
+  console.log("  conferirEventosPelaFicha: colunas, enums, contratado válido, aula pela ficha, checks, venda única e ficha usada, ok.");
+}
+
 async function conferirBanco() {
   const cliente = new Client({ connectionString: process.env.DATABASE_URL_TESTE });
   await cliente.connect();
@@ -8547,6 +8735,7 @@ async function conferirBanco() {
     await conferirPlanoDasPecas(cliente);
     await conferirCombinacoes(cliente);
     await conferirFichasEvento(cliente);
+    await conferirEventosPelaFicha(cliente);
     await conferirConcorrenciaDoEstoque();
     await conferirConcorrenciaDaProducao();
     provarCorridasDaAgenda();

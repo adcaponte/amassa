@@ -41,6 +41,18 @@ export type LinhaDeHoje =
       marcarPresenca: boolean;
     }
   | { tipo: "fechado"; id: string; data: string; inicio: null; fim: null; titulo: string }
+  // O evento contratado (quick 261211-guo): sem lista de presença — os convidados e onde acontece.
+  | {
+      tipo: "contratado";
+      id: string;
+      data: string;
+      inicio: string;
+      fim: string;
+      titulo: string;
+      convidados: number;
+      local: "atelie" | "cliente";
+      cancelado: boolean;
+    }
   | {
       tipo: "uso_livre";
       id: string;
@@ -91,6 +103,7 @@ export async function agendaDeHoje(hoje: string, agora: { data: string; minutos:
       titulo: eventos.titulo,
       nomeDaTurma: turmas.nome,
       vagas: eventos.vagas,
+      local: eventos.local,
       inscritos: contagem.inscritos,
       semMarcacao: contagem.semMarcacao,
       faltaram: contagem.faltaram,
@@ -108,6 +121,19 @@ export async function agendaDeHoje(hoje: string, agora: { data: string; minutos:
       return { tipo: "fechado", id: linha.id, data: linha.data, inicio: null, fim: null, titulo: linha.titulo ?? "" };
     }
     const cancelado = linha.canceladoEm !== null;
+    if (linha.tipo === "contratado") {
+      return {
+        tipo: "contratado",
+        id: linha.id,
+        data: linha.data,
+        inicio: horaDe(minutosDe(linha.inicio)),
+        fim: horaDe(minutosDe(linha.fim)),
+        titulo: linha.titulo ?? "",
+        convidados: linha.vagas ?? 0,
+        local: linha.local ?? "atelie",
+        cancelado,
+      };
+    }
     return {
       tipo: linha.tipo,
       id: linha.id,
@@ -140,8 +166,13 @@ export async function agendaDeHoje(hoje: string, agora: { data: string; minutos:
 
   const agoraNoEspaco = pessoasAgoraNoEspaco({
     usosLivres: usosDeHoje,
+    // DP-08 (quick 261211-guo): o contratado NO ATELIÊ ocupa o espaço — conta como aula com os convidados e
+    // ninguém faltou; o do local do cliente fica de fora.
     aulas: linhasDoBanco.flatMap((linha) =>
-      linha.tipo === "fechado" || linha.inicio === null || linha.fim === null
+      linha.tipo === "fechado" ||
+      linha.inicio === null ||
+      linha.fim === null ||
+      (linha.tipo === "contratado" && linha.local !== "atelie")
         ? []
         : [
             {
@@ -149,8 +180,8 @@ export async function agendaDeHoje(hoje: string, agora: { data: string; minutos:
               inicio: linha.inicio,
               fim: linha.fim,
               cancelada: linha.canceladoEm !== null,
-              inscritos: Number(linha.inscritos ?? 0),
-              faltaram: Number(linha.faltaram ?? 0),
+              inscritos: linha.tipo === "contratado" ? (linha.vagas ?? 0) : Number(linha.inscritos ?? 0),
+              faltaram: linha.tipo === "contratado" ? 0 : Number(linha.faltaram ?? 0),
             },
           ],
     ),

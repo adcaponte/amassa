@@ -73,6 +73,8 @@ describe("esquemaLancarAvulsa", () => {
       vagas: 8,
       precoCentavos: 12050,
       publico: true,
+      fichaId: null,
+      tema: null,
     });
   });
 
@@ -444,5 +446,41 @@ describe("esquemaDefinirDispensa — o uso livre entra (decisão do dono no chat
 
   it("recusa qualquer outro tipo", () => {
     expect(esquemaDefinirDispensa.safeParse({ tipo: "venda", id: ID, dispensada: true }).success).toBe(false);
+  });
+});
+
+// Quick 261211-guo (D-01, D-02): a aula pela ficha — só o id da ficha e o tema chegam do navegador.
+describe("esquemaLancarAvulsa — ficha e tema", () => {
+  it("sem ficha e sem tema continua válido como antes (os dois nulos)", () => {
+    const resultado = esquemaLancarAvulsa.safeParse(AVULSA_VALIDA);
+    expect(resultado.success).toBe(true);
+    expect(resultado.data?.fichaId).toBeNull();
+    expect(resultado.data?.tema).toBeNull();
+    expect(esquemaLancarAvulsa.safeParse({ ...AVULSA_VALIDA, fichaId: null, tema: "" }).data).toMatchObject({
+      fichaId: null,
+      tema: null,
+    });
+  });
+
+  it("aceita o uuid da ficha; recusa o que não é uuid no campo fichaId", () => {
+    const id = "6f1c2b9e-0d4a-4c8e-9b1a-2f3d4e5a6b7c";
+    expect(esquemaLancarAvulsa.safeParse({ ...AVULSA_VALIDA, fichaId: id }).data?.fichaId).toBe(id);
+    const campos = frasesPorCampo(esquemaLancarAvulsa.safeParse({ ...AVULSA_VALIDA, fichaId: "ficha-1" }));
+    expect(campos.fichaId).toBe("Essa ficha não está mais disponível — escolha outra ou lance sem ficha.");
+  });
+
+  it("tema de 81 caracteres é recusado com a frase no campo tema; 80 passa, aparado", () => {
+    const campos = frasesPorCampo(esquemaLancarAvulsa.safeParse({ ...AVULSA_VALIDA, tema: "a".repeat(81) }));
+    expect(campos.tema).toBe("O tema passa de 80 letras — encurte.");
+    expect(esquemaLancarAvulsa.safeParse({ ...AVULSA_VALIDA, tema: `  ${"a".repeat(80)}  ` }).data?.tema).toBe(
+      "a".repeat(80),
+    );
+  });
+
+  it("tema só de espaços vira nulo", () => {
+    expect(esquemaLancarAvulsa.safeParse({ ...AVULSA_VALIDA, tema: "    " }).data?.tema).toBeNull();
+    expect(esquemaLancarAvulsa.safeParse({ ...AVULSA_VALIDA, tema: " Inverno na janela " }).data?.tema).toBe(
+      "Inverno na janela",
+    );
   });
 });

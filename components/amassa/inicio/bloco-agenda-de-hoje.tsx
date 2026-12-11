@@ -14,6 +14,7 @@ import {
   tituloDoFechadoDeHoje,
   tituloDoUsoLivre,
 } from "@/lib/agenda/textos";
+import { linhaDoContratado } from "@/lib/agenda/textos-fichas";
 import { TEXTOS_DOS_BLOCOS } from "@/lib/inicio/textos";
 import { rotaDeGestao } from "@/lib/rotas/gestao";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,19 @@ function SubLinha({ linha }: { linha: LinhaDeHoje }) {
   }
   if (linha.tipo === "uso_livre") {
     return <span>{`${ocupacaoDoEspaco(linha.pessoas)} · ${ESTADO_DO_USO_NO_INICIO[linha.estado]}`}</span>;
+  }
+  // Quick 261211-guo: o contratado — "{N} convidados · no ateliê | no local do cliente", sem presença.
+  if (linha.tipo === "contratado") {
+    return (
+      <>
+        <span>{linhaDoContratado(linha.convidados, linha.local)}</span>
+        {linha.cancelado ? (
+          <span data-testid="inicio-agenda-cancelada" className={cn(CLASSE_DA_TAG, "bg-erro-fundo text-erro")}>
+            {ROTULO_CANCELADA}
+          </span>
+        ) : null}
+      </>
+    );
   }
   return (
     <>
