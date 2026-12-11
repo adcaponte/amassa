@@ -121,7 +121,7 @@ test.describe("producao plano", () => {
     await expect(page.getByText("Plano salvo.")).toBeVisible();
     await expect(editor).toHaveCount(0);
 
-    const texto = bloco.getByTestId("ordem-peca-plano-linha");
+    const texto = bloco.getByTestId("ordem-peca-plano-linha-texto");
     await expect(texto).toHaveCount(2);
     await expect(texto.nth(0)).toHaveText(`8× ${c.argilaA.codigo} · ${c.esmalte.codigo} ${c.esmalte.nome}`);
     await expect(texto.nth(1)).toContainText(`4× ${c.argilaB.codigo} · T00`);

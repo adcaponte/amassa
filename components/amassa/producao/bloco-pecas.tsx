@@ -133,7 +133,7 @@ export function BlocoPecas({
                       data-testid="ordem-peca-plano-linha"
                       className="text-corpo text-tinta flex min-h-[44px] items-center justify-between gap-2 tabular-nums [overflow-wrap:anywhere]"
                     >
-                      <span className="min-w-0">{textoDaLinhaDoPlano(linha)}</span>
+                      <span data-testid="ordem-peca-plano-linha-texto" className="min-w-0">{textoDaLinhaDoPlano(linha)}</span>
                       {/* Quick 261211-1tx: linha com argila e esmalte (e ordem não cancelada) ganha "Fotos" —
                           a foto vai para a ficha da combinação, que nasce na primeira. */}
                       {linha.argila && linha.esmalte && podeFotografarALinha(linha, statusDaOrdem) ? (

@@ -480,13 +480,15 @@ test.describe("estoque material cadastro", () => {
     await expect(cartaoDoItem(page, itemId).getByTestId("estoque-cartao-saldo")).toHaveText("3");
 
     const edicao = await abrirEdicao(page, itemId);
-    // Nome, unidade e categoria só para leitura (D-01): os dois únicos campos são mínimo e observações.
+    // Nome, unidade e categoria só para leitura (D-01): os campos de texto são mínimo, observações e, desde a
+    // quick 261211-0fm, o código do material.
     await expect(edicao.getByTestId("editar-material-catalogo")).toContainText(nome);
     await expect(edicao.getByTestId("editar-material-catalogo")).toContainText(CATEGORIA_DE_COMPRA);
     await expect(
       edicao.getByRole("link", { name: "Nome, unidade e categoria mudam em Cadastros → Catálogo" }),
     ).toBeVisible();
-    await expect(edicao.getByRole("textbox")).toHaveCount(2);
+    await expect(edicao.getByRole("textbox")).toHaveCount(3);
+    await expect(edicao.getByTestId("editar-material-codigo")).toBeVisible();
     await expect(edicao.getByTestId("editar-material-minimo")).toHaveValue("0");
 
     await edicao.getByTestId("editar-material-minimo").fill("4");
