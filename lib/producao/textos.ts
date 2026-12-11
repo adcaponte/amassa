@@ -165,14 +165,19 @@ export function textoSubtituloDaOrdem(d: {
   clienteNome: string | null;
   ehDaCasa: boolean;
   numero: number;
-  caminhoCompleto: boolean;
+  // Redeclarado (este módulo não importa `etapas.ts`): os três valores de `CaminhoOrdem`.
+  caminho: "completo" | "biscoito" | "comeca_no_biscoito";
   inicioDiaMes: string | null;
   entregaDiaMes: string | null;
 }): string {
   const partes = [
     d.ehDaCasa ? "Produção da casa" : d.clienteNome ? `Encomenda de ${d.clienteNome}` : "Encomenda",
     `ordem nº ${d.numero}`,
-    d.caminhoCompleto ? "caminho completo" : "termina no biscoito",
+    d.caminho === "completo"
+      ? "caminho completo"
+      : d.caminho === "biscoito"
+        ? "termina no biscoito"
+        : "começa no biscoito",
     d.inicioDiaMes ? `começou ${d.inicioDiaMes}` : TEXTO_AINDA_NAO_COMECOU,
   ];
   if (d.entregaDiaMes) {
@@ -483,6 +488,8 @@ export const ROTULO_TIPO_ENCOMENDA = "Encomenda";
 export const ROTULO_CAMINHO_DA_ORDEM = "Caminho";
 export const ROTULO_CAMINHO_COMPLETO = "Completo, até o esmalte";
 export const ROTULO_CAMINHO_BISCOITO = "Termina no biscoito";
+// Quick 261211-0fm: a peça comprada já em biscoito — esmaltação, queima de esmalte e entrega.
+export const ROTULO_CAMINHO_COMECA_NO_BISCOITO = "Começa no biscoito";
 export const ROTULO_CLIENTE_DA_ORDEM = "Cliente";
 export const ROTULO_ENTREGA_PROMETIDA = "Entrega prometida (opcional)";
 export const TITULO_PECAS_DA_NOVA_ORDEM = "Peças";

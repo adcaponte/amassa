@@ -281,10 +281,13 @@ export function FolhaDaOrdemA4({ folha, impressaEm }: { folha: FolhaDaOrdem; imp
             <p className="text-tinta-media">{FRASE_SEM_MATERIAL_NA_FOLHA}</p>
           ) : (
             <>
-              <p>
-                {ROTULO_DO_MATERIAL.argila}:{" "}
-                <span className={`${estilos.numero} font-semibold`}>{folha.material.argila}</span>
-              </p>
+              {/* Sem linha de argila no caminho que começa no biscoito (quick 261211-0fm). */}
+              {folha.material.argila ? (
+                <p>
+                  {ROTULO_DO_MATERIAL.argila}:{" "}
+                  <span className={`${estilos.numero} font-semibold`}>{folha.material.argila}</span>
+                </p>
+              ) : null}
               {folha.material.esmalte ? (
                 <p>
                   {ROTULO_DO_MATERIAL.esmalte}:{" "}

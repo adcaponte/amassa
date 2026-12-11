@@ -314,7 +314,7 @@ const camposComuns = {
     FRASE_NOME_DA_ORDEM_VAZIO,
     FRASE_NOME_DA_ORDEM_LONGO,
   ),
-  caminho: z.enum(["completo", "biscoito"], { error: FRASE_CAMINHO_INVALIDO }),
+  caminho: z.enum(["completo", "biscoito", "comeca_no_biscoito"], { error: FRASE_CAMINHO_INVALIDO }),
   entregaPrometida: esquemaEntregaPrometida,
 };
 

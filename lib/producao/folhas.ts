@@ -12,6 +12,7 @@
 // a ordem dentro da seção de `quadro.ts`; o peso ("850 g" / "1,25 kg") é o MESMO texto do bloco da
 // tela — `textoDePeso` (`./peso`, regra do dono de 30/09/2026).
 import {
+  caminhoPassaPor,
   rotuloDaColuna,
   rotuloDaEtapa,
   type CaminhoOrdem,
@@ -93,8 +94,9 @@ export type MaterialDaFolha =
   | { tipo: "sem-ficha" }
   | {
       tipo: "previsto";
-      // "4,2 kg" / "850 g", com a unidade (`textoDePeso`, 30/09/2026).
-      argila: string;
+      // "4,2 kg" / "850 g", com a unidade (`textoDePeso`, 30/09/2026). `null` no caminho que começa
+      // no biscoito (a peça chega queimada) — a linha some.
+      argila: string | null;
       // `null` no caminho biscoito e quando o previsto é 0 — a linha some.
       esmalte: string | null;
       // Peças FEITAS (pedido + a mais) sem ficha, fora do previsto.
@@ -173,7 +175,10 @@ export function linhasDaFolhaDaOrdem(ordem: OrdemParaAFolha): FolhaDaOrdem {
       pedido: daCasa ? TRACO : peca.quantidade,
       aMais: peca.aMais,
       fazer: peca.quantidade + peca.aMais,
-      argila: peca.ficha === null ? TRACO : textoDePeso(peca.ficha.argilaMiligramas),
+      argila:
+        peca.ficha === null || !caminhoPassaPor(ordem.caminho, "producao")
+          ? TRACO
+          : textoDePeso(peca.ficha.argilaMiligramas),
       medidas:
         peca.ficha === null
           ? TRACO
@@ -190,7 +195,7 @@ export function linhasDaFolhaDaOrdem(ordem: OrdemParaAFolha): FolhaDaOrdem {
     material: algumaComFicha
       ? {
           tipo: "previsto",
-          argila: textoDePeso(previsto.argilaMg),
+          argila: caminhoPassaPor(ordem.caminho, "producao") ? textoDePeso(previsto.argilaMg) : null,
           esmalte: previsto.esmalteMg > 0 ? textoDePeso(previsto.esmalteMg) : null,
           pecasSemFicha: previsto.pecasSemFicha,
         }

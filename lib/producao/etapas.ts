@@ -1,4 +1,4 @@
-// Módulo puro da Produção (Fase 06.1) — as etapas, os dois caminhos e os dias previstos padrão.
+// Módulo puro da Produção (Fase 06.1) — as etapas, os três caminhos e os dias previstos padrão.
 // Zero imports: nenhuma linha alcança React, Next, drizzle-orm, pg ou `@/db` (grep de aceite do
 // plano 06.1-01). As uniões abaixo são REDECLARADAS à mão, espelhando os enums da migração 0024
 // (`etapa_producao`, `caminho_ordem`, `tipo_ordem`, `status_ordem`) — nenhum import de
@@ -6,7 +6,9 @@
 // `enumValues` de `db/schema.ts`.
 
 export type EtapaProducao = "producao" | "secagem" | "queima1" | "esmaltacao" | "queima2" | "entrega";
-export type CaminhoOrdem = "completo" | "biscoito";
+// `biscoito` = TERMINA no biscoito; `comeca_no_biscoito` (quick 261211-0fm, migração 0033) = a peça
+// comprada já em biscoito, que só passa pela esmaltação, pela queima de esmalte e pela entrega.
+export type CaminhoOrdem = "completo" | "biscoito" | "comeca_no_biscoito";
 export type TipoOrdem = "encomenda" | "casa";
 export type StatusOrdem = "aguardando_sinal" | "ativa" | "concluida" | "cancelada";
 
@@ -20,7 +22,7 @@ export const ORDEM_DAS_COLUNAS: readonly EtapaProducao[] = [
   "entrega",
 ];
 
-export const CAMINHOS_DE_ORDEM: readonly CaminhoOrdem[] = ["completo", "biscoito"];
+export const CAMINHOS_DE_ORDEM: readonly CaminhoOrdem[] = ["completo", "biscoito", "comeca_no_biscoito"];
 export const TIPOS_DE_ORDEM: readonly TipoOrdem[] = ["encomenda", "casa"];
 export const STATUS_DE_ORDEM: readonly StatusOrdem[] = [
   "aguardando_sinal",
@@ -29,12 +31,20 @@ export const STATUS_DE_ORDEM: readonly StatusOrdem[] = [
   "cancelada",
 ];
 
-// Os dois caminhos (PRD-04): o que termina no biscoito é subsequência do completo, e a entrega
-// fecha os dois.
+// Os caminhos (PRD-04): o que termina no biscoito e o que começa nele são subsequências do completo,
+// e a entrega fecha todos. O que começa no biscoito (quick 261211-0fm) pula produção, secagem e queima de
+// biscoito — a peça chega comprada, já queimada.
 export const ETAPAS_DO_CAMINHO: Readonly<Record<CaminhoOrdem, readonly EtapaProducao[]>> = {
   completo: ORDEM_DAS_COLUNAS,
   biscoito: ["producao", "secagem", "queima1", "entrega"],
+  comeca_no_biscoito: ["esmaltacao", "queima2", "entrega"],
 };
+
+// Verdadeiro se o caminho passa pela etapa — a argila só é gasta onde há produção, o esmalte só onde
+// há esmaltação.
+export function caminhoPassaPor(caminho: CaminhoOrdem, etapa: EtapaProducao): boolean {
+  return ETAPAS_DO_CAMINHO[caminho].includes(etapa);
+}
 
 // D-10 (dono, 30/09/2026): os `DIAS_PADRAO` da 04.1 com a espera SOMADA à etapa seguinte —
 // 32 dias no caminho completo (o mesmo total prometido até então) e 27 no que termina no

@@ -46,7 +46,7 @@ export type OrdemTravada = {
   // O nome, lido SOB a trava — a baixa de material o congela na `nota` do livro (plano 10).
   nome: string;
   tipo: "encomenda" | "casa";
-  caminho: "completo" | "biscoito";
+  caminho: "completo" | "biscoito" | "comeca_no_biscoito";
   status: "aguardando_sinal" | "ativa" | "concluida" | "cancelada";
   inicio: string | null;
   entregaPrometida: string | null;

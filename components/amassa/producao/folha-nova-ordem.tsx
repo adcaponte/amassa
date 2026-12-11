@@ -28,6 +28,7 @@ import {
   FRASE_SEM_PECA_DE_CERAMICA,
   PLACEHOLDER_NOME_DA_ORDEM,
   ROTULO_CAMINHO_BISCOITO,
+  ROTULO_CAMINHO_COMECA_NO_BISCOITO,
   ROTULO_CAMINHO_COMPLETO,
   ROTULO_CAMINHO_DA_ORDEM,
   ROTULO_CLIENTE_DA_ORDEM,
@@ -74,6 +75,7 @@ const TIPOS: readonly Segmento<TipoOrdem>[] = [
 const CAMINHOS: readonly Segmento<CaminhoOrdem>[] = [
   { valor: "completo", rotulo: ROTULO_CAMINHO_COMPLETO },
   { valor: "biscoito", rotulo: ROTULO_CAMINHO_BISCOITO },
+  { valor: "comeca_no_biscoito", rotulo: ROTULO_CAMINHO_COMECA_NO_BISCOITO },
 ];
 
 type EstadoDoCatalogo =
@@ -415,7 +417,15 @@ function FormularioNovaOrdem({ hoje, aoFechar }: FormularioNovaOrdemProps) {
         <legend id={d.id} className="text-corpo text-tinta mb-2 font-semibold">
           {d.rotulo}
         </legend>
-        <div role="radiogroup" aria-labelledby={d.id} className="grid grid-cols-2 gap-2">
+        <div
+          role="radiogroup"
+          aria-labelledby={d.id}
+          className={cn(
+            "grid gap-2",
+            // Três caminhos (quick 261211-0fm): empilhados no celular, lado a lado a partir de 480px.
+            d.opcoes.length === 3 ? "grid-cols-1 min-[480px]:grid-cols-3" : "grid-cols-2",
+          )}
+        >
           {d.opcoes.map((opcao) => {
             const marcado = d.atual === opcao.valor;
             return (

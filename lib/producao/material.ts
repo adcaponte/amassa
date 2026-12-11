@@ -11,7 +11,7 @@
 // comparam com a grama da ficha — ficam fora do "baixado X de Y kg" e são contados à parte.
 import type { Unidade } from "@/lib/cadastros/catalogo";
 
-import type { CaminhoOrdem } from "./etapas";
+import { caminhoPassaPor, type CaminhoOrdem } from "./etapas";
 
 // Espelha o enum `material_da_ordem` da 0024 — redeclarado, sem import do schema.
 export type MaterialDaOrdem = "argila" | "esmalte";
@@ -33,7 +33,8 @@ export type MaterialPrevisto = {
 
 // Σ (gramas da ficha × peças feitas) para argila e esmalte. No caminho "termina no biscoito" o
 // esmalte previsto é zero, mesmo com gramas na ficha (Pitfall 9) — a ordem não passa pela
-// esmaltação.
+// esmaltação. No "começa no biscoito" (quick 261211-0fm) é a ARGILA que fica zero: a peça chegou
+// comprada, já queimada — nenhuma argila sai do estoque para ela.
 export function materialPrevisto(
   pecas: readonly PecaParaPrevisto[],
   caminho: CaminhoOrdem,
@@ -51,8 +52,8 @@ export function materialPrevisto(
     esmalteMg += peca.ficha.esmalteMiligramas * feitas;
   }
   return {
-    argilaMg,
-    esmalteMg: caminho === "biscoito" ? 0 : esmalteMg,
+    argilaMg: caminhoPassaPor(caminho, "producao") ? argilaMg : 0,
+    esmalteMg: caminhoPassaPor(caminho, "esmaltacao") ? esmalteMg : 0,
     pecasSemFicha,
   };
 }

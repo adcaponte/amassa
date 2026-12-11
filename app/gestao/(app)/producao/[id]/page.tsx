@@ -162,7 +162,7 @@ export default async function PaginaOrdem({ params }: { params: Promise<{ id: st
                 clienteNome: ordem.clienteNome,
                 ehDaCasa: ordem.tipo === "casa",
                 numero: ordem.numero,
-                caminhoCompleto: ordem.caminho === "completo",
+                caminho: ordem.caminho,
                 inicioDiaMes: ordem.inicio ? formatarDiaMes(ordem.inicio) : null,
                 entregaDiaMes: ordem.entregaPrometida
                   ? formatarDiaMes(ordem.entregaPrometida)
