@@ -16,7 +16,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { portfolioAlbuns, portfolioFotos } from "@/db/schema";
 
-import { ordenarFotosDoAlbum, type TipoDeAlbum } from "../regras";
+import { albumApareceNoSite, capaDoAlbum, ordenarFotosDoAlbum, type TipoDeAlbum } from "../regras";
 
 const FORMA_DE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -100,3 +100,60 @@ export async function lerFotoPublica(id: string): Promise<{ arquivo: string } | 
   return foto ?? null;
 }
 
+
+// Um cartão de álbum no site: a capa (a marcada; senão a mais recente — D-05) e a foto mais nova (para
+// escolher a capa da SEÇÃO na página dos quatro cartões).
+export type CartaoDeAlbumPublico = {
+  id: string;
+  tipo: TipoDeAlbum;
+  titulo: string;
+  data: string | null;
+  quantidadeDeFotos: number;
+  capa: FotoPublica;
+  // A data e o envio da foto mais nova do álbum — só para ordenar; nunca exibidos.
+  maisNova: { dataDaFoto: string; criadoEm: string };
+};
+
+// Todos os álbuns VISÍVEIS (ligados e com foto — D-11), de todos os tipos, com a capa decidida no módulo puro.
+export async function lerPortfolioPublico(): Promise<CartaoDeAlbumPublico[]> {
+  const albuns = await db
+    .select({
+      id: portfolioAlbuns.id,
+      tipo: portfolioAlbuns.tipo,
+      titulo: portfolioAlbuns.titulo,
+      data: portfolioAlbuns.data,
+      capaFotoId: portfolioAlbuns.capaFotoId,
+    })
+    .from(portfolioAlbuns)
+    .where(eq(portfolioAlbuns.noSite, true));
+  const fotos = await fotosDosAlbuns(albuns.map((album) => album.id));
+
+  const cartoes: CartaoDeAlbumPublico[] = [];
+  for (const album of albuns) {
+    const doAlbum = fotos.get(album.id) ?? [];
+    if (!albumApareceNoSite({ noSite: true, quantidadeDeFotos: doAlbum.length })) continue;
+    const capa = capaDoAlbum(doAlbum, album.capaFotoId);
+    if (!capa) continue;
+    cartoes.push({
+      id: album.id,
+      tipo: album.tipo,
+      titulo: album.titulo,
+      data: album.data,
+      quantidadeDeFotos: doAlbum.length,
+      capa: semInstante(capa),
+      maisNova: { dataDaFoto: doAlbum[0].dataDaFoto, criadoEm: doAlbum[0].criadoEm.toISOString() },
+    });
+  }
+  return cartoes;
+}
+
+// Pinturas ou Peças: o álbum fixo, só se ligado e com foto. Senão `null` (a página responde 404).
+export async function lerGaleriaFixaPublica(tipo: "pinturas" | "pecas"): Promise<AlbumPublico | null> {
+  const [album] = await db
+    .select({ id: portfolioAlbuns.id })
+    .from(portfolioAlbuns)
+    .where(and(eq(portfolioAlbuns.tipo, tipo), eq(portfolioAlbuns.noSite, true)))
+    .limit(1);
+  if (!album) return null;
+  return lerAlbumPublico(album.id, tipo);
+}

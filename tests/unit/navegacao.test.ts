@@ -105,14 +105,15 @@ describe("ITENS_NAVEGACAO_CELULAR (D-11/GES-12)", () => {
 
 describe("ITENS_NAVEGACAO_LATERAL (D-11)", () => {
   // Caso (b) do plano.
-  it("tem exatamente 9 itens, nesta ordem — Início mais todos os módulos, Cadastros (04.6), Lembretes (06.3, entre Estoque e Cadastros) e Combinações (quick 261211-1tx, depois de Produção)", () => {
-    expect(ITENS_NAVEGACAO_LATERAL).toHaveLength(9);
+  it("tem exatamente 10 itens, nesta ordem — Início mais todos os módulos, Cadastros (04.6), Lembretes (06.3, entre Estoque e Cadastros), Combinações (quick 261211-1tx, depois de Produção) e Portfólio (quick 261213-2vu, depois de Agenda)", () => {
+    expect(ITENS_NAVEGACAO_LATERAL).toHaveLength(10);
     expect(ITENS_NAVEGACAO_LATERAL.map((item) => item.rotulo)).toEqual([
       "Início",
       "Financeiro",
       "Produção",
       "Combinações",
       "Agenda",
+      "Portfólio",
       "Queimas",
       "Estoque",
       "Lembretes",
@@ -204,8 +205,9 @@ describe("ChaveDeIcone — os dois mapas ICONES cobrem toda a união (D-11)", ()
     .map((parte) => parte.trim().replace(/^"|"$/g, ""))
     .filter(Boolean);
 
-  it("a união ChaveDeIcone tem exatamente as nove chaves esperadas", () => {
-    expect(chavesDaUniao).toHaveLength(9);
+  // Quick 261213-2vu: dez chaves (entrou "portfolio"); até 13/12/2026 eram nove.
+  it("a união ChaveDeIcone tem exatamente as dez chaves esperadas", () => {
+    expect(chavesDaUniao).toHaveLength(10);
     expect(chavesDaUniao.sort()).toEqual(
       [
         "agenda",
@@ -216,6 +218,7 @@ describe("ChaveDeIcone — os dois mapas ICONES cobrem toda a união (D-11)", ()
         "financeiro",
         "inicio",
         "lembretes",
+        "portfolio",
         "queimas",
       ].sort(),
     );

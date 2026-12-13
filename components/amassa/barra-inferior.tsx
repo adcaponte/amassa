@@ -7,6 +7,7 @@ import {
   Palette,
   CalendarDays,
   Flame,
+  Images,
   Home,
   ListTodo,
   Package,
@@ -30,6 +31,8 @@ const ICONES: Record<ChaveDeIcone, LucideIcon> = {
   queimas: Flame,
   estoque: Archive,
   combinacoes: Palette,
+  // Quick 261213-2vu: o Portfólio (no mapa da barra de baixo só pela completude do `Record` — o item não entra lá).
+  portfolio: Images,
   lembretes: ListTodo,
   cadastros: SlidersHorizontal,
 };

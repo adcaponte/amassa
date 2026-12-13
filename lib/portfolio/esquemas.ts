@@ -139,3 +139,33 @@ export const esquemaDefinirNoSite = z.object({
 export const esquemaGaleriaFixa = z.object({
   tipo: z.enum(["pinturas", "pecas"], { error: FRASE_TIPO_INVALIDO }),
 });
+
+// D-03: o álbum de uma turma (um por turma; título = nome da turma, editável depois).
+export const esquemaCriarAlbumDaTurma = z.object({
+  turmaId: esquemaId,
+});
+
+// Editar um álbum: o título vale para oficina e aula; data e evento só para oficina (a ação confere o tipo).
+// Pinturas e Peças não mudam de título.
+export const esquemaEditarAlbum = z.object({
+  albumId: esquemaId,
+  titulo: esquemaTitulo,
+  data: esquemaDataOpcional,
+  eventoId: esquemaIdOpcional,
+});
+
+// D-06: a legenda de uma foto já enviada. Vazia = sem legenda.
+export const esquemaLegendaDaFoto = z.object({
+  fotoId: esquemaId,
+  legenda: esquemaLegenda,
+});
+
+// D-05/D-06: "Usar como capa" e "Remover" de uma foto — o álbum vem da FOTO, lida no banco, nunca do cliente.
+export const esquemaFotoDoAlbum = z.object({
+  fotoId: esquemaId,
+});
+
+// D-03: remover um álbum (só oficina — a ação confere o tipo).
+export const esquemaRemoverAlbum = z.object({
+  albumId: esquemaId,
+});

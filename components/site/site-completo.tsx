@@ -91,7 +91,7 @@ export function SiteCompleto() {
         <FaixaDoInstagram />
         <OndeFica />
       </main>
-      <Rodape />
+      <Rodape comLinkDoPortfolio />
       <BarraInferiorFixa />
     </div>
   );

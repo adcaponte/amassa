@@ -8,9 +8,14 @@ import {
 } from "../../lib/portfolio/caminho-fotos";
 import {
   criarEsquemaEnviarFoto,
+  esquemaCriarAlbumDaTurma,
   esquemaCriarAlbumDeOficina,
   esquemaDefinirNoSite,
+  esquemaEditarAlbum,
+  esquemaFotoDoAlbum,
   esquemaGaleriaFixa,
+  esquemaLegendaDaFoto,
+  esquemaRemoverAlbum,
   LEGENDA_MAXIMO,
   TITULO_MAXIMO,
 } from "../../lib/portfolio/esquemas";
@@ -130,5 +135,38 @@ describe("endereços da gestão do portfólio", () => {
     expect(hrefDoPortfolio()).toBe("/gestao/portfolio");
     expect(hrefDoAlbum(ID)).toBe(`/gestao/portfolio/${ID}`);
     expect(urlDaFotoDoPortfolio(ID)).toBe(`/gestao/api/portfolio/fotos/${ID}`);
+  });
+});
+
+// Tarefa 2 da quick 261213-2vu: edição, legenda, capa e remoções.
+describe("esquemas da edição e das remoções", () => {
+  it("álbum da turma e galeria fixa pedem ids e tipos válidos", () => {
+    expect(esquemaCriarAlbumDaTurma.parse({ turmaId: ID })).toEqual({ turmaId: ID });
+    expect(esquemaCriarAlbumDaTurma.safeParse({ turmaId: "x" }).success).toBe(false);
+  });
+
+  it("editar álbum: título obrigatório; data e evento opcionais", () => {
+    expect(esquemaEditarAlbum.parse({ albumId: ID, titulo: " Turma de terça " })).toEqual({
+      albumId: ID,
+      titulo: "Turma de terça",
+      data: null,
+      eventoId: null,
+    });
+    expect(esquemaEditarAlbum.safeParse({ albumId: ID, titulo: "" }).error?.issues[0]?.message).toBe(FRASE_TITULO_VAZIO);
+  });
+
+  it("legenda da foto: vazia vira null, até 300", () => {
+    expect(esquemaLegendaDaFoto.parse({ fotoId: ID, legenda: "  " }).legenda).toBeNull();
+    expect(esquemaLegendaDaFoto.parse({ fotoId: ID, legenda: " Mesa posta " }).legenda).toBe("Mesa posta");
+    expect(esquemaLegendaDaFoto.safeParse({ fotoId: ID, legenda: "x".repeat(301) }).error?.issues[0]?.message).toBe(
+      FRASE_LEGENDA_LONGA,
+    );
+  });
+
+  it("capa e remoção de foto pedem o id da foto; remover álbum, o do álbum", () => {
+    expect(esquemaFotoDoAlbum.parse({ fotoId: ID })).toEqual({ fotoId: ID });
+    expect(esquemaFotoDoAlbum.safeParse({ fotoId: "1" }).success).toBe(false);
+    expect(esquemaRemoverAlbum.parse({ albumId: ID })).toEqual({ albumId: ID });
+    expect(esquemaRemoverAlbum.safeParse({}).success).toBe(false);
   });
 });

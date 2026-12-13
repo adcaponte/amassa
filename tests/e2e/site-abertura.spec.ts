@@ -210,7 +210,8 @@ test.describe("site abertura", () => {
     await page.goto("/previa");
     await page.evaluate(() => document.fonts.ready);
 
-    for (const largura of [320, 375, 393, 430, 767, 768, 800, 879, 880, 1024, 1280]) {
+    // Quick 261213-2vu (13/12/2026): 1199 e 1200 entraram — a virada do link "Portfólio" da barra de cima.
+    for (const largura of [320, 375, 393, 430, 767, 768, 800, 879, 880, 1024, 1199, 1200, 1280]) {
       await page.setViewportSize({ width: largura, height: 812 });
       await page.evaluate(() => document.fonts.ready);
 

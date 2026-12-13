@@ -1,6 +1,7 @@
 "use server";
 
-// Ações do Portfólio (quick 261213-2vu): criar álbum, enviar foto, ligar/desligar "Mostrar no site".
+// Ações do Portfólio (quick 261213-2vu): criar álbum (oficina, aula pela turma, Pinturas e Peças sob demanda),
+// enviar foto, ligar/desligar "Mostrar no site", editar o álbum, a legenda e a capa, remover foto e álbum de oficina.
 // `exigirUsuario()` é a PRIMEIRA instrução de cada uma; toda entrada passa pelo Zod de `./esquemas.ts`.
 //
 // A pipeline do arquivo é a das fotos de orçamento e das combinações, reaproveitada sem cópia
@@ -15,11 +16,11 @@
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db";
-import { eventos, portfolioAlbuns, portfolioFotos } from "@/db/schema";
+import { eventos, portfolioAlbuns, portfolioFotos, turmas } from "@/db/schema";
 import { exigirUsuario } from "@/lib/auth/exigir-usuario";
 import { codigoDoErroPostgres } from "@/lib/erro/postgres";
 import { hojeEmBrasilia } from "@/lib/financeiro/formato";
@@ -27,14 +28,29 @@ import { tratarFotoDeOrcamento, validarTipoRealDaFoto } from "@/lib/orcamentos/f
 import { FRASE_FALHA_AO_ENVIAR_FOTO } from "@/lib/orcamentos/textos";
 
 import { caminhoDaFotoDoPortfolio, diretorioDeFotosDoPortfolio } from "./caminho-fotos";
-import { criarEsquemaEnviarFoto, esquemaCriarAlbumDeOficina, esquemaDefinirNoSite } from "./esquemas";
+import {
+  criarEsquemaEnviarFoto,
+  esquemaCriarAlbumDaTurma,
+  esquemaCriarAlbumDeOficina,
+  esquemaDefinirNoSite,
+  esquemaEditarAlbum,
+  esquemaFotoDoAlbum,
+  esquemaGaleriaFixa,
+  esquemaLegendaDaFoto,
+  esquemaRemoverAlbum,
+} from "./esquemas";
 import { PREFIXO_PUBLICO_DO_PORTFOLIO } from "./publico/rotas";
 import {
   FRASE_ALBUM_NAO_EXISTE,
   FRASE_EVENTO_JA_TEM_ALBUM,
   FRASE_EVENTO_NAO_SERVE,
   FRASE_FALHA_AO_SALVAR,
+  FRASE_FOTO_NAO_EXISTE,
+  FRASE_GALERIA_FIXA_NAO_MUDA,
+  FRASE_SO_OFICINA_SE_REMOVE,
+  FRASE_TURMA_NAO_EXISTE,
 } from "./textos";
+import { podeRemoverAlbum, ROTULO_DA_SECAO } from "./regras";
 import { hrefDoAlbum, hrefDoPortfolio } from "./urls";
 
 export type ResultadoDeAcao<T> = { ok: true; dados: T } | { ok: false; erro: string };
@@ -226,6 +242,242 @@ export async function definirAlbumNoSite(entradaBruta: unknown): Promise<Resulta
     return { ok: true, dados: { noSite: album.noSite } };
   } catch (erro) {
     console.error("Falha ao ligar ou desligar o álbum no site:", erro);
+    return { ok: false, erro: FRASE_FALHA_AO_SALVAR };
+  }
+}
+
+// D-03: o álbum de uma turma — um por turma (única `portfolio_albuns_turma_uk`), título = nome da turma.
+// `on conflict do nothing` e depois a leitura pela turma: dois toques ao mesmo tempo caem no mesmo álbum.
+export async function criarAlbumDaTurma(entradaBruta: unknown): Promise<ResultadoDeAcao<{ id: string }>> {
+  const usuario = await exigirUsuario();
+
+  const resultado = esquemaCriarAlbumDaTurma.safeParse(entradaBruta);
+  if (!resultado.success) {
+    return { ok: false, erro: primeiraMensagem(resultado) };
+  }
+  const { turmaId } = resultado.data;
+
+  try {
+    const id = await db.transaction(async (tx) => {
+      const [turma] = await tx
+        .select({ nome: turmas.nome })
+        .from(turmas)
+        .where(eq(turmas.id, turmaId))
+        .for("key share");
+      if (!turma) throw new RecusaDoPortfolio(FRASE_TURMA_NAO_EXISTE);
+      await tx
+        .insert(portfolioAlbuns)
+        .values({ tipo: "aula", titulo: turma.nome.trim(), turmaId, criadoPor: usuario.id })
+        .onConflictDoNothing({ target: portfolioAlbuns.turmaId });
+      const [album] = await tx
+        .select({ id: portfolioAlbuns.id })
+        .from(portfolioAlbuns)
+        .where(eq(portfolioAlbuns.turmaId, turmaId));
+      return album.id;
+    });
+    revalidarPortfolio(id);
+    return { ok: true, dados: { id } };
+  } catch (erro) {
+    if (erro instanceof RecusaDoPortfolio) return { ok: false, erro: erro.frase };
+    console.error("Falha ao criar o álbum da turma:", erro);
+    return { ok: false, erro: FRASE_FALHA_AO_SALVAR };
+  }
+}
+
+// D-03: Pinturas e Peças — um álbum cada, criado na primeira vez que se abre (índice único parcial
+// `portfolio_albuns_galeria_fixa_uk`; `on conflict do nothing` e a leitura pelo tipo).
+export async function abrirGaleriaFixa(entradaBruta: unknown): Promise<ResultadoDeAcao<{ id: string }>> {
+  const usuario = await exigirUsuario();
+
+  const resultado = esquemaGaleriaFixa.safeParse(entradaBruta);
+  if (!resultado.success) {
+    return { ok: false, erro: primeiraMensagem(resultado) };
+  }
+  const { tipo } = resultado.data;
+
+  try {
+    const id = await db.transaction(async (tx) => {
+      await tx
+        .insert(portfolioAlbuns)
+        .values({ tipo, titulo: ROTULO_DA_SECAO[tipo], criadoPor: usuario.id })
+        .onConflictDoNothing();
+      const [album] = await tx
+        .select({ id: portfolioAlbuns.id })
+        .from(portfolioAlbuns)
+        .where(eq(portfolioAlbuns.tipo, tipo));
+      return album.id;
+    });
+    revalidatePath(hrefDoPortfolio());
+    return { ok: true, dados: { id } };
+  } catch (erro) {
+    console.error("Falha ao abrir a galeria fixa do portfólio:", erro);
+    return { ok: false, erro: FRASE_FALHA_AO_SALVAR };
+  }
+}
+
+// Editar o álbum: título para oficina e aula; data e evento só para oficina (o evento com as conferências do
+// D-03). Pinturas e Peças não mudam de título.
+export async function editarAlbum(entradaBruta: unknown): Promise<ResultadoDeAcao<{ id: string }>> {
+  await exigirUsuario();
+
+  const resultado = esquemaEditarAlbum.safeParse(entradaBruta);
+  if (!resultado.success) {
+    return { ok: false, erro: primeiraMensagem(resultado) };
+  }
+  const { albumId, titulo, data, eventoId } = resultado.data;
+
+  try {
+    await db.transaction(async (tx) => {
+      const [album] = await tx
+        .select({ tipo: portfolioAlbuns.tipo, eventoId: portfolioAlbuns.eventoId })
+        .from(portfolioAlbuns)
+        .where(eq(portfolioAlbuns.id, albumId))
+        .for("update");
+      if (!album) throw new RecusaDoPortfolio(FRASE_ALBUM_NAO_EXISTE);
+      if (album.tipo === "pinturas" || album.tipo === "pecas") {
+        throw new RecusaDoPortfolio(FRASE_GALERIA_FIXA_NAO_MUDA);
+      }
+      if (album.tipo === "oficina") {
+        if (eventoId && eventoId !== album.eventoId) await conferirEventoDaOficina(tx, eventoId);
+        await tx.update(portfolioAlbuns).set({ titulo, data, eventoId }).where(eq(portfolioAlbuns.id, albumId));
+      } else {
+        await tx.update(portfolioAlbuns).set({ titulo }).where(eq(portfolioAlbuns.id, albumId));
+      }
+    });
+    revalidarPortfolio(albumId);
+    return { ok: true, dados: { id: albumId } };
+  } catch (erro) {
+    if (erro instanceof RecusaDoPortfolio) return { ok: false, erro: erro.frase };
+    if (ehEventoJaUsado(erro)) return { ok: false, erro: FRASE_EVENTO_JA_TEM_ALBUM };
+    console.error("Falha ao editar o álbum do portfólio:", erro);
+    return { ok: false, erro: FRASE_FALHA_AO_SALVAR };
+  }
+}
+
+// D-06: a legenda de uma foto já enviada. Vazia = sem legenda.
+export async function editarLegendaDaFoto(entradaBruta: unknown): Promise<ResultadoDeAcao<{ id: string }>> {
+  await exigirUsuario();
+
+  const resultado = esquemaLegendaDaFoto.safeParse(entradaBruta);
+  if (!resultado.success) {
+    return { ok: false, erro: primeiraMensagem(resultado) };
+  }
+  const { fotoId, legenda } = resultado.data;
+
+  try {
+    const [foto] = await db
+      .update(portfolioFotos)
+      .set({ legenda })
+      .where(eq(portfolioFotos.id, fotoId))
+      .returning({ albumId: portfolioFotos.albumId });
+    if (!foto) return { ok: false, erro: FRASE_FOTO_NAO_EXISTE };
+    revalidarPortfolio(foto.albumId);
+    return { ok: true, dados: { id: fotoId } };
+  } catch (erro) {
+    console.error("Falha ao salvar a legenda da foto do portfólio:", erro);
+    return { ok: false, erro: FRASE_FALHA_AO_SALVAR };
+  }
+}
+
+// D-05: "Usar como capa" — no molde de `usarFotoComoCapa` das combinações: a foto, TRAVADA na transação,
+// define o álbum (nunca o cliente).
+export async function usarFotoComoCapaDoAlbum(entradaBruta: unknown): Promise<ResultadoDeAcao<{ id: string }>> {
+  await exigirUsuario();
+
+  const resultado = esquemaFotoDoAlbum.safeParse(entradaBruta);
+  if (!resultado.success) {
+    return { ok: false, erro: primeiraMensagem(resultado) };
+  }
+  const { fotoId } = resultado.data;
+
+  try {
+    const albumId = await db.transaction(async (tx) => {
+      const [foto] = await tx
+        .select({ albumId: portfolioFotos.albumId })
+        .from(portfolioFotos)
+        .where(eq(portfolioFotos.id, fotoId))
+        .for("key share"); // a foto não sai entre a conferência e o update
+      if (!foto) throw new RecusaDoPortfolio(FRASE_FOTO_NAO_EXISTE);
+      const [album] = await tx
+        .update(portfolioAlbuns)
+        .set({ capaFotoId: fotoId })
+        .where(eq(portfolioAlbuns.id, foto.albumId))
+        .returning({ id: portfolioAlbuns.id });
+      if (!album) throw new RecusaDoPortfolio(FRASE_ALBUM_NAO_EXISTE);
+      return album.id;
+    });
+    revalidarPortfolio(albumId);
+    return { ok: true, dados: { id: fotoId } };
+  } catch (erro) {
+    if (erro instanceof RecusaDoPortfolio) return { ok: false, erro: erro.frase };
+    console.error("Falha ao trocar a capa do álbum do portfólio:", erro);
+    return { ok: false, erro: FRASE_FALHA_AO_SALVAR };
+  }
+}
+
+// D-06: remove uma foto (a tela confirmou antes, dizendo o que se perde). Se era a capa, a chave estrangeira
+// (`on delete set null`) devolve a capa ao padrão — a mais recente. A linha sai primeiro; o arquivo depois.
+export async function removerFotoDoPortfolio(entradaBruta: unknown): Promise<ResultadoDeAcao<{ id: string }>> {
+  await exigirUsuario();
+
+  const resultado = esquemaFotoDoAlbum.safeParse(entradaBruta);
+  if (!resultado.success) {
+    return { ok: false, erro: primeiraMensagem(resultado) };
+  }
+  const { fotoId } = resultado.data;
+
+  try {
+    const [removida] = await db
+      .delete(portfolioFotos)
+      .where(eq(portfolioFotos.id, fotoId))
+      .returning({ arquivo: portfolioFotos.arquivo, albumId: portfolioFotos.albumId });
+    if (!removida) return { ok: false, erro: FRASE_FOTO_NAO_EXISTE };
+    await apagarArquivo(removida.arquivo);
+    revalidarPortfolio(removida.albumId);
+    return { ok: true, dados: { id: fotoId } };
+  } catch (erro) {
+    console.error("Falha ao remover foto do portfólio:", erro);
+    return { ok: false, erro: FRASE_FALHA_AO_SALVAR };
+  }
+}
+
+// D-03: remove um álbum de OFICINA e as fotos dele (a tela confirmou, dizendo quantas fotos saem). Numa
+// transação com o álbum travado: zera a capa, apaga as fotos e o álbum; depois do commit, os arquivos.
+export async function removerAlbumDeOficina(entradaBruta: unknown): Promise<ResultadoDeAcao<{ id: string }>> {
+  await exigirUsuario();
+
+  const resultado = esquemaRemoverAlbum.safeParse(entradaBruta);
+  if (!resultado.success) {
+    return { ok: false, erro: primeiraMensagem(resultado) };
+  }
+  const { albumId } = resultado.data;
+
+  try {
+    const arquivos = await db.transaction(async (tx) => {
+      const [album] = await tx
+        .select({ tipo: portfolioAlbuns.tipo })
+        .from(portfolioAlbuns)
+        .where(eq(portfolioAlbuns.id, albumId))
+        .for("update");
+      if (!album) throw new RecusaDoPortfolio(FRASE_ALBUM_NAO_EXISTE);
+      if (!podeRemoverAlbum(album.tipo)) throw new RecusaDoPortfolio(FRASE_SO_OFICINA_SE_REMOVE);
+      await tx.update(portfolioAlbuns).set({ capaFotoId: null }).where(eq(portfolioAlbuns.id, albumId));
+      const fotos = await tx
+        .delete(portfolioFotos)
+        .where(eq(portfolioFotos.albumId, albumId))
+        .returning({ arquivo: portfolioFotos.arquivo });
+      await tx
+        .delete(portfolioAlbuns)
+        .where(and(eq(portfolioAlbuns.id, albumId), eq(portfolioAlbuns.tipo, "oficina")));
+      return fotos.map((foto) => foto.arquivo);
+    });
+    for (const arquivo of arquivos) await apagarArquivo(arquivo);
+    revalidatePath(hrefDoPortfolio());
+    revalidatePath(PREFIXO_PUBLICO_DO_PORTFOLIO, "layout");
+    return { ok: true, dados: { id: albumId } };
+  } catch (erro) {
+    if (erro instanceof RecusaDoPortfolio) return { ok: false, erro: erro.frase };
+    console.error("Falha ao remover o álbum de oficina:", erro);
     return { ok: false, erro: FRASE_FALHA_AO_SALVAR };
   }
 }

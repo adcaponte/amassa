@@ -29,6 +29,7 @@ export type ChaveDeIcone =
   | "queimas"
   | "estoque"
   | "combinacoes"
+  | "portfolio"
   | "lembretes"
   | "cadastros";
 
@@ -53,19 +54,22 @@ export const ITENS_NAVEGACAO_CELULAR: readonly ItemDeNavegacao[] = [
   { href: "/gestao/agenda", rotulo: "Agenda", icone: "agenda" },
 ];
 
-// Barra lateral do desktop — EXATAMENTE 9 itens (D-11): Início mais TODOS os módulos, na ordem
+// Barra lateral do desktop — EXATAMENTE 10 itens desde a quick 261213-2vu (eram 9; D-11): Início mais TODOS os módulos, na ordem
 // do protótipo. Cadastros entrou na lateral pela primeira vez na Fase 04.6. Fase 06.3 (D-01/UI-D1):
 // Lembretes entra entre Estoque e Cadastros — e, por derivação desta lista, nas pílulas de atalho e
 // no índice "Tudo da plataforma" do Início. NUNCA na barra de baixo (a regra permanente da D-11).
 // Quick 261211-1tx (esmaltação, entrega 3): Combinações entra logo depois de Produção — as fichas argila +
 // esmalte nascem das fotos das ordens. Na barra de baixo, não (D-11); no celular, pelo Início e pelo link
 // do cabeçalho da Produção.
+// Quick 261213-2vu (13/12/2026): Portfólio entra logo depois de Agenda — as fotos das oficinas, das aulas, das
+// pinturas e das peças para o site. No celular, pelo Início; NUNCA na barra de baixo (a regra permanente D-11).
 export const ITENS_NAVEGACAO_LATERAL: readonly ItemDeNavegacao[] = [
   { href: "/gestao", rotulo: "Início", icone: "inicio" },
   { href: "/gestao/financeiro", rotulo: "Financeiro", icone: "financeiro" },
   { href: "/gestao/producao", rotulo: "Produção", icone: "encomendas" },
   { href: "/gestao/combinacoes", rotulo: "Combinações", icone: "combinacoes" },
   { href: "/gestao/agenda", rotulo: "Agenda", icone: "agenda" },
+  { href: "/gestao/portfolio", rotulo: "Portfólio", icone: "portfolio" },
   { href: "/gestao/queimas", rotulo: "Queimas", icone: "queimas" },
   { href: "/gestao/estoque", rotulo: "Estoque", icone: "estoque" },
   { href: "/gestao/lembretes", rotulo: "Lembretes", icone: "lembretes" },

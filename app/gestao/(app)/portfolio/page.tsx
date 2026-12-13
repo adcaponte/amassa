@@ -1,55 +1,50 @@
+import { ExternalLink } from "lucide-react";
+
 import { exigirUsuario } from "@/lib/auth/exigir-usuario";
 import { hojeEmBrasilia } from "@/lib/financeiro/formato";
-import { eventosParaAlbumDeOficina, listarAlbunsDeOficina } from "@/lib/portfolio/consultas";
-import {
-  APOIO_SECAO_OFICINAS,
-  DESCRICAO_PORTFOLIO,
-  TITULO_PORTFOLIO,
-  TITULO_SECAO_OFICINAS,
-  TITULO_VAZIO_OFICINAS,
-} from "@/lib/portfolio/textos";
+import { eventosParaAlbumDeOficina, listarAlbunsDaGestao, turmasParaPortfolio } from "@/lib/portfolio/consultas";
+import { hrefDoPortfolioPublico } from "@/lib/portfolio/publico/rotas";
+import { DESCRICAO_PORTFOLIO, ROTULO_VER_PORTFOLIO_NO_SITE, TITULO_PORTFOLIO } from "@/lib/portfolio/textos";
 import { CabecalhoPagina } from "@/components/amassa/cabecalho-pagina";
-import { CartaoDeAlbumDaGestao } from "@/components/amassa/portfolio/cartao-de-album";
-import { NovoAlbumDeOficina } from "@/components/amassa/portfolio/novo-album-de-oficina";
+import { SecoesDoPortfolio } from "@/components/amassa/portfolio/secoes-do-portfolio";
 
-// `/gestao/portfolio` (quick 261213-2vu, D-02): o Portfólio — item próprio do menu lateral, depois de Agenda.
-// Os álbuns das oficinas (capa, título, data, quantas fotos, selo "No site"/"Só na gestão") e o "Novo álbum
-// de oficina". `exigirUsuario()` é a primeira instrução.
+// `/gestao/portfolio` (quick 261213-2vu, D-02): o Portfólio — item próprio do menu lateral, depois de Agenda
+// (no celular, pelo Início; nunca na barra de baixo). As quatro seções (`secoes-do-portfolio.tsx`): Oficinas,
+// Aulas (uma linha por turma), Pinturas e Peças; e o link "Ver o portfólio no site" (nova aba).
+// `exigirUsuario()` é a primeira instrução.
 export default async function PaginaPortfolio() {
   await exigirUsuario();
   const hoje = hojeEmBrasilia(new Date());
-  const [oficinas, eventos] = await Promise.all([listarAlbunsDeOficina(), eventosParaAlbumDeOficina(hoje)]);
+  const [albuns, turmas, eventos] = await Promise.all([
+    listarAlbunsDaGestao(),
+    turmasParaPortfolio(),
+    eventosParaAlbumDeOficina(hoje),
+  ]);
 
   return (
     <>
       <CabecalhoPagina titulo={TITULO_PORTFOLIO}>
-        <p className="text-corpo text-tinta-media w-full">{DESCRICAO_PORTFOLIO}</p>
+        <a
+          href={hrefDoPortfolioPublico()}
+          target="_blank"
+          rel="noopener"
+          data-testid="portfolio-ver-site"
+          className="text-acento inline-flex min-h-[44px] items-center gap-1 font-semibold underline underline-offset-2"
+        >
+          {ROTULO_VER_PORTFOLIO_NO_SITE}
+          <ExternalLink aria-hidden="true" className="size-4" />
+        </a>
       </CabecalhoPagina>
-      <div className="flex flex-col gap-8 px-6 py-6 md:px-8">
-        <section aria-labelledby="portfolio-oficinas-titulo" data-testid="portfolio-secao-oficina" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-col gap-1">
-              <h2 id="portfolio-oficinas-titulo" className="text-titulo text-tinta">
-                {TITULO_SECAO_OFICINAS}
-              </h2>
-              <p className="text-apoio text-tinta-fraca">{APOIO_SECAO_OFICINAS}</p>
-            </div>
-            <NovoAlbumDeOficina eventos={eventos} />
-          </div>
-          {oficinas.length === 0 ? (
-            <p data-testid="portfolio-oficinas-vazio" className="text-corpo text-tinta-fraca">
-              {TITULO_VAZIO_OFICINAS}
-            </p>
-          ) : (
-            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {oficinas.map((album) => (
-                <li key={album.id}>
-                  <CartaoDeAlbumDaGestao album={album} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <div className="flex flex-col gap-6 px-6 py-6 md:px-8">
+        <p className="text-corpo text-tinta-media max-w-3xl">{DESCRICAO_PORTFOLIO}</p>
+        <SecoesDoPortfolio
+          oficinas={albuns.filter((album) => album.tipo === "oficina")}
+          albunsDeAula={albuns.filter((album) => album.tipo === "aula")}
+          turmas={turmas}
+          pinturas={albuns.find((album) => album.tipo === "pinturas") ?? null}
+          pecas={albuns.find((album) => album.tipo === "pecas") ?? null}
+          eventos={eventos}
+        />
       </div>
     </>
   );

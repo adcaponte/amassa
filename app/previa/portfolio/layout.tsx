@@ -31,7 +31,7 @@ export default function LayoutDoPortfolio({ children }: { children: ReactNode })
       <main id="conteudo" tabIndex={-1} className="flex-1 outline-none">
         {children}
       </main>
-      <Rodape />
+      <Rodape comLinkDoPortfolio />
     </div>
   );
 }

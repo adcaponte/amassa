@@ -207,7 +207,13 @@ const PAGINAS_DO_SITE = [
   "app/page.tsx",
   "app/previa/page.tsx",
   "app/previa/portfolio/layout.tsx",
+  "app/previa/portfolio/page.tsx",
+  "app/previa/portfolio/oficinas/page.tsx",
   "app/previa/portfolio/oficinas/[id]/page.tsx",
+  "app/previa/portfolio/aulas/page.tsx",
+  "app/previa/portfolio/aulas/[id]/page.tsx",
+  "app/previa/portfolio/pinturas/page.tsx",
+  "app/previa/portfolio/pecas/page.tsx",
 ] as const;
 
 describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () => {
@@ -337,6 +343,37 @@ describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () =>
       }
     }
   });
+
+  // Quick 261213-2vu (13/12/2026): mesmo molde para o Portfólio — o site lê só pela pasta
+  // `lib/portfolio/publico/` (as rotas públicas e a leitura única); ações, consultas e textos da gestão ficam
+  // fora do alcance direto do site.
+  it("components/site/ só importa de @/lib/portfolio/publico/", () => {
+    const arquivos = listarArquivosTs(join(RAIZ, "components/site"));
+    for (const arquivo of arquivos) {
+      for (const especificador of extrairEspecificadores(readFileSync(arquivo, "utf-8"))) {
+        if (especificador.startsWith("@/lib/portfolio")) {
+          expect(
+            especificador,
+            `${caminhoRelativo(arquivo)} só pode importar de @/lib/portfolio/publico/`,
+          ).toMatch(/^@\/lib\/portfolio\/publico\//);
+        }
+      }
+    }
+  });
+
+  // Quick 261213-2vu (D-08): nenhum caminho para o portfólio a partir da raiz em construção — nem link, nem
+  // import. Comentário pode citar (o README e o topo de app/page.tsx explicam a volta).
+  it.each(["app/page.tsx", "components/site/tela-em-construcao.tsx"])(
+    "%s não menciona portfolio fora de comentário",
+    (arquivo) => {
+      const linhasSemComentario = readFileSync(join(RAIZ, arquivo), "utf-8")
+        .split("\n")
+        .filter((linha) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(linha))
+        .join("\n")
+        .toLowerCase();
+      expect(linhasSemComentario, `${arquivo} não deveria mencionar o portfólio`).not.toMatch(/portf[oó]lio/);
+    },
+  );
 
   it("nenhum arquivo do site contém a string /gestao", () => {
     const arquivos = [

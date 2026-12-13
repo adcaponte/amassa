@@ -3,12 +3,16 @@ import { describe, expect, it } from "vitest";
 import {
   agruparFotosPorMes,
   albumApareceNoSite,
+  albumComFotoMaisNova,
   capaDoAlbum,
   cartoesVisiveisDoPortfolio,
+  ordenarAlbunsDaSecao,
   ordenarFotosDoAlbum,
+  podeRemoverAlbum,
   ROTULO_DA_SECAO,
   SEGMENTO_DA_SECAO,
   tituloSugeridoDoEvento,
+  turmasParaAlbum,
 } from "../../lib/portfolio/regras";
 import {
   hrefDaSecaoPublica,
@@ -181,5 +185,100 @@ describe("rótulos e endereços públicos (D-08)", () => {
   it("a foto pública sai fora de /gestao", () => {
     expect(urlDaFotoPublica(ID_A)).toBe(`/api/portfolio/fotos/${ID_A}`);
     expect(urlDaFotoPublica(ID_A)).not.toContain("/gestao");
+  });
+});
+
+// Tarefa 2 da quick 261213-2vu: aulas por turma, Pinturas e Peças, remoção.
+describe("agruparFotosPorMes com três meses (D-07)", () => {
+  it("três grupos, do mais novo para o mais antigo; a foto do dia 31 às 23h fica no mês dela", () => {
+    const grupos = agruparFotosPorMes(
+      ordenarFotosDoAlbum([
+        foto("out", "2026-10-31", "2026-11-01T02:30:00Z"),
+        foto("dez", "2026-12-02", "2026-12-02T12:00:00Z"),
+        foto("nov", "2026-11-15", "2026-11-15T12:00:00Z"),
+      ]),
+    );
+    expect(grupos.map((g) => g.rotulo)).toEqual(["Dezembro de 2026", "Novembro de 2026", "Outubro de 2026"]);
+    expect(grupos[2].fotos.map((f) => f.id)).toEqual(["out"]);
+  });
+});
+
+describe("cartoesVisiveisDoPortfolio — Pinturas e Peças (D-11)", () => {
+  it("Pinturas ligada sem foto fica fora; Peças com fotos e desligada fica fora", () => {
+    expect(
+      cartoesVisiveisDoPortfolio([
+        { tipo: "pinturas", noSite: true, quantidadeDeFotos: 0 },
+        { tipo: "pecas", noSite: false, quantidadeDeFotos: 3 },
+        { tipo: "aula", noSite: true, quantidadeDeFotos: 1 },
+      ]),
+    ).toEqual(["aula"]);
+  });
+});
+
+describe("podeRemoverAlbum (D-03)", () => {
+  it("só o álbum de oficina se remove", () => {
+    expect(podeRemoverAlbum("oficina")).toBe(true);
+    expect(podeRemoverAlbum("aula")).toBe(false);
+    expect(podeRemoverAlbum("pinturas")).toBe(false);
+    expect(podeRemoverAlbum("pecas")).toBe(false);
+  });
+});
+
+describe("turmasParaAlbum (D-03)", () => {
+  const turmas = [
+    { id: "t-b", nome: "Turma de quinta", ativa: true },
+    { id: "t-a", nome: "Turma de terça", ativa: true },
+    { id: "t-c", nome: "Turma antiga", ativa: false },
+    { id: "t-d", nome: "Turma encerrada com fotos", ativa: false },
+  ];
+  const albuns = [
+    { id: "a-1", turmaId: "t-a" },
+    { id: "a-2", turmaId: "t-d" },
+  ];
+
+  it("toda turma ativa aparece uma vez, com o álbum se existir", () => {
+    const linhas = turmasParaAlbum(turmas, albuns);
+    expect(linhas.filter((linha) => linha.turma.id === "t-a")).toHaveLength(1);
+    expect(linhas.find((linha) => linha.turma.id === "t-a")?.album?.id).toBe("a-1");
+    expect(linhas.find((linha) => linha.turma.id === "t-b")?.album).toBeNull();
+  });
+
+  it("turma inativa só aparece se já tem álbum; ordem pelo nome", () => {
+    const linhas = turmasParaAlbum(turmas, albuns);
+    expect(linhas.map((linha) => linha.turma.id)).toEqual(["t-b", "t-a", "t-d"]);
+  });
+
+  it("sem turma, nenhuma linha", () => {
+    expect(turmasParaAlbum([], [])).toEqual([]);
+  });
+});
+
+describe("ordenarAlbunsDaSecao e albumComFotoMaisNova (D-08)", () => {
+  it("oficinas pela data, da mais recente, sem data no fim; depois o título", () => {
+    const albuns = [
+      { tipo: "oficina" as const, titulo: "B", data: "2026-10-01" },
+      { tipo: "oficina" as const, titulo: "Sem data", data: null },
+      { tipo: "oficina" as const, titulo: "A", data: "2026-12-01" },
+      { tipo: "oficina" as const, titulo: "C", data: "2026-12-01" },
+    ];
+    expect(ordenarAlbunsDaSecao(albuns).map((a) => a.titulo)).toEqual(["A", "C", "B", "Sem data"]);
+  });
+
+  it("aulas pelo título", () => {
+    const albuns = [
+      { tipo: "aula" as const, titulo: "Turma de terça", data: null },
+      { tipo: "aula" as const, titulo: "Turma de quinta", data: null },
+    ];
+    expect(ordenarAlbunsDaSecao(albuns).map((a) => a.titulo)).toEqual(["Turma de quinta", "Turma de terça"]);
+  });
+
+  it("o álbum da foto mais nova; empate na data, o envio mais recente; vazio, null", () => {
+    const albuns = [
+      { id: "a", maisNova: { dataDaFoto: "2026-12-01", criadoEm: "2026-12-01T10:00:00.000Z" } },
+      { id: "b", maisNova: { dataDaFoto: "2026-12-05", criadoEm: "2026-12-05T10:00:00.000Z" } },
+      { id: "c", maisNova: { dataDaFoto: "2026-12-05", criadoEm: "2026-12-06T10:00:00.000Z" } },
+    ];
+    expect(albumComFotoMaisNova(albuns)?.id).toBe("c");
+    expect(albumComFotoMaisNova([])).toBeNull();
   });
 });

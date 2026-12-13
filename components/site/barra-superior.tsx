@@ -12,6 +12,8 @@
 // arte nova chegar, ela entra num lugar só (components/amassa/logo.tsx). Até então era o nome por
 // extenso em Fraunces, escrito aqui.
 import { Logo } from "@/components/amassa/logo";
+import { CONTEUDO_SITE } from "@/conteudo/site";
+import { hrefDoPortfolioPublico } from "@/lib/portfolio/publico/rotas";
 
 const LINKS_DE_SECAO = [
   { href: "#espaco", rotulo: "O espaço" },
@@ -49,6 +51,16 @@ export function BarraSuperior() {
               {link.rotulo}
             </a>
           ))}
+          {/* Quick 261213-2vu (13/12/2026): "Portfólio" — página, não âncora — só a partir de 1200px. A 1024px
+              a marca, os cinco links e os dois botões passam dos ~992px úteis; abaixo de 1200, o link fica
+              só no rodapé. Guardado pelo caso (k) de tests/e2e/site-abertura.spec.ts. */}
+          <a
+            data-testid="site-link-portfolio"
+            href={hrefDoPortfolioPublico()}
+            className="hidden min-h-11 items-center hover:text-site-tinta min-[1200px]:flex"
+          >
+            {CONTEUDO_SITE.portfolio.rotuloDoLink}
+          </a>
         </div>
 
         {/* Os dois botões fixos ficam ESCONDIDOS no celular — exatamente como o protótipo aprovado

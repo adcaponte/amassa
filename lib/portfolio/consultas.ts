@@ -6,7 +6,7 @@
 import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 
 import { db } from "@/db";
-import { eventos, portfolioAlbuns, portfolioFotos } from "@/db/schema";
+import { eventos, portfolioAlbuns, portfolioFotos, turmas } from "@/db/schema";
 
 import { capaDoAlbum, ordenarFotosDoAlbum, type TipoDeAlbum } from "./regras";
 
@@ -211,4 +211,11 @@ export async function obterFotoDoPortfolioParaLeitura(id: string): Promise<{ arq
     .where(eq(portfolioFotos.id, id))
     .limit(1);
   return foto ?? null;
+}
+
+// As turmas, no que a seção Aulas precisa (`turmasParaAlbum` decide quais aparecem).
+export type TurmaParaAlbum = { id: string; nome: string; ativa: boolean };
+
+export async function turmasParaPortfolio(): Promise<TurmaParaAlbum[]> {
+  return db.select({ id: turmas.id, nome: turmas.nome, ativa: turmas.ativa }).from(turmas);
 }

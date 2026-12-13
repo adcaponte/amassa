@@ -3,6 +3,7 @@ import {
   Archive,
   CalendarDays,
   Flame,
+  Images,
   ListTodo,
   Palette,
   Package,
@@ -26,6 +27,8 @@ const ICONES: Record<ChaveDeModulo, LucideIcon> = {
   queimas: Flame,
   estoque: Archive,
   combinacoes: Palette,
+  // Quick 261213-2vu: o Portfólio (no mapa da barra de baixo só pela completude do `Record` — o item não entra lá).
+  portfolio: Images,
   lembretes: ListTodo,
   cadastros: SlidersHorizontal,
 };
@@ -41,6 +44,8 @@ const FRASE_DE_APOIO: Record<ChaveDeModulo, string> = {
   estoque: "Materiais, insumos e peças prontas",
   // Quick 261211-1tx — não havia no protótipo de 2026.
   combinacoes: "Fotos de cada argila com cada esmalte",
+  // Quick 261213-2vu.
+  portfolio: "Fotos das oficinas, aulas, pinturas e peças para o site",
   // Fase 06.3 (06.3-UI-SPEC.md §Navegação) — o protótipo de 2026 não tinha Lembretes.
   lembretes: "O que falta fazer, com data e dono",
   cadastros: "Catálogo, pessoas, categorias, contas fixas, parâmetros",

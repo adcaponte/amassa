@@ -2,12 +2,17 @@ import Link from "next/link";
 
 import { CONTEUDO_SITE } from "@/conteudo/site";
 import { BotaoWhatsapp } from "@/components/site/botao-whatsapp";
+import { hrefDoPortfolioPublico } from "@/lib/portfolio/publico/rotas";
 
 // O rodapé: a linha do ateliê, Instagram (link direto) e WhatsApp (pelo `BotaoWhatsapp`,
 // mensagem "site" — a única mensagem que este plano exercita fora da abertura), e "quem somos"
 // em tom menor. NENHUM link para a plataforma — nem discreto, nem em `title`, nem em comentário
 // renderizado: acesso a ela é só por endereço (decisão do dono).
-export function Rodape() {
+//
+// Quick 261213-2vu (13/12/2026): `comLinkDoPortfolio` põe "Portfólio" ao lado de "Privacidade". Só o site
+// completo (hoje em `/previa`) e o próprio portfólio ligam; a página de Privacidade — que a raiz em
+// construção linka — não, para o portfólio da prévia não ficar a dois cliques da raiz.
+export function Rodape({ comLinkDoPortfolio = false }: { comLinkDoPortfolio?: boolean } = {}) {
   // D-32 / UI-D17 (06/10/2026): a frase confirmada sempre; o texto do dono, depois dela, só quando
   // vier — slot vazio não renderiza, nenhum colchete vai ao ar.
   const textoDoDono = CONTEUDO_SITE.rodape.quemSomosTexto.trim();
@@ -38,6 +43,18 @@ export function Rodape() {
         <Link href="/privacidade" className="text-site-tinta-fraca underline">
           Privacidade
         </Link>
+        {comLinkDoPortfolio ? (
+          <>
+            {" · "}
+            <Link
+              data-testid="site-rodape-portfolio"
+              href={hrefDoPortfolioPublico()}
+              className="text-site-tinta-fraca underline"
+            >
+              {CONTEUDO_SITE.portfolio.rotuloDoLink}
+            </Link>
+          </>
+        ) : null}
       </p>
     </footer>
   );

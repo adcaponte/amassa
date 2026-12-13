@@ -9,10 +9,12 @@ import { SEGMENTO_DA_SECAO, type TipoDeAlbum } from "../regras";
 
 export {
   agruparFotosPorMes,
+  albumComFotoMaisNova,
   capaDoAlbum,
   cartoesVisiveisDoPortfolio,
   dataCurta,
   ehGaleriaFixa,
+  ordenarAlbunsDaSecao,
   ordenarFotosDoAlbum,
   ROTULO_DA_SECAO,
   TIPOS_DE_ALBUM,

@@ -90,3 +90,54 @@ export const FRASE_NAO_AUTORIZADO = "Não autorizado.";
 export const FRASE_FOTO_NAO_ENCONTRADA = "Essa foto não existe.";
 export const FRASE_NAO_DEU_PARA_LER_FOTO = "Não deu para ler essa foto.";
 export const FRASE_FOTO_NAO_ABRIU = "A foto não abriu agora. Tente de novo em instantes.";
+
+// Tarefa 2 (quick 261213-2vu): as quatro seções, edição, capa, legenda e remoções.
+export const TITULO_SECAO_AULAS = "Aulas";
+export const APOIO_SECAO_AULAS = "Um álbum por turma. As fotos ficam agrupadas por mês no site.";
+export const TITULO_VAZIO_AULAS = "Nenhuma turma ainda. Crie a turma na Agenda e o álbum dela aparece aqui.";
+export const ROTULO_CRIAR_ALBUM_DA_TURMA = "Criar álbum";
+export function ariaCriarAlbumDaTurma(nome: string): string {
+  return `Criar o álbum da turma ${nome}`;
+}
+export const TEXTO_TURMA_INATIVA = "Turma encerrada";
+export const TITULO_SECAO_PINTURAS = "Pinturas";
+export const APOIO_SECAO_PINTURAS = "Uma galeria só, com as pinturas.";
+export const TITULO_SECAO_PECAS = "Peças";
+export const APOIO_SECAO_PECAS = "Uma galeria só, com as peças.";
+export const ROTULO_ABRIR_GALERIA = "Abrir a galeria";
+export const ROTULO_VER_PORTFOLIO_NO_SITE = "Ver o portfólio no site";
+
+export const ROTULO_EDITAR_ALBUM = "Editar álbum";
+export const TITULO_FOLHA_EDITAR_ALBUM = "Editar álbum";
+export const DESCRICAO_FOLHA_EDITAR_ALBUM = "Mude o título e, numa oficina, a data e o evento da Agenda.";
+export const ROTULO_SALVAR = "Salvar";
+export const ROTULO_SALVANDO = "Salvando…";
+export const TOAST_ALBUM_SALVO = "Álbum salvo.";
+
+export const ROTULO_REMOVER_ALBUM = "Remover álbum";
+export const TITULO_CONFIRMAR_REMOVER_ALBUM = "Remover este álbum?";
+export function corpoConfirmarRemoverAlbum(titulo: string, quantidadeDeFotos: number): string {
+  if (quantidadeDeFotos === 0) return `O álbum ${titulo} será apagado. Não dá para desfazer.`;
+  const fotos = quantidadeDeFotos === 1 ? "a foto dele" : `as ${quantidadeDeFotos} fotos dele`;
+  return `O álbum ${titulo} e ${fotos} serão apagados e saem do site. Não dá para desfazer.`;
+}
+export const TOAST_ALBUM_REMOVIDO = "Álbum removido.";
+
+export const ROTULO_CAPA = "Capa";
+export const ROTULO_USAR_COMO_CAPA = "Usar como capa";
+export const TOAST_CAPA_DEFINIDA = "Capa trocada.";
+export const ROTULO_ADICIONAR_LEGENDA = "Adicionar legenda";
+export const ROTULO_EDITAR_LEGENDA = "Editar legenda";
+export const PLACEHOLDER_LEGENDA = "O que aparece na foto";
+export const TOAST_LEGENDA_SALVA = "Legenda salva.";
+export const ROTULO_REMOVER_FOTO = "Remover foto";
+export const ROTULO_REMOVENDO = "Removendo…";
+export const ROTULO_VOLTAR = "Voltar";
+export const TITULO_CONFIRMAR_REMOVER_FOTO = "Remover esta foto?";
+export const CORPO_CONFIRMAR_REMOVER_FOTO = "A foto sai do álbum e do site. Não dá para desfazer.";
+export const TOAST_FOTO_REMOVIDA = "Foto removida.";
+
+export const FRASE_TURMA_NAO_EXISTE = "Essa turma não existe mais — recarregue a página.";
+export const FRASE_SO_OFICINA_SE_REMOVE =
+  "Só o álbum de oficina pode ser removido. O de aula é da turma, e Pinturas e Peças são fixos.";
+export const FRASE_GALERIA_FIXA_NAO_MUDA = "Pinturas e Peças têm o nome fixo.";

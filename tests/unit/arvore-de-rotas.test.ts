@@ -116,6 +116,15 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // mostram álbum ligado e com foto (D-11), lido pela segunda exceção nomeada da cerca do site
   // (`lib/portfolio/publico/consultas.ts`). Mudam para a raiz junto com o site completo.
   "app/previa/portfolio/oficinas/[id]/page.tsx",
+  // Decidida na quick 261213-2vu (13/12/2026) — ALARGAR ESTA LISTA É PUBLICAR UMA ROTA: as outras seis páginas
+  // do portfólio na prévia (os quatro cartões, as listas de Oficinas e Aulas, o álbum de uma turma, Pinturas e
+  // Peças). Mesmas condições da de cima: noindex, só álbum ligado e com foto, banco só pela exceção nomeada.
+  "app/previa/portfolio/page.tsx",
+  "app/previa/portfolio/oficinas/page.tsx",
+  "app/previa/portfolio/aulas/page.tsx",
+  "app/previa/portfolio/aulas/[id]/page.tsx",
+  "app/previa/portfolio/pinturas/page.tsx",
+  "app/previa/portfolio/pecas/page.tsx",
   "app/api/auth/[...nextauth]/route.ts",
 ];
 

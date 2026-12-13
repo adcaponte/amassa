@@ -133,3 +133,59 @@ export function tituloSugeridoDoEvento(evento: { titulo: string | null; tema: st
   if (tema) return tema;
   return `Oficina de ${dataCurta(evento.data)}`;
 }
+
+// D-03: só o álbum de oficina se remove — o de aula é da turma (um por turma) e Pinturas/Peças são fixos.
+export function podeRemoverAlbum(tipo: TipoDeAlbum): boolean {
+  return tipo === "oficina";
+}
+
+// D-03: as linhas da seção Aulas na gestão — toda turma ATIVA aparece uma vez, com o álbum dela se já existir
+// (senão o botão "Criar álbum"); turma inativa só aparece se já tem álbum (as fotos não somem da gestão).
+// Ordem pelo nome da turma.
+export function turmasParaAlbum<T extends { id: string; nome: string; ativa: boolean }, A extends { turmaId: string | null }>(
+  turmas: readonly T[],
+  albunsDeAula: readonly A[],
+): { turma: T; album: A | null }[] {
+  const porTurma = new Map<string, A>();
+  for (const album of albunsDeAula) {
+    if (album.turmaId) porTurma.set(album.turmaId, album);
+  }
+  return turmas
+    .filter((turma) => turma.ativa || porTurma.has(turma.id))
+    .map((turma) => ({ turma, album: porTurma.get(turma.id) ?? null }))
+    .sort((a, b) => a.turma.nome.localeCompare(b.turma.nome, "pt-BR"));
+}
+
+// A ordem dos cartões de uma seção no site (D-08): Oficinas pela data, da mais recente (sem data no fim), e
+// depois pelo título; Aulas (e o resto) pelo título.
+export function ordenarAlbunsDaSecao<T extends { tipo: TipoDeAlbum; titulo: string; data: string | null }>(
+  albuns: readonly T[],
+): T[] {
+  return [...albuns].sort((a, b) => {
+    if (a.tipo === "oficina" && b.tipo === "oficina" && a.data !== b.data) {
+      if (a.data === null) return 1;
+      if (b.data === null) return -1;
+      return a.data < b.data ? 1 : -1;
+    }
+    return a.titulo.localeCompare(b.titulo, "pt-BR");
+  });
+}
+
+// O álbum com a foto mais nova (data da foto, depois o envio) — a capa do cartão da seção em
+// `/previa/portfolio`. Sem álbum, `null`.
+export function albumComFotoMaisNova<T extends { maisNova: { dataDaFoto: string; criadoEm: string } }>(
+  albuns: readonly T[],
+): T | null {
+  let escolhido: T | null = null;
+  for (const album of albuns) {
+    if (
+      !escolhido ||
+      album.maisNova.dataDaFoto > escolhido.maisNova.dataDaFoto ||
+      (album.maisNova.dataDaFoto === escolhido.maisNova.dataDaFoto &&
+        album.maisNova.criadoEm > escolhido.maisNova.criadoEm)
+    ) {
+      escolhido = album;
+    }
+  }
+  return escolhido;
+}
