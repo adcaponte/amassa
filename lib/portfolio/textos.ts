@@ -69,6 +69,8 @@ export const FRASE_ERRO_CARREGAR_PORTFOLIO =
 export const FRASE_ERRO_CARREGAR_ALBUM = "Não deu para carregar este álbum. Confira a conexão e tente de novo.";
 
 // Recusas das ações e dos esquemas.
+// O envio de uma foto caiu antes do servidor responder (rede ou arquivo recusado na porta).
+export const FRASE_ENVIO_CAIU = "Não deu para enviar uma das fotos. Tente enviar só ela de novo; se não for, avise.";
 export const FRASE_FALHA_AO_SALVAR = "Não deu para salvar. Confira a conexão e tente de novo.";
 export const FRASE_ALBUM_NAO_EXISTE = "Esse álbum não existe mais — volte para o Portfólio.";
 export const FRASE_FOTO_NAO_EXISTE = "Essa foto já foi removida — recarregue a página.";

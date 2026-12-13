@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { Camera, ImagePlus, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { reduzirFotoNoNavegador } from "@/lib/fotos/reduzir-no-navegador";
 import { enviarFotoDoPortfolio } from "@/lib/portfolio/acoes";
 import { DATA_MINIMA } from "@/lib/portfolio/esquemas";
 import {
   DICA_DATA_DAS_FOTOS,
+  FRASE_ENVIO_CAIU,
   ROTULO_DATA_DAS_FOTOS,
   ROTULO_ESCOLHER_DA_GALERIA,
   ROTULO_TIRAR_FOTO,
@@ -40,14 +42,17 @@ export function EnviarFotosDoAlbum({ albumId, hoje }: { albumId: string; hoje: s
       const formData = new FormData();
       formData.set("albumId", albumId);
       formData.set("dataDaFoto", dataDasFotos);
-      formData.set("arquivo", arquivo);
+      // Reduzida aqui (até 2400 px): foto de câmera grande passava do teto do servidor e nem chegava (13/12/2026).
+      formData.set("arquivo", await reduzirFotoNoNavegador(arquivo));
       try {
         const resposta = await enviarFotoDoPortfolio(formData);
         if (resposta.ok) salvas += 1;
         else primeiroErro ??= resposta.erro;
-      } catch {
-        // Rede caiu ou o corpo passou do limite antes da ação rodar.
-        primeiroErro ??= "Não deu para enviar essa foto. Confira a conexão e tente de novo.";
+      } catch (erro) {
+        // O envio caiu antes da ação responder: rede, ou um arquivo que o servidor recusou na porta. Não dá para
+        // saber qual daqui — a frase não culpa a conexão (13/12/2026: o Theo viu "confira a conexão" com ela boa).
+        console.error("Envio de foto do portfólio falhou:", erro);
+        primeiroErro ??= FRASE_ENVIO_CAIU;
       }
     }
     setEnvio(null);
