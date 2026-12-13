@@ -14,6 +14,10 @@
 // com nomes determinísticos — semear de novo regrava os mesmos arquivos. O `--limpar` apaga do disco as fotos
 // das combinações que o banco tinha antes e que a demonstração nova não recria (nenhum arquivo vaza).
 //
+// Quick 261213-2vu: o portfólio — cinco álbuns (oficina no site ligada a uma avulsa passada, oficina só na
+// gestão, a primeira turma com fotos em três meses, Pinturas e Peças), imagens sintéticas no mesmo molde, na
+// pasta do portfólio (`lib/portfolio/caminho-fotos.ts`), gravadas depois do commit; o `--limpar` faz o mesmo.
+//
 // `--limpar` roda `db/limpeza/limpeza-geral.sql` — a MESMA limpeza do Roteiro 24 — dentro da mesma
 // transação da semeadura: apaga vendas, despesas, ordens, orçamentos, catálogo (menos os itens do
 // sistema), fornos, agenda, clientes, fornecedores, estoque e lembretes; guarda usuários, categorias,
@@ -61,6 +65,7 @@ import {
 } from "../lib/producao/etapas";
 import { materialPrevisto, previstoComPlano } from "../lib/producao/material";
 import { caminhoDaFotoDeCombinacao, diretorioDeFotosDeCombinacao } from "../lib/combinacoes/caminho-fotos";
+import { caminhoDaFotoDoPortfolio, diretorioDeFotosDoPortfolio } from "../lib/portfolio/caminho-fotos";
 
 import { destinoSemCredenciais, ehBancoLocal } from "./demo/banco-local";
 
@@ -1793,6 +1798,239 @@ function agendarOrcamentosSoltos(): void {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Quick 261213-2vu — portfólio (cinco álbuns, fotos sintéticas)
+// ---------------------------------------------------------------------------------------------
+
+type ComposicaoDoPortfolio = "oficina" | "aula" | "pintura" | "peca";
+
+// Paletas inventadas por variante — só para as imagens parecerem o que são.
+const CORES_DO_PORTFOLIO = ["#3f7f78", "#c9472f", "#d8a13a", "#5c3a60", "#2f5e8e", "#8fcab2"];
+
+// Um nome uuid.jpg determinístico (o mesmo a cada semeadura) para as fotos do portfólio.
+function arquivoDoPortfolio(chave: string): string {
+  const h = createHash("sha256").update(`amuleto-demo-portfolio:${chave}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}.jpg`;
+}
+
+// Uma composição por tipo: mesa com papéis e pincéis (oficina), mesa com peças cruas (aula), retângulo
+// aquarelado (pintura), prato e caneca vistos de lado (peça). A variante muda a cor e a luz.
+async function imagemDoPortfolio(
+  composicao: ComposicaoDoPortfolio,
+  variante: number,
+): Promise<{ buffer: Buffer; largura: number; altura: number }> {
+  const largura = 1200;
+  const altura = 900;
+  const cor = CORES_DO_PORTFOLIO[variante % CORES_DO_PORTFOLIO.length];
+  const outra = CORES_DO_PORTFOLIO[(variante + 2) % CORES_DO_PORTFOLIO.length];
+  const luz = [30, 55, 70][variante % 3];
+  const mesa = `<defs>
+    <linearGradient id="mesa" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9a7756"/><stop offset="100%" stop-color="#5e4634"/>
+    </linearGradient>
+    <radialGradient id="luz" cx="${luz}%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.25"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#mesa)"/>`;
+  let corpo = "";
+  if (composicao === "oficina") {
+    corpo = `
+  <rect x="140" y="150" width="380" height="500" fill="#fbf8f1" transform="rotate(-6 330 400)"/>
+  <rect x="640" y="210" width="400" height="480" fill="#f6f1e6" transform="rotate(4 840 450)"/>
+  <circle cx="330" cy="380" r="110" fill="${cor}" opacity="0.55"/>
+  <rect x="720" y="300" width="230" height="230" fill="${outra}" opacity="0.5"/>
+  <rect x="200" y="720" width="520" height="22" rx="10" fill="#c9a36b" transform="rotate(-8 460 730)"/>
+  <rect x="180" y="715" width="70" height="30" rx="8" fill="#2b2b2b" transform="rotate(-8 460 730)"/>
+  <circle cx="1040" cy="760" r="70" fill="#e9e4da"/><circle cx="1040" cy="760" r="48" fill="${cor}" opacity="0.4"/>`;
+  } else if (composicao === "aula") {
+    corpo = `
+  <ellipse cx="330" cy="560" rx="170" ry="60" fill="#000000" opacity="0.18"/>
+  <path d="M190 330 Q200 560 330 570 Q460 560 470 330 Z" fill="#d9c4a3"/>
+  <ellipse cx="330" cy="330" rx="140" ry="38" fill="#c8b08a"/>
+  <ellipse cx="800" cy="610" rx="230" ry="70" fill="#000000" opacity="0.18"/>
+  <ellipse cx="800" cy="580" rx="230" ry="70" fill="#e4d4b8"/>
+  <ellipse cx="800" cy="575" rx="170" ry="48" fill="${cor}" opacity="0.35"/>
+  <rect x="930" y="200" width="120" height="200" rx="40" fill="#cdb592"/>`;
+  } else if (composicao === "pintura") {
+    corpo = `
+  <rect x="160" y="120" width="880" height="660" fill="#fbf8f1"/>
+  <rect x="200" y="160" width="800" height="580" fill="${cor}" opacity="0.18"/>
+  <ellipse cx="${380 + variante * 60}" cy="380" rx="260" ry="150" fill="${cor}" opacity="0.45"/>
+  <ellipse cx="760" cy="${520 - variante * 30}" rx="220" ry="120" fill="${outra}" opacity="0.4"/>
+  <path d="M200 620 Q450 520 700 600 T1000 560 L1000 740 L200 740 Z" fill="${outra}" opacity="0.3"/>`;
+  } else {
+    corpo = `
+  <ellipse cx="420" cy="640" rx="280" ry="60" fill="#000000" opacity="0.2"/>
+  <ellipse cx="420" cy="600" rx="280" ry="70" fill="#efe4cc"/>
+  <ellipse cx="420" cy="592" rx="240" ry="54" fill="${cor}" opacity="0.85"/>
+  <rect x="740" y="330" width="230" height="290" rx="30" fill="${outra}"/>
+  <ellipse cx="855" cy="330" rx="115" ry="26" fill="#efe4cc"/>
+  <path d="M970 400 Q1060 420 1050 500 Q1040 570 970 560" fill="none" stroke="${outra}" stroke-width="26"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${largura}" height="${altura}">
+  ${mesa}${corpo}
+  <rect width="100%" height="100%" fill="url(#luz)"/>
+</svg>`;
+  const buffer = await sharp(Buffer.from(svg)).jpeg({ quality: 78 }).toBuffer();
+  return { buffer, largura, altura };
+}
+
+// As fotos do portfólio que a semeadura gravou no banco e que vão para o disco depois do commit.
+const fotosDoPortfolioParaGravar: { arquivo: string; buffer: Buffer }[] = [];
+
+type FotoDoPortfolioDemo = { data: string; hora: string; legenda?: string };
+
+async function albumDoPortfolio(dados: {
+  chave: string;
+  tipo: "oficina" | "aula" | "pinturas" | "pecas";
+  titulo: string;
+  data?: string | null;
+  eventoId?: string | null;
+  turmaId?: string | null;
+  noSite: boolean;
+  composicao: ComposicaoDoPortfolio;
+  fotos: FotoDoPortfolioDemo[];
+  capaPelaOrdemDeEnvio?: number;
+}): Promise<void> {
+  const criadoEm = momento(dados.fotos[0]?.data ?? HOJE, "09:00");
+  const albumId = await idDe(
+    `insert into portfolio_albuns (tipo, titulo, data, evento_id, turma_id, no_site, criado_por, criado_em, atualizado_em)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $8) returning id`,
+    [dados.tipo, dados.titulo, dados.data ?? null, dados.eventoId ?? null, dados.turmaId ?? null, dados.noSite, usuarioId, criadoEm],
+  );
+  const ids: string[] = [];
+  for (const [indice, foto] of dados.fotos.entries()) {
+    const imagem = await imagemDoPortfolio(dados.composicao, indice);
+    const arquivo = arquivoDoPortfolio(`${dados.chave}:${indice}`);
+    ids.push(
+      await idDe(
+        `insert into portfolio_fotos (album_id, arquivo, bytes, largura_px, altura_px, legenda, data_da_foto, anexado_por, criado_em, atualizado_em)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) returning id`,
+        [albumId, arquivo, imagem.buffer.length, imagem.largura, imagem.altura, foto.legenda ?? null, foto.data, usuarioId, momento(foto.data, foto.hora)],
+      ),
+    );
+    fotosDoPortfolioParaGravar.push({ arquivo, buffer: imagem.buffer });
+  }
+  if (dados.capaPelaOrdemDeEnvio !== undefined) {
+    await cliente.query("update portfolio_albuns set capa_foto_id = $2 where id = $1", [albumId, ids[dados.capaPelaOrdemDeEnvio]]);
+  }
+}
+
+// Os cinco álbuns da demonstração (D-13; dados inventados, só local): uma oficina no site ligada a uma avulsa
+// passada da Agenda, outra só na gestão, o álbum da primeira turma com fotos em três meses, Pinturas e Peças
+// (Peças com a 1ª foto enviada marcada como capa). Roda depois da Agenda (precisa da turma e do evento).
+async function criarPortfolioDemo(): Promise<void> {
+  const avulsas = await linhas<{ id: string; data: string }>(
+    `select id, to_char(data, 'YYYY-MM-DD') as data from eventos
+      where tipo = 'avulsa' and cancelado_em is null and data < $1::date
+      order by data desc limit 1`,
+    [HOJE],
+  );
+  const avulsa = avulsas[0] ?? null;
+  const dataDaOficina = avulsa?.data ?? dia(-20);
+  await albumDoPortfolio({
+    chave: "oficina-azulejo",
+    tipo: "oficina",
+    titulo: "Oficina de pintura em azulejo",
+    data: dataDaOficina,
+    eventoId: avulsa?.id ?? null,
+    noSite: true,
+    composicao: "oficina",
+    fotos: [
+      { data: dataDaOficina, hora: "15:10", legenda: "A mesa antes de começar" },
+      { data: dataDaOficina, hora: "15:40" },
+      { data: dataDaOficina, hora: "16:20", legenda: "Primeiras pinceladas de azul" },
+      { data: dataDaOficina, hora: "17:05", legenda: "Azulejos secando" },
+    ],
+  });
+
+  const dataDaAquarela = dia(-9);
+  await albumDoPortfolio({
+    chave: "oficina-aquarela",
+    tipo: "oficina",
+    titulo: "Oficina de aquarela",
+    data: dataDaAquarela,
+    noSite: false,
+    composicao: "oficina",
+    fotos: [
+      { data: dataDaAquarela, hora: "10:15" },
+      { data: dataDaAquarela, hora: "11:30", legenda: "Papel, água e pigmento" },
+    ],
+  });
+
+  const turmas = await linhas<{ id: string; nome: string }>("select id, nome from turmas order by criado_em, nome limit 1");
+  if (turmas[0]) {
+    const mes = mesDe(HOJE);
+    const anterior = mesVizinho(mes, -1);
+    const retrasado = mesVizinho(mes, -2);
+    await albumDoPortfolio({
+      chave: "aula-primeira-turma",
+      tipo: "aula",
+      titulo: turmas[0].nome,
+      turmaId: turmas[0].id,
+      noSite: true,
+      composicao: "aula",
+      fotos: [
+        { data: somarDias(primeiroDia(retrasado), 4), hora: "19:20", legenda: "Primeira aula do mês: centralizar o barro" },
+        { data: somarDias(primeiroDia(retrasado), 18), hora: "19:45" },
+        { data: somarDias(primeiroDia(anterior), 6), hora: "19:30", legenda: "Tigelas no couro" },
+        { data: somarDias(primeiroDia(anterior), 20), hora: "20:10" },
+        { data: primeiroDia(mes), hora: "19:15", legenda: "Peças saindo do biscoito" },
+        { data: HOJE, hora: "08:30" },
+      ],
+    });
+  }
+
+  await albumDoPortfolio({
+    chave: "pinturas",
+    tipo: "pinturas",
+    titulo: "Pinturas",
+    noSite: true,
+    composicao: "pintura",
+    fotos: [
+      { data: dia(-40), hora: "14:00", legenda: "Aquarela do cerrado em papel algodão" },
+      { data: dia(-25), hora: "14:00" },
+      { data: dia(-6), hora: "14:00", legenda: "Estudo de azuis" },
+    ],
+  });
+
+  await albumDoPortfolio({
+    chave: "pecas",
+    tipo: "pecas",
+    titulo: "Peças",
+    noSite: true,
+    composicao: "peca",
+    capaPelaOrdemDeEnvio: 0,
+    fotos: [
+      { data: dia(-30), hora: "11:00", legenda: "Prato raso e caneca em verde lago" },
+      { data: dia(-15), hora: "11:00" },
+      { data: dia(-3), hora: "11:00", legenda: "Jogo de café pintado à mão" },
+    ],
+  });
+}
+
+// Depois do commit: grava as imagens do portfólio e apaga as antigas que não voltaram (molde de
+// `gravarFotosNoDisco`).
+function gravarFotosDoPortfolioNoDisco(arquivosAntigos: readonly string[]): void {
+  mkdirSync(diretorioDeFotosDoPortfolio(), { recursive: true });
+  for (const foto of fotosDoPortfolioParaGravar) {
+    writeFileSync(caminhoDaFotoDoPortfolio(foto.arquivo), foto.buffer);
+  }
+  const novos = new Set(fotosDoPortfolioParaGravar.map((foto) => foto.arquivo));
+  let apagados = 0;
+  for (const arquivo of arquivosAntigos) {
+    if (novos.has(arquivo)) continue;
+    try {
+      unlinkSync(caminhoDaFotoDoPortfolio(arquivo));
+      apagados += 1;
+    } catch (erro) {
+      if ((erro as NodeJS.ErrnoException).code !== "ENOENT") throw erro;
+    }
+  }
+  console.log(`Fotos do portfólio: ${fotosDoPortfolioParaGravar.length} gravadas em ${diretorioDeFotosDoPortfolio()}${apagados > 0 ? `, ${apagados} antigas apagadas` : ""}.`);
+}
+
+// ---------------------------------------------------------------------------------------------
 // 5. Fornos e queimas
 // ---------------------------------------------------------------------------------------------
 
@@ -2830,6 +3068,7 @@ async function resumo(): Promise<void> {
     ["  entrega prometida vencida (abertas)", "select count(*) from ordens_producao where status = 'ativa' and entrega_prometida < (now() at time zone 'America/Sao_Paulo')::date"],
     ["Produção — peças (linhas / unidades)", "select count(*) || ' / ' || coalesce(sum(quantidade + a_mais), 0) from ordem_pecas"],
     ["Produção — linhas de plano (peças planejadas)", "select count(*) || ' (' || count(distinct ordem_peca_id) || ')' from ordem_peca_linhas"],
+    ["Portfólio — álbuns no site / fora / fotos", "select (select count(*) from portfolio_albuns where no_site) || ' / ' || (select count(*) from portfolio_albuns where not no_site) || ' / ' || (select count(*) from portfolio_fotos)"],
     ["Combinações — fichas / fotos (com capa escolhida)", "select (select count(*) from combinacoes) || ' / ' || (select count(*) from combinacao_fotos) || ' (' || (select count(capa_foto_id) from combinacoes) || ')'"],
     ["Produção — etapas (feitas / total)", "select count(feita_em) || ' / ' || count(*) from ordem_etapas"],
     ["Fichas de precificação (linha / exclusivas)", "select count(*) filter (where not exclusiva) || ' / ' || count(*) filter (where exclusiva) from fichas_precificacao"],
@@ -2869,7 +3108,7 @@ async function resumo(): Promise<void> {
 // ---------------------------------------------------------------------------------------------
 
 async function bancoTemDadoDeUso(): Promise<string[]> {
-  const tabelas = ["ordens_producao", "documentos", "orcamentos", "fornos", "turmas", "clientes", "fornecedores", "movimentacoes_estoque", "lembretes", "fichas_precificacao"];
+  const tabelas = ["ordens_producao", "documentos", "orcamentos", "fornos", "turmas", "clientes", "fornecedores", "movimentacoes_estoque", "lembretes", "fichas_precificacao", "portfolio_albuns"];
   const comDado: string[] = [];
   for (const tabela of tabelas) {
     const linha = await uma<{ existe: boolean }>(`select exists (select 1 from ${tabela}) as existe`);
@@ -2898,10 +3137,13 @@ async function main(): Promise<void> {
   cliente = new Client({ connectionString: URL_DO_BANCO });
   await cliente.connect();
   let arquivosAntigos: string[] = [];
+  let arquivosAntigosDoPortfolio: string[] = [];
   try {
     await cliente.query("begin");
     // As fotos de combinação que o banco tem agora — se a demonstração nova não as recriar, saem do disco.
     arquivosAntigos = (await linhas<{ arquivo: string }>("select arquivo from combinacao_fotos")).map((linha) => linha.arquivo);
+    // Idem para as fotos do portfólio (quick 261213-2vu).
+    arquivosAntigosDoPortfolio = (await linhas<{ arquivo: string }>("select arquivo from portfolio_fotos")).map((linha) => linha.arquivo);
     if (limpar) {
       console.log("Limpando os dados de uso (db/limpeza/limpeza-geral.sql)...");
       await cliente.query(readFileSync(path.join("db", "limpeza", "limpeza-geral.sql"), "utf8"));
@@ -2932,6 +3174,7 @@ async function main(): Promise<void> {
     await criarFichasDeEvento();
     await criarEventosPelaFicha();
     await criarBaixasDeEventos();
+    await criarPortfolioDemo();
     await ajustarFichasDaDemo();
     await deixarAcabando();
     await cliente.query("commit");
@@ -2945,6 +3188,7 @@ async function main(): Promise<void> {
     throw erro;
   }
   gravarFotosNoDisco(arquivosAntigos);
+  gravarFotosDoPortfolioNoDisco(arquivosAntigosDoPortfolio);
   try {
     await resumo();
   } finally {
