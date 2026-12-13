@@ -152,13 +152,15 @@ export const CONTEUDO_SITE = {
 
   // Quick 261123-w5l (23/11/2026): a tela em construção, que é a raiz do site até o espaço abrir
   // (o site completo fica guardado em outra rota, sem link). Textos do Theo, palavra por palavra.
+  // Até 13/12/2026 a segunda frase dizia "oferecemos apenas aulas e oficinas de aquarela em papel e
+  // de cerâmica"; o Theo trocou no chat por "pintura em cerâmica", sem o "apenas".
   // O número exibido NÃO mora aqui: o componente o deriva do `zap` (`rotuloTelefoneDoZap`, D-28),
   // porque este arquivo só importa `./marca`. O nome dentro da frase vem de `MARCA.nomeEmFrase`.
   emConstrucao: {
     titulo: `O ${MARCA.nomeEmFrase} está em construção.`,
     corpo:
       "Estamos montando nosso espaço em Pirenópolis e organizando os trabalhos. Por enquanto, " +
-      "oferecemos apenas aulas e oficinas de aquarela em papel e de cerâmica.",
+      "oferecemos aulas e oficinas de aquarela em papel e pintura em cerâmica.",
     antesDoTelefone: "Para mais informações, fale com a gente pelo",
     rotuloDoBotao: "Chamar no WhatsApp",
   },

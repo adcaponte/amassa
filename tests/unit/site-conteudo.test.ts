@@ -94,7 +94,7 @@ describe("conteudo/site.ts — conteúdo do site público (D-15, D-17, D-18, D-2
     expect(CONTEUDO_SITE.emConstrucao.titulo).toBe("O Amuleto Arte Café está em construção.");
     expect(CONTEUDO_SITE.emConstrucao.corpo).toBe(
       "Estamos montando nosso espaço em Pirenópolis e organizando os trabalhos. Por enquanto, " +
-        "oferecemos apenas aulas e oficinas de aquarela em papel e de cerâmica.",
+        "oferecemos aulas e oficinas de aquarela em papel e pintura em cerâmica.",
     );
     expect(CONTEUDO_SITE.emConstrucao.antesDoTelefone).toBe("Para mais informações, fale com a gente pelo");
     expect(CONTEUDO_SITE.emConstrucao.rotuloDoBotao).toBe("Chamar no WhatsApp");
