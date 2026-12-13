@@ -178,6 +178,16 @@ export const CONTEUDO_SITE = {
     voltarAoSite: "Voltar ao site",
     prefixoDoAlt: "Foto de",
     rotuloAbrirFoto: "Abrir a foto inteira",
+    // O visor da foto ampliada, na mesma página (pedido do Theo no chat, 13/12/2026).
+    visor: {
+      rotulo: "Foto ampliada",
+      fechar: "Fechar",
+      anterior: "Foto anterior",
+      proxima: "Próxima foto",
+      aproximar: "Aproximar",
+      afastar: "Afastar",
+      contador: (atual: number, total: number) => `${atual} de ${total}`,
+    },
   },
 } as const;
 

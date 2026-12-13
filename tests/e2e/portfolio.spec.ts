@@ -85,6 +85,16 @@ test.describe("portfolio", () => {
       expect(byte.headers()["content-type"]).toContain("image/jpeg");
       await expect(visitante.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 
+      // A foto abre ampliada NA MESMA PÁGINA, no visor (pedido do Theo, 13/12/2026), e o Esc fecha.
+      const endereco = visitante.url();
+      await imagem.click();
+      const visor = visitante.getByTestId("portfolio-visor");
+      await expect(visor).toBeVisible();
+      await expect(visitante.getByTestId("portfolio-visor-foto")).toHaveAttribute("src", src);
+      expect(visitante.url()).toBe(endereco);
+      await visitante.keyboard.press("Escape");
+      await expect(visor).toBeHidden();
+
       await visitante.goto("/previa/portfolio/oficinas");
       await expect(visitante.getByText(titulo)).toBeVisible();
 
