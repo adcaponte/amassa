@@ -854,7 +854,7 @@ async function provar(url, bancoDaProva) {
       afirmar(rows[0].is_called === false, `(f) a numeração ${sequencia} deveria voltar a 1.`);
     }
     afirmarIgual(estrutura, await impressaoDaEstrutura(cliente), "(f) a limpeza, a estrutura");
-    caso("(f) --confirmar apaga as 39 + contador, folha à semente, 6 itens idênticos, FICA idêntica, saldo 0, estrutura igual:");
+    caso("(f) --confirmar apaga as 41 + contador, folha à semente, 6 itens idênticos, FICA idêntica, saldo 0, estrutura igual:");
 
     // (g) as consultas das rotas de saúde
     const consultasDeSaude = {
