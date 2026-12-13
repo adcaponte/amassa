@@ -15,7 +15,7 @@
 -- com `--confirmar --banco <nome>`, grava. Por isso aqui não há `begin`/`commit`.
 --
 -- As cinco listas (a guarda do bloco (a) as repete — é a mesma classificação):
---   APAGA (39) — esvaziadas por um TRUNCATE só;
+--   APAGA (41) — esvaziadas por um TRUNCATE só;
 --   SEMENTE (1) — anotacoes_da_casa volta à linha da semente da 0022;
 --   PARCIAL (1) — itens_catalogo perde só os itens SEM chave_do_sistema;
 --   ZERA (2) — configuracao_financeira (só o saldo inicial vai a 0; taxa do cartão e data ficam,
@@ -39,7 +39,12 @@
 --   11/12/2026 (quick 261211-jgz): `despesas_do_evento` (0039, as contas a pagar que a baixa de um evento lançou)
 --   entrou em APAGA — aponta para `eventos` e `documentos`, que saem. A 0039 também acrescenta colunas a
 --   `eventos` (a baixa) e a `movimentacoes_estoque` (`evento_id`), já em APAGA, e a categoria "Custos de eventos"
---   (`categorias` FICA, como as outras do sistema). São 54 tabelas, 39 a apagar.
+--   (`categorias` FICA, como as outras do sistema). Eram 54 tabelas, 39 a apagar.
+--   13/12/2026 (quick 261213-2vu): `portfolio_albuns` e `portfolio_fotos` (0040, os álbuns do portfólio e as
+--   fotos) entraram em APAGA — os álbuns de aula e de oficina apontam para `turmas` e `eventos`, que saem, e
+--   Pinturas e Peças nascem de novo sob demanda (nenhuma semente). Os ARQUIVOS moram em
+--   `fotos-orcamentos/portfolio/`, que o Roteiro 24 já esvazia (`find … -mindepth 1 -delete`). São 56 tabelas,
+--   41 a apagar.
 --
 -- Por que TRUNCATE e não DELETE: as restrições de soma do Financeiro são `constraint trigger`
 -- adiadas (0015: `conferir_soma_apos_linha`, `_apos_parcela`, `_apos_documento`) que um DELETE
@@ -65,7 +70,7 @@
 -- gravado se for diferente de 0).
 --
 -- Prova: `scripts/provar-limpeza-geral.mjs`, dentro de `npm run test:migracoes` (logo de
--- `npm run verificar` e do job `banco` da CI), num banco próprio com as 54 tabelas populadas.
+-- `npm run verificar` e do job `banco` da CI), num banco próprio com as 56 tabelas populadas.
 
 -- (a) Guarda: nada muda se o banco não for exatamente o que esta limpeza conhece.
 do $$
@@ -80,6 +85,7 @@ declare
     'turmas', 'turma_alunos', 'inscricoes', 'mensalidades', 'eventos', 'usos_livres',
     'usos_livres_material', 'fichas_evento', 'ficha_evento_materiais', 'ficha_evento_custos',
     'despesas_do_evento',
+    'portfolio_albuns', 'portfolio_fotos',
     'clientes', 'fornecedores', 'fornecedor_anexos',
     'lembretes'
   ];
@@ -104,9 +110,9 @@ declare
 begin
   classificadas := apaga || semente || parcial || zera || fica;
 
-  if array_length(apaga, 1) <> 39 or array_length(classificadas, 1) <> 54 then
+  if array_length(apaga, 1) <> 41 or array_length(classificadas, 1) <> 56 then
     raise exception using message =
-      'Recusado: as listas desta limpeza não somam 39 tabelas a apagar e 54 ao todo — o arquivo foi '
+      'Recusado: as listas desta limpeza não somam 41 tabelas a apagar e 56 ao todo — o arquivo foi '
       || 'editado sem revisar a classificação. Nada foi apagado.';
   end if;
 
@@ -187,6 +193,7 @@ truncate table
   turmas, turma_alunos, inscricoes, mensalidades, eventos, usos_livres, usos_livres_material,
   fichas_evento, ficha_evento_materiais, ficha_evento_custos,
   despesas_do_evento,
+  portfolio_albuns, portfolio_fotos,
   clientes, fornecedores, fornecedor_anexos,
   lembretes,
   contadores_orcamento
@@ -224,6 +231,7 @@ declare
     'turmas', 'turma_alunos', 'inscricoes', 'mensalidades', 'eventos', 'usos_livres',
     'usos_livres_material', 'fichas_evento', 'ficha_evento_materiais', 'ficha_evento_custos',
     'despesas_do_evento',
+    'portfolio_albuns', 'portfolio_fotos',
     'clientes', 'fornecedores', 'fornecedor_anexos',
     'lembretes',
     'contadores_orcamento'

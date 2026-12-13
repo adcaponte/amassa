@@ -2920,3 +2920,108 @@ export const correcoesDeDocumento = pgTable(
     ),
   ],
 );
+
+// Quick 261213-2vu (migração 0040) — o PORTFÓLIO em quatro galerias (desenho do Theo, 13/12/2026, que
+// substituiu o portfólio por etapas da ideia de 11/12). Um álbum é de um `tipo`:
+//   * `oficina` — título obrigatório, data e evento da Agenda opcionais (um evento tem no máximo um álbum);
+//   * `aula` — um álbum por turma (única em `turma_id`);
+//   * `pinturas` e `pecas` — um álbum fixo cada (índice único parcial), criado SOB DEMANDA pela aplicação
+//     (`abrirGaleriaFixa`), nunca pela migração: a limpeza geral esvazia as tabelas e a semente sumiria.
+// `no_site` nasce FALSE no banco: nada vai ao site por acidente; o álbum só aparece com `no_site` E pelo
+// menos uma foto (`lib/portfolio/regras.ts`). `capa_foto_id` com `set null`: sem marca, a mais recente.
+// Declarado no fim do arquivo porque aponta para `eventos` e `turmas`.
+export const tipoAlbumPortfolio = pgEnum("tipo_album_portfolio", ["oficina", "aula", "pinturas", "pecas"]);
+
+export const portfolioAlbuns = pgTable(
+  "portfolio_albuns",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tipo: tipoAlbumPortfolio("tipo").notNull(),
+    titulo: text("titulo").notNull(),
+    data: date("data", { mode: "string" }),
+    // `set null`: apagar o evento (dia fechado removido, por exemplo) não leva o álbum junto.
+    eventoId: uuid("evento_id").references(() => eventos.id, { onDelete: "set null" }),
+    turmaId: uuid("turma_id").references(() => turmas.id),
+    noSite: boolean("no_site").notNull().default(false),
+    // `set null`: remover a foto que era capa devolve a capa ao padrão (a mais recente).
+    capaFotoId: uuid("capa_foto_id").references((): AnyPgColumn => portfolioFotos.id, {
+      onDelete: "set null",
+    }),
+    criadoPor: uuid("criado_por").references(() => usuarios.id),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    check("portfolio_albuns_titulo_comprimento", sql`length(trim(${tabela.titulo})) between 1 and 120`),
+    check(
+      "portfolio_albuns_turma_so_na_aula",
+      sql`(${tabela.tipo} = 'aula') = (${tabela.turmaId} is not null)`,
+    ),
+    check(
+      "portfolio_albuns_evento_so_na_oficina",
+      sql`${tabela.eventoId} is null or ${tabela.tipo} = 'oficina'`,
+    ),
+    check(
+      "portfolio_albuns_data_so_na_oficina",
+      sql`${tabela.data} is null or ${tabela.tipo} = 'oficina'`,
+    ),
+    unique("portfolio_albuns_turma_uk").on(tabela.turmaId),
+    unique("portfolio_albuns_evento_uk").on(tabela.eventoId),
+    uniqueIndex("portfolio_albuns_galeria_fixa_uk")
+      .on(tabela.tipo)
+      .where(sql`${tabela.tipo} in ('pinturas', 'pecas')`),
+    index("portfolio_albuns_tipo_no_site_idx").on(tabela.tipo, tabela.noSite),
+  ],
+);
+
+// Uma foto de um álbum do portfólio. O arquivo mora na subpasta `portfolio/` da pasta de fotos
+// (`lib/portfolio/caminho-fotos.ts`) — dentro do bind mount e do backup que já existem. Sem `on delete` no
+// álbum: remover o álbum de oficina apaga as fotos explicitamente, na mesma transação (`removerAlbumDeOficina`).
+// `data_da_foto` é a data CIVIL em que a foto foi tirada (padrão: hoje no ateliê; editável no envio).
+export const portfolioFotos = pgTable(
+  "portfolio_fotos",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    albumId: uuid("album_id")
+      .notNull()
+      .references((): AnyPgColumn => portfolioAlbuns.id),
+    arquivo: text("arquivo").notNull(),
+    bytes: integer("bytes").notNull(),
+    larguraPx: integer("largura_px"),
+    alturaPx: integer("altura_px"),
+    legenda: text("legenda"),
+    dataDaFoto: date("data_da_foto", { mode: "string" }).notNull(),
+    anexadoPor: uuid("anexado_por")
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    unique("portfolio_fotos_arquivo_uk").on(tabela.arquivo),
+    check(
+      "portfolio_fotos_arquivo_formato",
+      // Barra dupla, como em `combinacao_fotos`: no template do `sql` uma barra só some.
+      sql`${tabela.arquivo} ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg$'`,
+    ),
+    check(
+      "portfolio_fotos_legenda_comprimento",
+      sql`${tabela.legenda} is null or length(trim(${tabela.legenda})) between 1 and 300`,
+    ),
+    check("portfolio_fotos_data_minima", sql`${tabela.dataDaFoto} >= '2020-01-01'`),
+    check("portfolio_fotos_bytes_no_intervalo", sql`${tabela.bytes} between 0 and 1000000000`),
+    check(
+      "portfolio_fotos_largura_positiva",
+      sql`${tabela.larguraPx} is null or ${tabela.larguraPx} > 0`,
+    ),
+    check(
+      "portfolio_fotos_altura_positiva",
+      sql`${tabela.alturaPx} is null or ${tabela.alturaPx} > 0`,
+    ),
+    index("portfolio_fotos_album_idx").on(tabela.albumId, tabela.dataDaFoto, tabela.criadoEm),
+  ],
+);

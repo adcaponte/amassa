@@ -28,7 +28,12 @@ const ESPECIFICADORES_PROIBIDOS = [
 // nomeado, a leitura pública da Agenda. Só esse arquivo pode importar `@/db` e `drizzle-orm` (sem que o
 // percorredor entre neles); `next-auth`, `next/headers`, `@/lib/auth/` e `pg` direto continuam
 // proibidos inclusive nele. Um teste abaixo afirma que esta lista tem EXATAMENTE este arquivo.
-const EXCECOES_DE_BANCO = ["lib/agenda/publico/consultas.ts"] as const;
+//
+// Quick 261213-2vu (13/12/2026, D-10): a lista passou a ter DOIS arquivos, nomeados — o segundo é a leitura
+// pública do PORTFÓLIO (`/previa/portfolio` e a rota pública da foto), com as mesmas três regras da Agenda:
+// sem diretiva de Server Action, sem `next/headers`, sem sessão, e só campos públicos de álbum LIGADO no site.
+// Até essa data o teste abaixo afirmava "UM arquivo só".
+const EXCECOES_DE_BANCO = ["lib/agenda/publico/consultas.ts", "lib/portfolio/publico/consultas.ts"] as const;
 const LIBERADOS_NA_EXCECAO = ["@/db", "drizzle-orm"] as const;
 
 function especificadorEhProibido(especificador: string): string | null {
@@ -195,7 +200,15 @@ function listarArquivosTs(diretorio: string): string[] {
 // `/previa`, o site completo guardado (o que até essa data era a raiz). As duas obedecem à cerca de
 // sempre; a raiz obedece também a uma mais estreita (teste logo abaixo). Quando o site completo
 // voltar para a raiz, `app/previa/page.tsx` sai desta lista e o teste da cerca estreita sai junto.
-const PAGINAS_DO_SITE = ["app/page.tsx", "app/previa/page.tsx"] as const;
+//
+// Quick 261213-2vu (13/12/2026): as páginas do portfólio (`/previa/portfolio`) e o layout delas entram aqui —
+// a mesma cerca, com o banco só pelas duas exceções nomeadas.
+const PAGINAS_DO_SITE = [
+  "app/page.tsx",
+  "app/previa/page.tsx",
+  "app/previa/portfolio/layout.tsx",
+  "app/previa/portfolio/oficinas/[id]/page.tsx",
+] as const;
 
 describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () => {
   it.each(PAGINAS_DO_SITE)(
@@ -219,16 +232,41 @@ describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () =>
     expect(violacoes.some((v) => v.cadeia.includes("lib/agenda/publico/consultas.ts"))).toBe(true);
   });
 
-  it("a exceção do banco é UM arquivo só, nomeado: lib/agenda/publico/consultas.ts", () => {
-    expect([...EXCECOES_DE_BANCO]).toEqual(["lib/agenda/publico/consultas.ts"]);
+  // Até 13/12/2026 (quick 261213-2vu): "a exceção do banco é UM arquivo só, nomeado: lib/agenda/publico/consultas.ts".
+  it("as exceções do banco são DOIS arquivos, nomeados: a Agenda pública e o Portfólio público", () => {
+    expect([...EXCECOES_DE_BANCO]).toEqual(["lib/agenda/publico/consultas.ts", "lib/portfolio/publico/consultas.ts"]);
     expect([...LIBERADOS_NA_EXCECAO]).toEqual(["@/db", "drizzle-orm"]);
     expect(ESPECIFICADORES_PROIBIDOS).toContain("@/db");
   });
 
-  it("a exceção nomeada não tem diretiva de Server Action, nem next/headers, nem sessão", () => {
-    const conteudo = readFileSync(join(RAIZ, "lib/agenda/publico/consultas.ts"), "utf-8");
+  it.each(EXCECOES_DE_BANCO)("a exceção nomeada %s não tem diretiva de Server Action, nem next/headers, nem sessão", (arquivo) => {
+    const conteudo = readFileSync(join(RAIZ, arquivo), "utf-8");
     expect(conteudo).not.toMatch(/["']use server["']/);
     expect(conteudo).not.toMatch(/from\s+["'](next\/headers|next-auth|@\/lib\/auth\/)/);
+  });
+
+  // Quick 261213-2vu (D-09): a rota PÚBLICA do byte de uma foto do portfólio obedece à mesma cerca — o grafo
+  // dela não alcança sessão nem autenticação, e o banco só pelas exceções nomeadas.
+  it("o grafo de app/api/portfolio/fotos/[id]/route.ts não alcança sessão, e o banco só pela exceção nomeada", () => {
+    const violacoes = percorrerGrafoDeImports("app/api/portfolio/fotos/[id]/route.ts");
+    expect(violacoes, violacoes.map(mensagemDaViolacao).join("\n")).toEqual([]);
+  });
+
+  // D-09: a leitura da foto pública filtra pelo "Mostrar no site" NA MESMA consulta do nome do arquivo.
+  it("lerFotoPublica filtra por noSite na mesma consulta (foto de álbum desligado = não existe)", () => {
+    const conteudo = readFileSync(join(RAIZ, "lib/portfolio/publico/consultas.ts"), "utf-8");
+    const inicio = conteudo.indexOf("export async function lerFotoPublica");
+    expect(inicio).toBeGreaterThan(-1);
+    const corpo = conteudo.slice(inicio, conteudo.indexOf("\n}\n", inicio));
+    expect(corpo).toContain("innerJoin(portfolioAlbuns");
+    expect(corpo).toContain("eq(portfolioAlbuns.noSite, true)");
+  });
+
+  it("sanidade da segunda exceção: só com a da Agenda, o grafo da página de oficina acusa o Portfólio público", () => {
+    const violacoes = percorrerGrafoDeImports("app/previa/portfolio/oficinas/[id]/page.tsx", [
+      "lib/agenda/publico/consultas.ts",
+    ]);
+    expect(violacoes.some((v) => v.cadeia.includes("lib/portfolio/publico/consultas.ts"))).toBe(true);
   });
 
   it("falha simulada: o percorredor nomeia a CADEIA INTEIRA, não só o arquivo final", () => {

@@ -281,6 +281,13 @@
       "when": 1797009273899,
       "tag": "0039_baixa-de-eventos",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797139040845,
+      "tag": "0040_portfolio",
+      "breakpoints": true
     }
   ]
 }

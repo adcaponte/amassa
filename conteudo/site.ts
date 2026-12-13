@@ -164,6 +164,21 @@ export const CONTEUDO_SITE = {
     antesDoTelefone: "Para mais informações, fale com a gente pelo",
     rotuloDoBotao: "Chamar no WhatsApp",
   },
+
+  // Quick 261213-2vu (13/12/2026): o PORTFÓLIO em quatro galerias (Oficinas, Aulas, Pinturas, Peças), que mora
+  // na prévia (`/previa/portfolio`, noindex) enquanto a raiz mostra a tela em construção. Textos escritos por
+  // quem implementou, para o Theo trocar à vontade — os nomes das seções vêm de `lib/portfolio/regras.ts`.
+  portfolio: {
+    titulo: "Portfólio",
+    introducao: "Um pouco do que acontece no ateliê: oficinas, aulas, pinturas e peças.",
+    rotuloDoLink: "Portfólio",
+    vazio: "Ainda não há fotos por aqui. Volte daqui a pouco.",
+    secaoVazia: "Ainda não há álbuns nesta seção. Volte daqui a pouco.",
+    erro: "Não deu para carregar as fotos agora. Tente de novo em alguns minutos.",
+    voltarAoSite: "Voltar ao site",
+    prefixoDoAlt: "Foto de",
+    rotuloAbrirFoto: "Abrir a foto inteira",
+  },
 } as const;
 
 export type ConteudoDoSite = typeof CONTEUDO_SITE;

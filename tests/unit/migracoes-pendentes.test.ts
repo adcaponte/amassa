@@ -265,6 +265,15 @@ describe("fotografia do histórico de db/migrations", () => {
       motivos: [],
     });
   });
+  // Quick 261213-2vu: CREATE TYPE (`tipo_album_portfolio`), CREATE TABLE (duas), ADD CONSTRAINT (chaves com
+  // `ON DELETE set null` e sem `on delete`, os checks e as únicas), CREATE INDEX (um único parcial), gatilho
+  // (drop if exists + create) e grant — nada apaga linha, coluna ou tabela.
+  it("a 0040_portfolio.sql é automática", () => {
+    expect(classificarSql(readFileSync(join(pasta, "0040_portfolio.sql"), "utf8"))).toEqual({
+      destrutiva: false,
+      motivos: [],
+    });
+  });
 
 });
 

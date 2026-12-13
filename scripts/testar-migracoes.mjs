@@ -141,6 +141,11 @@ const TABELAS_ESPERADAS = [
   // TABELAS_DA_REMOCAO_ABERTURA. As contas a pagar que a baixa de um evento lançou; só cresce (`amassa_app` sem
   // update/delete) — `conferirBaixaDeEventos` prova.
   "despesas_do_evento",
+  // Quick 261213-2vu (13/12/2026; migração 0040_portfolio). Permanentes; não entram em
+  // TABELAS_DA_REMOCAO_ABERTURA. Os álbuns do portfólio (oficina, aula, pinturas, peças) e as fotos deles;
+  // `amassa_app` mantém o delete (remover foto e álbum de oficina) — `conferirPortfolio` prova.
+  "portfolio_albuns",
+  "portfolio_fotos",
 ];
 
 // A MESMA lista de tabelas acima, numa constante própria para a verificação da remoção
@@ -7737,13 +7742,14 @@ async function provarRenomeacaoDoLoginEmBancoProprio() {
 // `scripts/migracoes-pendentes.mjs` contra o banco de PRODUÇÃO para saber o que está pendente e se algo apaga
 // dado. Esta prova roda a MESMA CLI, como processo filho, contra um banco próprio com a tabela de controle
 // do Drizzle semeada à mão (a DDL do migrador: `id serial`, `hash text not null`, `created_at bigint`):
-// (a) sem o schema `drizzle`, todas as pendentes (40 desde a 0039), destrutiva, e o schema continua sem
+// (a) sem o schema `drizzle`, todas as pendentes (41 desde a 0040), destrutiva, e o schema continua sem
 // existir — a CLI só LÊ; (b) parado na 0023 → destrutiva por causa da 0024 e da 0025; (c) parado na 0031 →
 // da 0032 em diante, automáticas; (c2) parado na 0032 → da 0033 (quick 261211-0fm) em diante, automáticas;
 // (c3) parado na 0033 → da 0034 (quick 261211-0zn) em diante, automáticas; (c4) parado na 0034 → da 0035
-// (quick 261211-1tx) em diante, automáticas; (c5) parado na 0035 → da 0036 à 0039; (c6) parado na 0036 → da
-// 0037 (quick 261211-fa2) à 0039, automáticas; (c7) parado na 0037 → a 0038 (quick 261211-guo) e a 0039,
-// automáticas; (c8) parado na 0038 → só a 0039 (quick 261211-jgz), automática; (d) parado na 0039 → nenhuma.
+// (quick 261211-1tx) em diante, automáticas; (c5) parado na 0035 → da 0036 à 0040; (c6) parado na 0036 → da
+// 0037 (quick 261211-fa2) à 0040, automáticas; (c7) parado na 0037 → da 0038 (quick 261211-guo) à 0040,
+// automáticas; (c8) parado na 0038 → a 0039 (quick 261211-jgz) e a 0040, automáticas; (c9) parado na 0039 → só
+// a 0040 (quick 261213-2vu), automática; (d) parado na 0040 → nenhuma.
 // O banco inteiro é apagado no fim.
 async function provarDetectorDePendentesEmBancoProprio() {
   const banco = await criarBancoProprio("pendentes");
@@ -7800,8 +7806,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate31.situacao === "automatica" &&
           JSON.stringify(ate31.pendentes) ===
-            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql"]),
-        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql e a 0039_baixa-de-eventos.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
+            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
+        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
       );
 
       // (c2) Parado na 0032 — quick 261211-0fm: a 0033 (ADD VALUE, ADD COLUMN, ADD CONSTRAINT; o CREATE
@@ -7811,8 +7817,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate32.situacao === "automatica" &&
           JSON.stringify(ate32.pendentes) ===
-            JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql"]),
-        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql e a 0039_baixa-de-eventos.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
+            JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
+        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
       );
 
       // (c3) Parado na 0033 — quick 261211-0zn: a 0034 (CREATE TABLE, ADD CONSTRAINT, CREATE INDEX,
@@ -7822,8 +7828,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate33.situacao === "automatica" &&
           JSON.stringify(ate33.pendentes) ===
-            JSON.stringify(["0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql"]),
-        `Detector (até 0033): deveria ser "automatica" com a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql e a 0039_baixa-de-eventos.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
+            JSON.stringify(["0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
+        `Detector (até 0033): deveria ser "automatica" com a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
       );
 
       // (c4) Parado na 0034 — quick 261211-1tx: a 0035 (CREATE TABLE, ADD CONSTRAINT com `on delete set
@@ -7832,8 +7838,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate34 = rodarDetector();
       afirmar(
         ate34.situacao === "automatica" &&
-          JSON.stringify(ate34.pendentes) === JSON.stringify(["0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql"]),
-        `Detector (até 0034): deveria ser "automatica" com a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql e a 0039_baixa-de-eventos.sql, veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
+          JSON.stringify(ate34.pendentes) === JSON.stringify(["0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
+        `Detector (até 0034): deveria ser "automatica" com a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
       );
 
       // (c5) Parado na 0035 — quick 261211-cj7: a 0036 (DROP/ADD CONSTRAINT do check, UPDATE que preenche
@@ -7842,8 +7848,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate35 = rodarDetector();
       afirmar(
         ate35.situacao === "automatica" &&
-          JSON.stringify(ate35.pendentes) === JSON.stringify(["0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql"]),
-        `Detector (até 0035): deveria ser "automatica" com a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql e a 0039_baixa-de-eventos.sql, veio "${ate35.situacao}" com ${JSON.stringify(ate35.pendentes)}.`,
+          JSON.stringify(ate35.pendentes) === JSON.stringify(["0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
+        `Detector (até 0035): deveria ser "automatica" com a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate35.situacao}" com ${JSON.stringify(ate35.pendentes)}.`,
       );
 
       // (c6) Parado na 0036 — quick 261211-fa2: a 0037 (CREATE TYPE, CREATE TABLE, ADD CONSTRAINT com `ON DELETE
@@ -7853,8 +7859,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate36 = rodarDetector();
       afirmar(
         ate36.situacao === "automatica" &&
-          JSON.stringify(ate36.pendentes) === JSON.stringify(["0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql"]),
-        `Detector (até 0036): deveria ser "automatica" com a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql e a 0039_baixa-de-eventos.sql, veio "${ate36.situacao}" com ${JSON.stringify(ate36.pendentes)}.`,
+          JSON.stringify(ate36.pendentes) === JSON.stringify(["0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
+        `Detector (até 0036): deveria ser "automatica" com a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate36.situacao}" com ${JSON.stringify(ate36.pendentes)}.`,
       );
 
       // (c7) Parado na 0037 — quick 261211-guo: a 0038 (ADD VALUE `contratado`, CREATE TYPE `local_evento`, ADD
@@ -7864,8 +7870,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate37 = rodarDetector();
       afirmar(
         ate37.situacao === "automatica" &&
-          JSON.stringify(ate37.pendentes) === JSON.stringify(["0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql"]),
-        `Detector (até 0037): deveria ser "automatica" com a 0038_eventos-pela-ficha.sql e a 0039_baixa-de-eventos.sql, veio "${ate37.situacao}" com ${JSON.stringify(ate37.pendentes)}.`,
+          JSON.stringify(ate37.pendentes) === JSON.stringify(["0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
+        `Detector (até 0037): deveria ser "automatica" com a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate37.situacao}" com ${JSON.stringify(ate37.pendentes)}.`,
       );
 
       // (c8) Parado na 0038 — quick 261211-jgz: a 0039 (ADD COLUMN anuláveis, CREATE TABLE, CREATE INDEX, ADD/DROP
@@ -7875,18 +7881,29 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate38 = rodarDetector();
       afirmar(
         ate38.situacao === "automatica" &&
-          JSON.stringify(ate38.pendentes) === JSON.stringify(["0039_baixa-de-eventos.sql"]),
-        `Detector (até 0038): deveria ser "automatica" com só a 0039_baixa-de-eventos.sql, veio "${ate38.situacao}" com ${JSON.stringify(ate38.pendentes)}.`,
+          JSON.stringify(ate38.pendentes) === JSON.stringify(["0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
+        `Detector (até 0038): deveria ser "automatica" com a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate38.situacao}" com ${JSON.stringify(ate38.pendentes)}.`,
       );
 
-      // (d) Em dia.
+      // (c9) Parado na 0039 — a produção antes do push da quick 261213-2vu: a 0040 (CREATE TYPE, CREATE TABLE,
+      // ADD CONSTRAINT com `on delete set null`, CREATE INDEX — um único parcial —, gatilhos e grant) só
+      // acrescenta, e o pipeline a aplica sozinho depois do backup.
       await semearAte(39);
       const ate39 = rodarDetector();
       afirmar(
-        ate39.situacao === "nenhuma" && ate39.pendentes.length === 0,
-        `Detector (até 0039): deveria ser "nenhuma", veio "${ate39.situacao}" com ${JSON.stringify(ate39.pendentes)}.`,
+        ate39.situacao === "automatica" &&
+          JSON.stringify(ate39.pendentes) === JSON.stringify(["0040_portfolio.sql"]),
+        `Detector (até 0039): deveria ser "automatica" com só a 0040_portfolio.sql, veio "${ate39.situacao}" com ${JSON.stringify(ate39.pendentes)}.`,
       );
-      console.log("  provarDetectorDePendentesEmBancoProprio: 40 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032…0039 automática; 0032 → 0033…0039 automática; 0033 → 0034…0039 automática; 0034 → 0035…0039 automática; 0035 → 0036…0039 automática; 0036 → 0037…0039 automática; 0037 → 0038+0039 automática; 0038 → 0039 automática; 0039 → nenhuma, ok.");
+
+      // (d) Em dia.
+      await semearAte(40);
+      const ate40 = rodarDetector();
+      afirmar(
+        ate40.situacao === "nenhuma" && ate40.pendentes.length === 0,
+        `Detector (até 0040): deveria ser "nenhuma", veio "${ate40.situacao}" com ${JSON.stringify(ate40.pendentes)}.`,
+      );
+      console.log("  provarDetectorDePendentesEmBancoProprio: 41 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032…0040 automática; 0032 → 0033…0040 automática; 0033 → 0034…0040 automática; 0034 → 0035…0040 automática; 0035 → 0036…0040 automática; 0036 → 0037…0040 automática; 0037 → 0038…0040 automática; 0038 → 0039+0040 automática; 0039 → 0040 automática; 0040 → nenhuma, ok.");
     } finally {
       await cliente.end();
     }
@@ -8896,6 +8913,173 @@ async function conferirBaixaDeEventos(conexao) {
   console.log("  conferirBaixaDeEventos: colunas, tabela, categoria, baixa válida e uma vez só, checks, vínculo do Estoque, PK e revoke do vínculo das contas, ok.");
 }
 
+// Quick 261213-2vu (13/12/2026; migração 0040_portfolio): `portfolio_albuns` (o álbum de oficina, aula,
+// pinturas ou peças, com "Mostrar no site" nascendo FALSE) e `portfolio_fotos` (as fotos, com a data em que
+// foram tiradas), os checks de coerência do tipo, as únicas (turma, evento e a galeria fixa pelo índice
+// parcial), o `set null` do evento e da capa, os gatilhos e o delete da `amassa_app`. Tudo dentro de
+// `begin … rollback`.
+async function conferirPortfolio(conexao) {
+  console.log("  conferirPortfolio...");
+
+  const colunasDe = async (tabela) =>
+    (
+      await conexao.query(
+        `select column_name, is_nullable from information_schema.columns
+          where table_schema = 'public' and table_name = $1 order by ordinal_position`,
+        [tabela],
+      )
+    ).rows;
+  const doAlbum = await colunasDe("portfolio_albuns");
+  afirmar(
+    JSON.stringify(doAlbum.map((c) => c.column_name)) ===
+      JSON.stringify([
+        "id", "tipo", "titulo", "data", "evento_id", "turma_id", "no_site", "capa_foto_id", "criado_por",
+        "criado_em", "atualizado_em",
+      ]),
+    `Portfólio: colunas de portfolio_albuns inesperadas — veio ${doAlbum.map((c) => c.column_name).join(", ")}.`,
+  );
+  const dasFotos = await colunasDe("portfolio_fotos");
+  afirmar(
+    JSON.stringify(dasFotos.map((c) => c.column_name)) ===
+      JSON.stringify([
+        "id", "album_id", "arquivo", "bytes", "largura_px", "altura_px", "legenda", "data_da_foto", "anexado_por",
+        "criado_em", "atualizado_em",
+      ]),
+    `Portfólio: colunas de portfolio_fotos inesperadas — veio ${dasFotos.map((c) => c.column_name).join(", ")}.`,
+  );
+  const anulavel = (lista, nome) => lista.find((c) => c.column_name === nome).is_nullable === "YES";
+  afirmar(
+    !anulavel(doAlbum, "tipo") && !anulavel(doAlbum, "titulo") && !anulavel(doAlbum, "no_site") &&
+      anulavel(doAlbum, "data") && anulavel(doAlbum, "evento_id") && anulavel(doAlbum, "turma_id") &&
+      anulavel(doAlbum, "capa_foto_id") && !anulavel(dasFotos, "album_id") && !anulavel(dasFotos, "arquivo") &&
+      !anulavel(dasFotos, "data_da_foto") && anulavel(dasFotos, "legenda"),
+    "Portfólio: tipo, título, no_site, álbum da foto, arquivo e data da foto obrigatórios; o resto anulável.",
+  );
+
+  const { rows: privilegios } = await conexao.query(
+    `select has_table_privilege('amassa_app', 'portfolio_albuns', 'delete') as albuns,
+            has_table_privilege('amassa_app', 'portfolio_fotos', 'delete') as fotos`,
+  );
+  afirmar(
+    privilegios[0].albuns === true && privilegios[0].fotos === true,
+    "Portfólio: amassa_app deveria poder apagar álbum e foto.",
+  );
+
+  await conexao.query("begin");
+  try {
+    const { rows: usuarios } = await conexao.query(
+      `insert into usuarios (nome, email, senha_hash)
+       values ('[migracao] Gestora do portfólio', 'gestora-portfolio@exemplo.test', 'hash-fake-de-teste')
+       returning id`,
+    );
+    const usuarioId = usuarios[0].id;
+    const { rows: turmas } = await conexao.query(
+      `insert into turmas (nome, dia_semana, inicio, fim, vagas, mensalidade_centavos, dia_vencimento)
+       values ('[migracao] Turma do portfólio', 3, '19:00', '21:00', 8, 20000, 10) returning id`,
+    );
+    const turmaId = turmas[0].id;
+    const { rows: eventos } = await conexao.query(
+      `insert into eventos (tipo, data, inicio, fim, vagas, titulo, preco_centavos)
+       values ('avulsa', current_date, '14:00', '17:00', 10, '[migracao] Oficina do portfólio', 15000) returning id`,
+    );
+    const eventoId = eventos[0].id;
+
+    // Álbum sem `no_site` explícito nasce DESLIGADO — nada vai ao site por acidente.
+    const { rows: oficinas } = await conexao.query(
+      `insert into portfolio_albuns (tipo, titulo, data, evento_id, criado_por)
+       values ('oficina', '[migracao] Oficina', current_date, $1, $2) returning id, no_site, atualizado_em`,
+      [eventoId, usuarioId],
+    );
+    const oficinaId = oficinas[0].id;
+    afirmar(oficinas[0].no_site === false, "Portfólio: álbum novo deveria nascer com no_site = false.");
+    await conexao.query(
+      "insert into portfolio_albuns (tipo, titulo, turma_id) values ('aula', '[migracao] Aula', $1)",
+      [turmaId],
+    );
+    await conexao.query("insert into portfolio_albuns (tipo, titulo) values ('pinturas', 'Pinturas')");
+    // Duas oficinas sem evento convivem (a única do evento ignora nulos).
+    await conexao.query(
+      "insert into portfolio_albuns (tipo, titulo) values ('oficina', '[migracao] Sem evento 1'), ('oficina', '[migracao] Sem evento 2')",
+    );
+
+    const arquivoA = "0c0c0c0c-0000-4000-8000-00000000000a.jpg";
+    const arquivoB = "0c0c0c0c-0000-4000-8000-00000000000b.jpg";
+    const { rows: fotos } = await conexao.query(
+      `insert into portfolio_fotos (album_id, arquivo, bytes, data_da_foto, anexado_por, legenda)
+       values ($1, $2, 1000, current_date, $4, 'Mesa da oficina'), ($1, $3, 1000, current_date, $4, null)
+       returning id`,
+      [oficinaId, arquivoA, arquivoB, usuarioId],
+    );
+    await conexao.query("select pg_sleep(0.01)");
+    const { rows: tocado } = await conexao.query(
+      "update portfolio_albuns set capa_foto_id = $2, no_site = true where id = $1 returning atualizado_em",
+      [oficinaId, fotos[0].id],
+    );
+    afirmar(
+      new Date(tocado[0].atualizado_em).getTime() >= new Date(oficinas[0].atualizado_em).getTime(),
+      "Portfólio: o gatilho deveria tocar atualizado_em.",
+    );
+    await conexao.query("savepoint s");
+
+    const inserirFoto = (arquivo, extra = {}) =>
+      conexao.query(
+        `insert into portfolio_fotos (album_id, arquivo, bytes, data_da_foto, anexado_por, legenda)
+         values ($1, $2, 10, $3, $4, $5)`,
+        [oficinaId, arquivo, extra.data ?? "2026-12-01", usuarioId, extra.legenda ?? null],
+      );
+    const casos = [
+      ["aula sem turma", () => conexao.query("insert into portfolio_albuns (tipo, titulo) values ('aula', '[migracao] X')"), "23514", "portfolio_albuns_turma_so_na_aula"],
+      ["oficina com turma", () => conexao.query("insert into portfolio_albuns (tipo, titulo, turma_id) values ('oficina', '[migracao] X', $1)", [turmaId]), "23514", "portfolio_albuns_turma_so_na_aula"],
+      ["pinturas com evento", () => conexao.query("insert into portfolio_albuns (tipo, titulo, evento_id) values ('pinturas', '[migracao] X', $1)", [eventoId]), "23514", "portfolio_albuns_evento_so_na_oficina"],
+      ["pinturas com data", () => conexao.query("insert into portfolio_albuns (tipo, titulo, data) values ('pinturas', '[migracao] X', current_date)"), "23514", "portfolio_albuns_data_so_na_oficina"],
+      ["título só de espaços", () => conexao.query("insert into portfolio_albuns (tipo, titulo) values ('oficina', '   ')"), "23514", "portfolio_albuns_titulo_comprimento"],
+      ["segunda galeria de pinturas", () => conexao.query("insert into portfolio_albuns (tipo, titulo) values ('pinturas', 'Pinturas')"), "23505", "portfolio_albuns_galeria_fixa_uk"],
+      ["a mesma turma duas vezes", () => conexao.query("insert into portfolio_albuns (tipo, titulo, turma_id) values ('aula', '[migracao] X', $1)", [turmaId]), "23505", "portfolio_albuns_turma_uk"],
+      ["o mesmo evento duas vezes", () => conexao.query("insert into portfolio_albuns (tipo, titulo, evento_id) values ('oficina', '[migracao] X', $1)", [eventoId]), "23505", "portfolio_albuns_evento_uk"],
+      ["arquivo repetido", () => inserirFoto(arquivoA), "23505", "portfolio_fotos_arquivo_uk"],
+      ["arquivo com travessia", () => inserirFoto("../0c0c0c0c-0000-4000-8000-00000000000c.jpg"), "23514", "portfolio_fotos_arquivo_formato"],
+      ["arquivo com ponto trocado", () => inserirFoto("0c0c0c0c-0000-4000-8000-00000000000cxjpg"), "23514", "portfolio_fotos_arquivo_formato"],
+      ["legenda só de espaços", () => inserirFoto("0c0c0c0c-0000-4000-8000-00000000000d.jpg", { legenda: "   " }), "23514", "portfolio_fotos_legenda_comprimento"],
+      ["legenda longa", () => inserirFoto("0c0c0c0c-0000-4000-8000-00000000000e.jpg", { legenda: "x".repeat(301) }), "23514", "portfolio_fotos_legenda_comprimento"],
+      ["foto de 2019", () => inserirFoto("0c0c0c0c-0000-4000-8000-00000000000f.jpg", { data: "2019-12-31" }), "23514", "portfolio_fotos_data_minima"],
+      ["álbum que não existe", () => conexao.query("insert into portfolio_fotos (album_id, arquivo, bytes, data_da_foto, anexado_por) values ('00000000-0000-4000-8000-000000000000', '0c0c0c0c-0000-4000-8000-000000000010.jpg', 1, current_date, $1)", [usuarioId]), "23503", "portfolio_fotos_album_id_portfolio_albuns_id_fk"],
+      ["apagar álbum com foto", () => conexao.query("delete from portfolio_albuns where id = $1", [oficinaId]), "23503", "portfolio_fotos_album_id_portfolio_albuns_id_fk"],
+    ];
+    for (const [descricao, executar, codigo, restricao] of casos) {
+      const resultado = await erroDoBanco(executar);
+      await conexao.query("rollback to savepoint s");
+      afirmar(
+        resultado.codigo === codigo && resultado.restricao === restricao,
+        `Portfólio: ${descricao} deveria dar ${codigo} (${restricao}), veio ${resultado.codigo} (${resultado.restricao}).`,
+      );
+    }
+
+    // A foto da capa sai: a capa volta a nula (o padrão "a mais recente").
+    await conexao.query("delete from portfolio_fotos where id = $1", [fotos[0].id]);
+    const { rows: depoisDaCapa } = await conexao.query(
+      "select capa_foto_id from portfolio_albuns where id = $1",
+      [oficinaId],
+    );
+    afirmar(depoisDaCapa[0].capa_foto_id === null, "Portfólio: remover a foto da capa deveria anular capa_foto_id.");
+
+    // O evento sai da Agenda: o álbum fica, sem o evento.
+    await conexao.query("delete from eventos where id = $1", [eventoId]);
+    const { rows: depoisDoEvento } = await conexao.query(
+      "select evento_id from portfolio_albuns where id = $1",
+      [oficinaId],
+    );
+    afirmar(depoisDoEvento[0].evento_id === null, "Portfólio: apagar o evento deveria anular evento_id do álbum.");
+
+    // Remover o álbum de oficina como a aplicação faz: as fotos primeiro, depois o álbum.
+    await conexao.query("delete from portfolio_fotos where album_id = $1", [oficinaId]);
+    const { rowCount } = await conexao.query("delete from portfolio_albuns where id = $1", [oficinaId]);
+    afirmar(rowCount === 1, "Portfólio: apagar o álbum sem fotos deveria funcionar.");
+  } finally {
+    await conexao.query("rollback");
+  }
+  console.log("  conferirPortfolio: colunas, no_site falso, checks do tipo, únicas, galeria fixa, evento e capa em set null, gatilho e delete, ok.");
+}
+
 async function conferirBanco() {
   const cliente = new Client({ connectionString: process.env.DATABASE_URL_TESTE });
   await cliente.connect();
@@ -8927,6 +9111,7 @@ async function conferirBanco() {
     await conferirFichasEvento(cliente);
     await conferirEventosPelaFicha(cliente);
     await conferirBaixaDeEventos(cliente);
+    await conferirPortfolio(cliente);
     await conferirConcorrenciaDoEstoque();
     await conferirConcorrenciaDaProducao();
     provarCorridasDaAgenda();

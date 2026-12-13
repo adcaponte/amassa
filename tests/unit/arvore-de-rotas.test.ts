@@ -102,6 +102,20 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // `despesas_do_evento` e a categoria de chave `custos_evento`). O corpo é só `{ status }` (e um `motivo` fixo
   // no erro): nunca evento, valor, conta ou nome de banco.
   "app/api/health/baixa-eventos/route.ts",
+  // Decidida na quick 261213-2vu (13/12/2026): pública de propósito, no molde de `/api/health/baixa-eventos` —
+  // prova de fora que o app publicado enxerga a migração 0040 (`portfolio_albuns` e `portfolio_fotos`). O
+  // corpo é só `{ status }` (e um `motivo` fixo no erro): nunca álbum, foto, contagem ou nome de banco.
+  "app/api/health/portfolio/route.ts",
+  // Decidida na quick 261213-2vu (13/12/2026) — ALARGAR ESTA LISTA É PUBLICAR UMA ROTA: o byte PÚBLICO de uma
+  // foto do portfólio. Pública de propósito (D-09), e só serve foto de álbum com "Mostrar no site" ligado
+  // (`lerFotoPublica`: join com o álbum e `no_site = true` na mesma consulta); desligado ou inexistente, 404
+  // com a mesma frase. A gestão tem a sua, autenticada (`app/gestao/api/portfolio/fotos/[id]`).
+  "app/api/portfolio/fotos/[id]/route.ts",
+  // Decidida na quick 261213-2vu (13/12/2026) — ALARGAR ESTA LISTA É PUBLICAR UMA ROTA: as páginas do
+  // portfólio na prévia (D-08). Noindex pelo layout, sob o `Disallow: /previa` do robots, fora do sitemap; só
+  // mostram álbum ligado e com foto (D-11), lido pela segunda exceção nomeada da cerca do site
+  // (`lib/portfolio/publico/consultas.ts`). Mudam para a raiz junto com o site completo.
+  "app/previa/portfolio/oficinas/[id]/page.tsx",
   "app/api/auth/[...nextauth]/route.ts",
 ];
 
