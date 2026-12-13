@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contasQueVencem, DIAS_DE_HORIZONTE } from "../../lib/financeiro/vencimentos";
+import { contasQueVencem, DIAS_DE_HORIZONTE, situacaoDoVencimento } from "../../lib/financeiro/vencimentos";
 import type { ContaEmAberto } from "../../lib/financeiro/consultas";
 
 // Nomes inventados nos dados, nunca real (o repositório é público).
@@ -93,5 +93,22 @@ describe("contasQueVencem", () => {
     );
     expect(vencidas).toHaveLength(0);
     expect(aVencer).toHaveLength(0);
+  });
+});
+
+describe("situacaoDoVencimento — a etiqueta do cartão no Caixa", () => {
+  const hoje = "2026-12-28";
+  it("antes de hoje é vencida", () => {
+    expect(situacaoDoVencimento("2026-12-27", hoje)).toBe("vencida");
+  });
+  it("hoje e até 7 dias à frente (cruzando a virada do ano) é em breve", () => {
+    expect(situacaoDoVencimento("2026-12-28", hoje)).toBe("em_breve");
+    expect(situacaoDoVencimento("2027-01-04", hoje)).toBe("em_breve");
+  });
+  it("8 dias à frente não tem etiqueta", () => {
+    expect(situacaoDoVencimento("2027-01-05", hoje)).toBeNull();
+  });
+  it("data em formato inesperado não ganha etiqueta", () => {
+    expect(situacaoDoVencimento("28/12/2026", hoje)).toBeNull();
   });
 });

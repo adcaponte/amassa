@@ -400,6 +400,7 @@ export function rotuloVerLinhaDoExtrato(titulo: string): string {
 export const ROTULO_VOLTAR = "Voltar";
 export const ROTULO_FECHAR = "Fechar";
 export const ROTULO_TAG_VENCIDA = "vencida";
+export const ROTULO_TAG_EM_BREVE = "em breve";
 
 // "Recebi"/"Paguei" — o rótulo do botão no cartão de conta (protótipo `contaHTML`); distinto de
 // `ROTULO_JA_RECEBI`/`ROTULO_JA_PAGUEI` (minúsculo, usado na caixinha "já recebi/já paguei" do

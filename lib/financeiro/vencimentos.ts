@@ -70,3 +70,18 @@ export function contasQueVencem(
 
   return { vencidas, aVencer };
 }
+
+// A etiqueta do cartão de conta no Caixa (Theo, 13/12/2026): "vencida" (vermelha) quando o
+// vencimento é ANTES de hoje; "em breve" (amarela) quando vence hoje ou nos próximos
+// `DIAS_DE_HORIZONTE` dias — a mesma janela do bloco "O que vence" do Início; nada depois disso.
+export type SituacaoDoVencimento = "vencida" | "em_breve" | null;
+
+export function situacaoDoVencimento(vencimento: string, hoje: string): SituacaoDoVencimento {
+  if (!FORMATO_DATA_CIVIL.test(vencimento) || !FORMATO_DATA_CIVIL.test(hoje)) {
+    return null;
+  }
+  const dias = diferencaEmDias(vencimento, hoje);
+  if (dias < 0) return "vencida";
+  if (dias <= DIAS_DE_HORIZONTE) return "em_breve";
+  return null;
+}

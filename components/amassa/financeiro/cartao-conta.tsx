@@ -1,6 +1,7 @@
 import { formatarDataCurta, formatarReais } from "@/lib/financeiro/formato";
 import type { ContaEmAberto } from "@/lib/financeiro/consultas";
-import { rotuloBotaoBaixa, ROTULO_TAG_VENCIDA, ROTULO_VER, textoRotuloDaConta, textoVence } from "@/lib/financeiro/textos";
+import { situacaoDoVencimento } from "@/lib/financeiro/vencimentos";
+import { rotuloBotaoBaixa, ROTULO_TAG_EM_BREVE, ROTULO_TAG_VENCIDA, ROTULO_VER, textoRotuloDaConta, textoVence } from "@/lib/financeiro/textos";
 import { Button } from "@/components/ui/button";
 
 export type CartaoContaProps = {
@@ -17,7 +18,8 @@ export type CartaoContaProps = {
 // "Ver"/"Paguei"·"Recebi" com contorno (D-05 do UI-SPEC: o Caixa não está na lista de botões em
 // acento — cada tela tem só um, e aqui é a Venda/Despesa/Cadastros, nunca o Caixa).
 export function CartaoConta({ conta, hoje, aoVer, aoBaixar }: CartaoContaProps) {
-  const vencida = conta.vencimento < hoje;
+  // "vencida" (antes de hoje) ou "em breve" (hoje até 7 dias) — regra em lib/financeiro/vencimentos.ts.
+  const situacao = situacaoDoVencimento(conta.vencimento, hoje);
   const rotulo = textoRotuloDaConta(conta.rotulo, conta.numeroParcela, conta.deQuantas);
 
   return (
@@ -42,12 +44,20 @@ export function CartaoConta({ conta, hoje, aoVer, aoBaixar }: CartaoContaProps) 
         )}
         {conta.pessoa && <span>{conta.pessoa}</span>}
         <span>{textoVence(formatarDataCurta(conta.vencimento))}</span>
-        {vencida && (
+        {situacao === "vencida" && (
           <span
             data-testid="conta-vencida"
             className="bg-erro-fundo text-erro rounded px-1.5 py-0.5 font-semibold"
           >
             {ROTULO_TAG_VENCIDA}
+          </span>
+        )}
+        {situacao === "em_breve" && (
+          <span
+            data-testid="conta-em-breve"
+            className="bg-atencao-fundo text-atencao rounded px-1.5 py-0.5 font-semibold"
+          >
+            {ROTULO_TAG_EM_BREVE}
           </span>
         )}
       </div>
