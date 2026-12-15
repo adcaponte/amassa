@@ -890,3 +890,22 @@ jobs:
             exit 1
           fi
           echo "Todas as rotas de saúde da estrutura responderam 200."
+
+      # Quick 261215-0og (15/12/2026): a imagem é construída SEM banco, então a /indicacoes guardada no build é a
+      # versão "indisponível". A primeira visita depois do `up` recebe essa versão e dispara a revalidação; esta
+      # visita de aquecimento é essa primeira, para nenhum visitante de verdade ver o aviso. Só avisa, nunca bloqueia.
+      - name: Aquecer /indicacoes
+        env:
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+        run: |
+          BASE="${SITE_URL%/}"
+          [ -z "$BASE" ] && exit 0
+          for tentativa in 1 2 3 4 5 6; do
+            if curl -s "$BASE/indicacoes" | grep -q "data-testid=\"indicacoes-indisponivel\""; then
+              sleep 5
+            else
+              echo "/indicacoes aquecida (tentativa $tentativa)."
+              exit 0
+            fi
+          done
+          echo "::warning::/indicacoes ainda mostra o estado indisponível depois de 30 s — confira com curl $BASE/indicacoes."

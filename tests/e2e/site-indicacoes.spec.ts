@@ -345,6 +345,11 @@ test.describe("site indicacoes vazio", () => {
   test("@vazio-global /indicacoes sem nenhuma indicação mostra o estado vazio", async ({ page }) => {
     const resposta = await page.goto("/indicacoes");
     expect(resposta?.status()).toBe(200);
-    await expect(page.getByTestId("indicacoes-vazio")).toHaveText(CONTEUDO_SITE.indicacoes.vazio);
+    // No pipeline a imagem é construída SEM banco: a primeira versão é a "indisponível", até a revalidação (60 s
+    // contados do build) trocar pela de verdade. Recarrega até ela chegar (15/12/2026: o run 49542433908 caiu aqui).
+    await expect(async () => {
+      await page.reload();
+      await expect(page.getByTestId("indicacoes-vazio")).toHaveText(CONTEUDO_SITE.indicacoes.vazio, { timeout: 2_000 });
+    }).toPass({ timeout: 90_000, intervals: [1_000, 3_000, 5_000] });
   });
 });

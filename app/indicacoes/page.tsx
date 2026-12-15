@@ -13,7 +13,7 @@ import { urlDoSite } from "@/lib/site/url";
 // de VERDADE, indexável e no sitemap, mesmo com a raiz em construção — é o link da bio do Instagram (§1). Fora da
 // prévia, então nada de `noindex`.
 //
-// D-03 — isolamento do site: renderização estática, EXPLÍCITA, com ISR de 5 minutos; as ações da gestão revalidam
+// D-03 — isolamento do site: renderização estática, EXPLÍCITA, com ISR de 1 minuto (5 até 15/12/2026, ver abaixo); as ações da gestão revalidam
 // esta rota na hora (`revalidatePath(CAMINHO_DAS_INDICACOES)` em `lib/indicacoes/acoes.ts`). O banco só entra pela
 // terceira exceção nomeada da cerca (`lib/indicacoes/publico/consultas.ts`, só leitura de indicação visível); a
 // escrita do contador de cliques é OUTRO arquivo, que este grafo nunca alcança (tests/unit/site-isolamento.test.ts).
@@ -27,7 +27,11 @@ import { urlDoSite } from "@/lib/site/url";
 //
 // As duas linhas abaixo ficam LITERAIS aqui: o Next só lê a configuração de segmento declarada na própria página.
 export const dynamic = "force-static";
-export const revalidate = 300;
+// 15/12/2026: 60 s, não mais 300. A imagem é construída SEM banco, então a versão do build é a "indisponível" — e o
+// Next a trata como fresca durante todo o `revalidate` contado do BUILD. Com 300 s, o e2e do pipeline (que sobe a
+// imagem minutos depois) via "indisponível" no estado vazio e o primeiro visitante depois de uma publicação também.
+// Com 60 s a janela já passou quando o contêiner sobe; e o job `implantar` faz uma visita de aquecimento.
+export const revalidate = 60;
 
 const TITULO = `${CONTEUDO_SITE.indicacoes.titulo} · ${MARCA.nomeEmFrase}`;
 const DESCRICAO = CONTEUDO_SITE.indicacoes.descricao;
