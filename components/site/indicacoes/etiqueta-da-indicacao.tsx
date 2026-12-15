@@ -1,6 +1,9 @@
 "use client";
 
+import { useState } from "react";
+
 import { CONTEUDO_SITE } from "@/conteudo/site";
+import { urlDaFotoPublica } from "@/lib/indicacoes/publico/rotas";
 import { inicialDoNome, reconhecerLoja, relDoLink, type IndicacaoPublica } from "@/lib/indicacoes/publico/regras";
 
 // Uma ETIQUETA de `/indicacoes` (quick 261215-0og; briefing §2, D-07). Clicável inteira: o `<a>` (com o nome)
@@ -11,6 +14,10 @@ import { inicialDoNome, reconhecerLoja, relDoLink, type IndicacaoPublica } from 
 export function EtiquetaDaIndicacao({ indicacao }: { indicacao: IndicacaoPublica }) {
   const { indicacoes: textos } = CONTEUDO_SITE;
   const loja = reconhecerLoja(indicacao.url);
+  // A foto (D-06) mora por cima da inicial; se não carregar (escondida há pouco, arquivo sumido), sai e a inicial
+  // aparece — nunca o ícone de imagem quebrada.
+  const [fotoFalhou, setFotoFalhou] = useState(false);
+  const mostrarFoto = indicacao.fotoId !== null && !fotoFalhou;
 
   return (
     <li
@@ -25,6 +32,21 @@ export function EtiquetaDaIndicacao({ indicacao }: { indicacao: IndicacaoPublica
         className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-site-areia font-titulo-site text-[22px] font-semibold text-site-tinta"
       >
         {inicialDoNome(indicacao.titulo)}
+        {mostrarFoto && indicacao.fotoId ? (
+          // A foto já sai do servidor em 480 px quadrados; o otimizador do Next não acrescenta nada.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={urlDaFotoPublica(indicacao.fotoId)}
+            alt=""
+            width={64}
+            height={64}
+            loading="lazy"
+            decoding="async"
+            data-testid="indicacao-foto"
+            onError={() => setFotoFalhou(true)}
+            className="absolute inset-0 size-full object-cover"
+          />
+        ) : null}
       </span>
 
       <div className="min-w-0">

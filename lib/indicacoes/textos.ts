@@ -81,6 +81,9 @@ export const TOAST_APARECE = "Aparece no site.";
 export const TOAST_ESCONDIDA = "Escondida do site.";
 export const TOAST_REMOVIDA = "Indicação removida.";
 export const TOAST_DESFEITO = "Desfeito.";
+export const ROTULO_DESFAZER = "Desfazer";
+// Quanto o "Desfazer" fica na tela (D-08: 7 s; a remoção só vai ao servidor quando o aviso acaba).
+export const DURACAO_DO_DESFAZER = 7000;
 
 // A confirmação da remoção (protótipo).
 export function tituloRemover(titulo: string): string {
@@ -103,6 +106,12 @@ export const FRASE_CUPOM_INVALIDO =
 export const FRASE_ID_INVALIDO = "Não deu para identificar a indicação. Atualize a página e tente de novo.";
 export const FRASE_FOTO_INVALIDA = "Não deu para entender o que fazer com a foto. Atualize a página e tente de novo.";
 export const FRASE_ESCOLHA_A_FOTO = "Escolha a foto antes de gravar, ou deixe sem foto.";
+export const FRASE_FOTO_NAO_PROCESSOU =
+  "Não deu para preparar essa foto. Tente outra (JPEG, PNG, WebP ou HEIC) ou grave sem foto.";
+// As rotas da foto (a pública e a da gestão) — frases fixas, nunca o caminho nem o erro do sistema.
+export const FRASE_FOTO_NAO_ENCONTRADA = "Foto não encontrada.";
+export const FRASE_FOTO_NAO_ABRIU = "Não deu para abrir a foto agora. Tente de novo em instantes.";
+export const FRASE_SEM_SESSAO = "Entre na gestão para ver a foto.";
 export const FRASE_DIRECAO_INVALIDA = "Não deu para mover a indicação. Atualize a página e tente de novo.";
 export const FRASE_FORMULARIO_INVALIDO = "Não deu para ler o formulário. Atualize a página e tente de novo.";
 export const FRASE_NO_SITE_INVALIDO = "Não deu para ligar ou desligar. Atualize a página e tente de novo.";

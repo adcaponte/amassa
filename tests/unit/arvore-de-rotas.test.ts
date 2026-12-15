@@ -134,6 +134,11 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // de fora que o app publicado enxerga a migração 0041 (`indicacoes` e `indicacao_cliques`). O corpo é só
   // `{ status }` (e um `motivo` fixo no erro): nunca indicação, link, contagem ou nome de banco.
   "app/api/health/indicacoes/route.ts",
+  // Decidida na quick 261215-0og (15/12/2026) — ALARGAR ESTA LISTA É PUBLICAR UMA ROTA: o byte PÚBLICO da foto de
+  // uma indicação (D-06). Só serve foto de indicação com "Mostrar no site" ligado (`lerFotoPublicaDaIndicacao`:
+  // `mostrar_no_site = true` na mesma consulta); escondida ou inexistente, 404 com a mesma frase. A gestão tem a
+  // sua, autenticada (`app/gestao/api/indicacoes/fotos/[id]`).
+  "app/api/indicacoes/fotos/[id]/route.ts",
   "app/api/auth/[...nextauth]/route.ts",
 ];
 

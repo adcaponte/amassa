@@ -27,7 +27,9 @@ transação só, e grava só quando você manda.
 
 **O que FICA** (intacto): a **Abertura do Espaço** inteira (itens, tarefas, data da inauguração), o **Comparador de
 Compras** (categorias e cotações), as **categorias** do Financeiro, os **parâmetros** de precificação e a régua das
-Queimas, os **usuários e senhas**, o **histórico de backup** e o registro das migrações.
+Queimas, os **usuários e senhas**, o **histórico de backup** e o registro das migrações. E, desde 15/12/2026 (quick
+261215-0og), as **indicações** do site (os links, os cliques e as fotos delas — os arquivos em
+`fotos-orcamentos/indicacoes`, que os Passos B17 e B19 preservam).
 
 **O que ZERA:**
 
@@ -81,6 +83,9 @@ gh run watch
 prova da limpeza: no log dele aparece **`Limpeza geral provada: 46 tabelas, 10 casos.`**
 *(Desde 09/12/2026, quick 261209-fxm, a prova diz **47 tabelas** — `logins_avulsos` entrou em FICA: são os
 logins de sites que a casa guarda no Início, configuração e não dado de uso.)*
+*(Desde 15/12/2026, quick 261215-0og, a prova diz **58 tabelas** — `indicacoes` e `indicacao_cliques` entraram em
+FICA, configuração da casa. As tabelas que chegaram entre uma data e outra estão contadas, com data, no cabeçalho de
+`db/limpeza/limpeza-geral.sql`.)*
 
 **Se algum job ficar vermelho:** nada foi implantado. **Pare aqui**, sem ir ao servidor, e cole para o Code o nome do
 job e as últimas linhas do log.
@@ -257,14 +262,19 @@ docker compose exec postgres psql -U amassa_owner -d amassa -x -c "select (selec
 **`saldo_inicial_centavos = 0`** e `taxa_cartao_pontos_base` igual à de antes. Se algum outro número mudou: **pare**
 e chame.
 
-### Passo B17 — Apagar o conteúdo da pasta das fotos de orçamento (a pasta fica)
+### Passo B17 — Apagar o conteúdo da pasta das fotos de orçamento, MENOS as fotos das indicações (a pasta fica)
 
 ```bash
-sudo find /opt/amassa/dados/fotos-orcamentos -mindepth 1 -delete
+sudo find /opt/amassa/dados/fotos-orcamentos -mindepth 1 -maxdepth 1 ! -name indicacoes -exec rm -rf {} +
 ```
 
-**O que você deve ver:** nenhuma saída. Confira o caminho, letra por letra, antes de apertar Enter. O `-mindepth 1`
-apaga o que está **dentro** da pasta e deixa a pasta.
+**O que você deve ver:** nenhuma saída. Confira o caminho, letra por letra, antes de apertar Enter. O comando apaga
+tudo o que está **dentro** da pasta (as fotos dos orçamentos, a subpasta `combinacoes` e a `portfolio`), deixa a
+pasta, e **pula a subpasta `indicacoes`**: as indicações do site ficam (são configuração da casa), e as fotos delas
+ficam junto.
+
+*Até 15/12/2026 este passo dizia:* `sudo find /opt/amassa/dados/fotos-orcamentos -mindepth 1 -delete` — que
+apagaria também as fotos das indicações, cujas linhas ficam.
 
 ### Passo B18 — Apagar o conteúdo da pasta dos anexos dos fornecedores (a pasta fica)
 
@@ -274,13 +284,16 @@ sudo find /opt/amassa/dados/anexos-fornecedores -mindepth 1 -delete
 
 **O que você deve ver:** nenhuma saída.
 
-### Passo B19 — As duas pastas ficaram vazias
+### Passo B19 — As duas pastas ficaram vazias (fora as fotos das indicações)
 
 ```bash
-sudo find /opt/amassa/dados/fotos-orcamentos /opt/amassa/dados/anexos-fornecedores -mindepth 1 | wc -l
+sudo find /opt/amassa/dados/fotos-orcamentos /opt/amassa/dados/anexos-fornecedores -mindepth 1 -path /opt/amassa/dados/fotos-orcamentos/indicacoes -prune -o -print | wc -l
 ```
 
-**O que você deve ver:** **`0`**.
+**O que você deve ver:** **`0`**. A subpasta `fotos-orcamentos/indicacoes` (e o que há dentro dela) fica de fora da
+conta — ela continua lá de propósito.
+
+*Até 15/12/2026 este passo dizia:* `sudo find /opt/amassa/dados/fotos-orcamentos /opt/amassa/dados/anexos-fornecedores -mindepth 1 | wc -l`.
 
 ### Passo B20 — As duas pastas continuam com dono e permissão certos
 

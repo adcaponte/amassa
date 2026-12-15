@@ -47,7 +47,9 @@ RCLONE_REMOTE="${RCLONE_REMOTE:-}"
 # um volume nomeado do Docker (04.5-RESEARCH.md). RCLONE_REMOTE_FOTOS, quando vazio e
 # RCLONE_REMOTE existir, deriva uma pasta irmã na mesma conta do destino do dump — "%/" remove
 # uma barra final antes de concatenar, para não depender de o dono ter deixado (ou não) a barra
-# em RCLONE_REMOTE. ---
+# em RCLONE_REMOTE.
+# A pasta vai INTEIRA (cópia recursiva), com as subpastas `combinacoes/` (quick 261211-1tx), `portfolio/` (quick
+# 261213-2vu) e `indicacoes/` (quick 261215-0og, as fotos das indicações do site) — nenhuma precisa de linha aqui. ---
 BACKUP_FOTOS_DIR="${BACKUP_FOTOS_DIR:-$AMASSA_DIR/dados/fotos-orcamentos}"
 RCLONE_REMOTE_FOTOS="${RCLONE_REMOTE_FOTOS:-}"
 if [ -z "$RCLONE_REMOTE_FOTOS" ] && [ -n "$RCLONE_REMOTE" ]; then

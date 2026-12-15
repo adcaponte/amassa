@@ -5,3 +5,9 @@ import { rotaDeGestao } from "@/lib/rotas/gestao";
 export function hrefDasIndicacoesNaGestao(): string {
   return rotaDeGestao("/indicacoes");
 }
+
+// A gestão vê o byte de QUALQUER foto de indicação (escondida ou não) pela rota autenticada
+// (`app/gestao/api/indicacoes/fotos/[id]`).
+export function urlDaFotoNaGestao(fotoId: string): string {
+  return rotaDeGestao(`/api/indicacoes/fotos/${fotoId}`);
+}

@@ -26,6 +26,8 @@ POSTGRES_USER="${POSTGRES_USER:-amassa_owner}"
 # mesma derivação de RCLONE_REMOTE_FOTOS a partir de RCLONE_REMOTE quando não vier por conta
 # própria. Restaurar o banco NÃO exige as fotos — as duas coisas são independentes; é possível
 # (e às vezes correto) restaurar só o banco.
+# A pasta volta INTEIRA, com as subpastas `combinacoes/`, `portfolio/` e `indicacoes/` (quick 261215-0og, as fotos
+# das indicações do site) — como foi no backup.
 BACKUP_FOTOS_DIR="${BACKUP_FOTOS_DIR:-$AMASSA_DIR/dados/fotos-orcamentos}"
 RCLONE_REMOTE_FOTOS="${RCLONE_REMOTE_FOTOS:-}"
 if [ -z "$RCLONE_REMOTE_FOTOS" ] && [ -n "${RCLONE_REMOTE:-}" ]; then

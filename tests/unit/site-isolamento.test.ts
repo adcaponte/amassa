@@ -286,6 +286,22 @@ describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () =>
     expect(corpo).toContain("eq(portfolioAlbuns.noSite, true)");
   });
 
+  // Quick 261215-0og (D-06): a rota PÚBLICA da foto de uma indicação obedece à mesma cerca.
+  it("o grafo de app/api/indicacoes/fotos/[id]/route.ts não alcança sessão, e o banco só pela exceção nomeada", () => {
+    const violacoes = percorrerGrafoDeImports("app/api/indicacoes/fotos/[id]/route.ts");
+    expect(violacoes, violacoes.map(mensagemDaViolacao).join("\n")).toEqual([]);
+  });
+
+  // D-06: a leitura da foto pública filtra pelo "Mostrar no site" NA MESMA consulta do nome do arquivo.
+  it("lerFotoPublicaDaIndicacao filtra por mostrarNoSite na mesma consulta (foto de indicação escondida = não existe)", () => {
+    const conteudo = readFileSync(join(RAIZ, "lib/indicacoes/publico/consultas.ts"), "utf-8");
+    const inicio = conteudo.indexOf("export async function lerFotoPublicaDaIndicacao");
+    expect(inicio).toBeGreaterThan(-1);
+    const corpo = conteudo.slice(inicio, conteudo.indexOf("\n}\n", inicio));
+    expect(corpo).toContain("eq(indicacoes.mostrarNoSite, true)");
+    expect(corpo).toContain("eq(indicacoes.fotoCaminho, arquivo)");
+  });
+
   it("sanidade da segunda exceção: só com a da Agenda, o grafo da página de oficina acusa o Portfólio público", () => {
     const violacoes = percorrerGrafoDeImports("app/previa/portfolio/oficinas/[id]/page.tsx", [
       "lib/agenda/publico/consultas.ts",
