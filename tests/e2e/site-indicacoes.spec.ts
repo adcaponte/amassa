@@ -245,7 +245,8 @@ test.describe("site indicacoes", () => {
     const sufixo = sufixoUnico();
     const [id] = await semearEPublicar(browser, [
       {
-        titulo: `[e2e] Etiqueta com um nome bem comprido para quebrar a linha ${sufixo}`,
+        // Até 70 caracteres (o check do banco): longo o bastante para quebrar a linha a 320 px.
+        titulo: `[e2e] Nome comprido para quebrar linha ${sufixo}`.slice(0, 70),
         url: `https://www.amazon.com.br/e2e-${sufixo}`,
         tipo: tipoUnico(),
         cupom: "E2EMEDIDA",

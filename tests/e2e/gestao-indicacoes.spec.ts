@@ -221,7 +221,19 @@ test.describe("gestao indicacoes", () => {
         ]);
     expect(await ordemNaGestao()).toEqual([segunda, primeira]);
 
-    await linha(page, segunda).getByRole("button", { name: `Descer [e2e] Segunda ${sufixo}` }).click();
+    // A ordem é UMA para a lista inteira: na suíte paralela, outro teste pode criar indicações entre as duas
+    // (a nova entra no topo). Então "Descer" é clicado até a segunda passar a primeira — cada clique troca a
+    // segunda com a vizinha de baixo, seja ela qual for (achado da varredura de 15/12/2026).
+    const indiceDaSegunda = async () =>
+      page
+        .locator('[data-testid="indicacao-linha"]')
+        .evaluateAll((linhas, id) => linhas.findIndex((l) => l.getAttribute("data-indicacao-id") === id), segunda);
+    for (let clique = 0; clique < 15; clique++) {
+      if (JSON.stringify(await ordemNaGestao()) === JSON.stringify([primeira, segunda])) break;
+      const antes = await indiceDaSegunda();
+      await linha(page, segunda).getByRole("button", { name: `Descer [e2e] Segunda ${sufixo}` }).click();
+      await expect.poll(indiceDaSegunda).toBeGreaterThan(antes);
+    }
     await expect.poll(ordemNaGestao).toEqual([primeira, segunda]);
 
     const { contexto, visitante } = await abrirSiteComoVisitante(browser);
