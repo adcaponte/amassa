@@ -15,6 +15,9 @@ import { medirCaixa } from "./apoio/medir-caixa";
 // Tudo é lido das constantes (`MARCA`, `CONTEUDO_SITE`, `MENSAGENS_DO_WHATSAPP`, `rotuloTelefoneDoZap`):
 // repositório público, nenhum nome, número ou usuário escrito à mão. Nenhum caso depende de estado
 // do banco — a raiz não lê banco nenhum. Quando o site completo voltar para a raiz, este arquivo sai.
+//
+// Quick 261215-0og (15/12/2026, D-14): a raiz agora linka `/indicacoes` ("Nossas indicações"), pública e
+// indexável — caso (j) e a medida em (g). Continua sem link para `/previa` ou `/gestao`.
 test.describe("site em construcao", () => {
   test("(a) / responde 200 sem login e mostra a logo, com o nome da marca como texto alternativo", async ({
     page,
@@ -122,11 +125,13 @@ test.describe("site em construcao", () => {
     ).toBeLessThanOrEqual(clientWidth);
   });
 
-  test("(g) WhatsApp, Instagram e Privacidade medem ao menos 44px de altura", async ({ page }) => {
+  // Até 15/12/2026: "(g) WhatsApp, Instagram e Privacidade medem ao menos 44px de altura".
+  test("(g) WhatsApp, Nossas indicações, Instagram e Privacidade medem ao menos 44px de altura", async ({ page }) => {
     await page.goto("/");
 
     for (const [nome, rotulo] of [
       [CONTEUDO_SITE.emConstrucao.rotuloDoBotao, "botão do WhatsApp"],
+      [CONTEUDO_SITE.emConstrucao.rotuloDasIndicacoes, "link Nossas indicações"],
       [CONTEUDO_SITE.contato.instagramUsuario, "link do Instagram"],
       ["Privacidade", "link Privacidade"],
     ] as const) {
@@ -165,5 +170,32 @@ test.describe("site em construcao", () => {
     const respostaSitemap = await request.get("/sitemap.xml");
     expect(respostaSitemap.status()).toBe(200);
     expect(await respostaSitemap.text()).not.toContain("/previa");
+  });
+
+  test("(j) \"Nossas indicações\" leva a /indicacoes, ao lado do WhatsApp; a 320px os dois cabem sem rolagem lateral", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/");
+
+    const indicacoes = page.getByRole("link", { name: CONTEUDO_SITE.emConstrucao.rotuloDasIndicacoes });
+    await expect(indicacoes).toHaveAttribute("href", "/indicacoes");
+    const whatsapp = page.getByRole("link", { name: CONTEUDO_SITE.emConstrucao.rotuloDoBotao });
+    await expect(whatsapp).toBeVisible();
+    await expect(indicacoes).toBeVisible();
+
+    // Os dois moram na mesma faixa (a linha que quebra no celular estreito).
+    const faixaDoWhatsapp = whatsapp.locator("xpath=..");
+    await expect(faixaDoWhatsapp.getByTestId("site-em-construcao-indicacoes")).toHaveCount(1);
+
+    const [scrollWidth, clientWidth] = await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      document.documentElement.clientWidth,
+    ]);
+    expect(scrollWidth, `/ rola horizontalmente a 320px (${scrollWidth} > ${clientWidth})`).toBeLessThanOrEqual(clientWidth);
+
+    await indicacoes.click();
+    await expect(page).toHaveURL(/\/indicacoes$/);
+    await expect(page.getByTestId("site-indicacoes")).toBeVisible();
   });
 });

@@ -121,10 +121,12 @@ test.describe("polimento site — metadados", () => {
   // Quick 261123-w5l (23/11/2026): a terceira coluna é a imagem de compartilhamento de cada página — a
   // raiz em construção mostra a logo num quadro 1200×630 de fundo branco; `/previa` e `/privacidade`
   // continuam com o recorte da foto de abertura. `/previa` tem canonical e og:url PRÓPRIOS.
+  // Quick 261215-0og (15/12/2026, D-13): `/indicacoes`, com canonical próprio e o quadro da logo.
   for (const [caminho, sufixo, imagem] of [
     ["/", "/", "/site/logo-amuleto-og.png"],
     ["/privacidade", "/privacidade", "/site/abertura-og.jpg"],
     ["/previa", "/previa", "/site/abertura-og.jpg"],
+    ["/indicacoes", "/indicacoes", "/site/logo-amuleto-og.png"],
   ] as const) {
     test(`${caminho}: canonical e og:url apontam para a origem do sitemap + ${sufixo}; og:image 1200×630 é ${imagem}`, async ({
       page,
@@ -176,7 +178,9 @@ test.describe("polimento site — metadados", () => {
     await expect(page.locator('link[rel="preload"][href*="/site/decoracao/"]')).toHaveCount(0);
   });
 
-  test("/sitemap.xml lista a raiz e /privacidade, com lastmod, e não lista /previa", async ({ request }) => {
+  // Até 15/12/2026: "/sitemap.xml lista a raiz e /privacidade, com lastmod, e não lista /previa" (dois <lastmod>).
+  // A quick 261215-0og pôs `/indicacoes` no sitemap (pública e indexável).
+  test("/sitemap.xml lista a raiz, /privacidade e /indicacoes, com lastmod, e não lista /previa", async ({ request }) => {
     const origem = await origemDoSitemap(request);
     const resposta = await request.get("/sitemap.xml");
     expect(resposta.status()).toBe(200);
@@ -184,7 +188,8 @@ test.describe("polimento site — metadados", () => {
     const corpo = await resposta.text();
     expect(corpo).toContain(`<loc>${origem}/</loc>`);
     expect(corpo).toContain(`<loc>${origem}/privacidade</loc>`);
-    expect(corpo.match(/<lastmod>/g)).toHaveLength(2);
+    expect(corpo).toContain(`<loc>${origem}/indicacoes</loc>`);
+    expect(corpo.match(/<lastmod>/g)).toHaveLength(3);
     expect(corpo).not.toContain("gestao");
     expect(corpo).not.toContain("/previa");
   });
