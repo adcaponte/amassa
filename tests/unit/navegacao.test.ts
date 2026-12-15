@@ -105,8 +105,9 @@ describe("ITENS_NAVEGACAO_CELULAR (D-11/GES-12)", () => {
 
 describe("ITENS_NAVEGACAO_LATERAL (D-11)", () => {
   // Caso (b) do plano.
-  it("tem exatamente 10 itens, nesta ordem — Início mais todos os módulos, Cadastros (04.6), Lembretes (06.3, entre Estoque e Cadastros), Combinações (quick 261211-1tx, depois de Produção) e Portfólio (quick 261213-2vu, depois de Agenda)", () => {
-    expect(ITENS_NAVEGACAO_LATERAL).toHaveLength(10);
+  // Até 15/12/2026 eram 10 itens; a quick 261215-0og pôs Indicações depois de Portfólio.
+  it("tem exatamente 11 itens, nesta ordem — Início mais todos os módulos, Cadastros (04.6), Lembretes (06.3, entre Estoque e Cadastros), Combinações (quick 261211-1tx, depois de Produção), Portfólio (quick 261213-2vu, depois de Agenda) e Indicações (quick 261215-0og, depois de Portfólio)", () => {
+    expect(ITENS_NAVEGACAO_LATERAL).toHaveLength(11);
     expect(ITENS_NAVEGACAO_LATERAL.map((item) => item.rotulo)).toEqual([
       "Início",
       "Financeiro",
@@ -114,6 +115,7 @@ describe("ITENS_NAVEGACAO_LATERAL (D-11)", () => {
       "Combinações",
       "Agenda",
       "Portfólio",
+      "Indicações",
       "Queimas",
       "Estoque",
       "Lembretes",
@@ -206,8 +208,9 @@ describe("ChaveDeIcone — os dois mapas ICONES cobrem toda a união (D-11)", ()
     .filter(Boolean);
 
   // Quick 261213-2vu: dez chaves (entrou "portfolio"); até 13/12/2026 eram nove.
-  it("a união ChaveDeIcone tem exatamente as dez chaves esperadas", () => {
-    expect(chavesDaUniao).toHaveLength(10);
+  // Quick 261215-0og: onze chaves (entrou "indicacoes"); até 15/12/2026 eram dez.
+  it("a união ChaveDeIcone tem exatamente as onze chaves esperadas", () => {
+    expect(chavesDaUniao).toHaveLength(11);
     expect(chavesDaUniao.sort()).toEqual(
       [
         "agenda",
@@ -216,6 +219,7 @@ describe("ChaveDeIcone — os dois mapas ICONES cobrem toda a união (D-11)", ()
         "encomendas",
         "estoque",
         "financeiro",
+        "indicacoes",
         "inicio",
         "lembretes",
         "portfolio",

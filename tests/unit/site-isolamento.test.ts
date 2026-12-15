@@ -33,7 +33,16 @@ const ESPECIFICADORES_PROIBIDOS = [
 // pública do PORTFÓLIO (`/previa/portfolio` e a rota pública da foto), com as mesmas três regras da Agenda:
 // sem diretiva de Server Action, sem `next/headers`, sem sessão, e só campos públicos de álbum LIGADO no site.
 // Até essa data o teste abaixo afirmava "UM arquivo só".
-const EXCECOES_DE_BANCO = ["lib/agenda/publico/consultas.ts", "lib/portfolio/publico/consultas.ts"] as const;
+//
+// Quick 261215-0og (15/12/2026, D-04): a lista passou a ter TRÊS arquivos, nomeados — o terceiro é a leitura
+// pública das INDICAÇÕES (`/indicacoes` e a rota pública da foto), com as mesmas três regras: sem diretiva de
+// Server Action, sem `next/headers`, sem sessão, e só campos públicos de indicação com "Mostrar no site" ligado.
+// Até essa data o teste abaixo afirmava "DOIS arquivos".
+const EXCECOES_DE_BANCO = [
+  "lib/agenda/publico/consultas.ts",
+  "lib/portfolio/publico/consultas.ts",
+  "lib/indicacoes/publico/consultas.ts",
+] as const;
 const LIBERADOS_NA_EXCECAO = ["@/db", "drizzle-orm"] as const;
 
 function especificadorEhProibido(especificador: string): string | null {
@@ -214,6 +223,9 @@ const PAGINAS_DO_SITE = [
   "app/previa/portfolio/aulas/[id]/page.tsx",
   "app/previa/portfolio/pinturas/page.tsx",
   "app/previa/portfolio/pecas/page.tsx",
+  // Quick 261215-0og (15/12/2026): a página pública das indicações — no ar de verdade, indexável; o banco só pela
+  // terceira exceção nomeada (leitura de indicação visível).
+  "app/indicacoes/page.tsx",
 ] as const;
 
 describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () => {
@@ -239,8 +251,14 @@ describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () =>
   });
 
   // Até 13/12/2026 (quick 261213-2vu): "a exceção do banco é UM arquivo só, nomeado: lib/agenda/publico/consultas.ts".
-  it("as exceções do banco são DOIS arquivos, nomeados: a Agenda pública e o Portfólio público", () => {
-    expect([...EXCECOES_DE_BANCO]).toEqual(["lib/agenda/publico/consultas.ts", "lib/portfolio/publico/consultas.ts"]);
+  // Até 15/12/2026 (quick 261215-0og): "as exceções do banco são DOIS arquivos, nomeados: a Agenda pública e o
+  // Portfólio público".
+  it("as exceções do banco são TRÊS arquivos, nomeados: a Agenda, o Portfólio e as Indicações públicas", () => {
+    expect([...EXCECOES_DE_BANCO]).toEqual([
+      "lib/agenda/publico/consultas.ts",
+      "lib/portfolio/publico/consultas.ts",
+      "lib/indicacoes/publico/consultas.ts",
+    ]);
     expect([...LIBERADOS_NA_EXCECAO]).toEqual(["@/db", "drizzle-orm"]);
     expect(ESPECIFICADORES_PROIBIDOS).toContain("@/db");
   });
@@ -273,6 +291,16 @@ describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () =>
       "lib/agenda/publico/consultas.ts",
     ]);
     expect(violacoes.some((v) => v.cadeia.includes("lib/portfolio/publico/consultas.ts"))).toBe(true);
+  });
+
+  // Quick 261215-0og (D-04): sanidade da terceira exceção — só com a Agenda e o Portfólio, o grafo de /indicacoes
+  // acusa a leitura pública das indicações (a cerca de fato passa por ela).
+  it("sanidade da terceira exceção: sem ela, o grafo de app/indicacoes/page.tsx acusa as Indicações públicas", () => {
+    const violacoes = percorrerGrafoDeImports("app/indicacoes/page.tsx", [
+      "lib/agenda/publico/consultas.ts",
+      "lib/portfolio/publico/consultas.ts",
+    ]);
+    expect(violacoes.some((v) => v.cadeia.includes("lib/indicacoes/publico/consultas.ts"))).toBe(true);
   });
 
   it("falha simulada: o percorredor nomeia a CADEIA INTEIRA, não só o arquivo final", () => {
@@ -358,6 +386,38 @@ describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () =>
           ).toMatch(/^@\/lib\/portfolio\/publico\//);
         }
       }
+    }
+  });
+
+  // Quick 261215-0og (15/12/2026): mesmo molde para as Indicações — o site lê só pela pasta
+  // `lib/indicacoes/publico/` (as rotas públicas, a regra que o site usa e as leituras públicas); ações, consultas e
+  // textos da gestão ficam fora do alcance direto do site.
+  it("components/site/ só importa de @/lib/indicacoes/publico/", () => {
+    const arquivos = listarArquivosTs(join(RAIZ, "components/site"));
+    for (const arquivo of arquivos) {
+      for (const especificador of extrairEspecificadores(readFileSync(arquivo, "utf-8"))) {
+        if (especificador.startsWith("@/lib/indicacoes")) {
+          expect(
+            especificador,
+            `${caminhoRelativo(arquivo)} só pode importar de @/lib/indicacoes/publico/`,
+          ).toMatch(/^@\/lib\/indicacoes\/publico\//);
+        }
+      }
+    }
+  });
+
+  // Quick 261215-0og (briefing §2): só tokens do site em `components/site/` — nenhuma cor hex fora de comentário
+  // (o `app/globals.css` é o único lugar dos hex do site). Hoje nenhum arquivo tem; este teste segura daqui em diante.
+  it("nenhum arquivo de components/site/ tem cor hex fora de comentário", () => {
+    const COR_HEX = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/;
+    const arquivos = listarArquivosTs(join(RAIZ, "components/site"));
+    expect(arquivos.length).toBeGreaterThan(0);
+    for (const arquivo of arquivos) {
+      const linhasSemComentario = readFileSync(arquivo, "utf-8")
+        .split("\n")
+        .filter((linha) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(linha))
+        .join("\n");
+      expect(linhasSemComentario, `${caminhoRelativo(arquivo)} não deveria ter cor hex`).not.toMatch(COR_HEX);
     }
   });
 

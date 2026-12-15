@@ -274,6 +274,15 @@ describe("fotografia do histórico de db/migrations", () => {
       motivos: [],
     });
   });
+  // Quick 261215-0og: CREATE TABLE (duas — `indicacoes` e `indicacao_cliques`), ADD CONSTRAINT (a chave estrangeira
+  // com `ON DELETE cascade` — não um DROP … CASCADE —, a chave composta, os checks e a única da foto), CREATE INDEX,
+  // gatilho (drop if exists + create) e grant — nada apaga linha, coluna ou tabela.
+  it("a 0041_indicacoes.sql é automática", () => {
+    expect(classificarSql(readFileSync(join(pasta, "0041_indicacoes.sql"), "utf8"))).toEqual({
+      destrutiva: false,
+      motivos: [],
+    });
+  });
 
 });
 

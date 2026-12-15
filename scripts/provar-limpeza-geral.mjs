@@ -5,7 +5,8 @@
 // `provarRemocaoEmBancoProprio`), nem o de produção (recusa o nome `amassa`).
 //
 // O que ela prova, na ordem:
-//   - as 56 tabelas do schema public populadas (medido, não confiado; 54 até a quick 261213-2vu, que pôs
+//   - as 58 tabelas do schema public populadas (medido, não confiado; 56 até a quick 261215-0og, 15/12/2026,
+//     que pôs `indicacoes` e `indicacao_cliques` em FICA; 54 até a quick 261213-2vu, que pôs
 //     `portfolio_albuns` e `portfolio_fotos` em APAGA; 53 até a quick 261211-jgz, que pôs
 //     `despesas_do_evento` em APAGA; 50 até a quick 261211-fa2, que pôs
 //     `fichas_evento`, `ficha_evento_materiais` e `ficha_evento_custos` em APAGA; 48 até a quick 261211-1tx, que pôs
@@ -59,6 +60,8 @@ const FICA = [
   "usuarios", "execucoes_backup", "verificacao_infraestrutura",
   // Quick 261209-fxm (09/12/2026): os logins de sites que a casa guarda no Início — configuração, fica.
   "logins_avulsos",
+  // Quick 261215-0og (15/12/2026): as indicações do site e os cliques somados por dia — configuração da casa, fica.
+  "indicacoes", "indicacao_cliques",
 ];
 const SEQUENCIAS = ["documentos_numero_seq", "movimentacoes_estoque_numero_seq", "ordens_producao_numero_seq"];
 const TABELA_INTRUSA = "tabela_nao_classificada_da_prova";
@@ -231,7 +234,7 @@ async function categoria(cliente, nome) {
   return umId(cliente, "select id from categorias where nome = $1", [nome]);
 }
 
-// Pelo menos uma linha válida em cada uma das 56 tabelas, com os casos de borda: a cadeia queima →
+// Pelo menos uma linha válida em cada uma das 58 tabelas, com os casos de borda: a cadeia queima →
 // contagem → venda; uma correção entre duas vendas; um orçamento aprovado com linha, projeto, foto
 // e revisão, ligado a venda e a ordem; ordem com etapas e peças; turma, aluno, evento, inscrição,
 // mensalidade, uso livre com material e a movimentação ligada a ele; um estorno (o vínculo do livro
@@ -292,6 +295,13 @@ async function semear(cliente) {
     criado_por: usuarioId,
     atualizado_por: usuarioId,
   });
+  // Quick 261215-0og: uma indicação (nome genérico, domínio reservado) e um clique dela.
+  const indicacao = await inserir(cliente, "indicacoes", {
+    titulo: "Papel da prova",
+    url: "https://fornecedor.prova.example/papel",
+    tipo: "Aquarela",
+  });
+  await inserir(cliente, "indicacao_cliques", { indicacao_id: indicacao.id, dia: "2026-12-01", total: 3 });
 
   // ZERA e SEMENTE.
   await inserir(cliente, "configuracao_financeira", {
@@ -736,7 +746,7 @@ async function provar(url, bancoDaProva) {
       `A semeadura deixou tabela vazia (a prova não cobriria): ${vaziasNoInicio.join(", ")}`,
     );
     const totalDeTabelas = (await tabelasDoPublic(cliente)).length;
-    afirmar(totalDeTabelas === 56, `O schema public deveria ter 56 tabelas, tem ${totalDeTabelas}.`);
+    afirmar(totalDeTabelas === 58, `O schema public deveria ter 58 tabelas, tem ${totalDeTabelas}.`);
 
     // (a)
     let conteudo = await impressao(cliente);
@@ -767,7 +777,7 @@ async function provar(url, bancoDaProva) {
     afirmarIgual(conteudo, await impressao(cliente), "(c) recusa do --banco, o banco");
     caso("(c) --confirmar sem --banco e com --banco de outro banco recusa e não grava:");
 
-    // Agora sim, as 56 com linha.
+    // Agora sim, as 58 com linha.
     const vaziasAntes = await tabelasVazias(cliente);
     afirmar(vaziasAntes.length === 0, `Tabela vazia antes da limpeza: ${vaziasAntes.join(", ")}`);
 
@@ -884,6 +894,10 @@ async function provar(url, bancoDaProva) {
         "select (select no_site from portfolio_albuns limit 1), (select capa_foto_id from portfolio_albuns limit 1), " +
         "(select turma_id from portfolio_albuns limit 1), (select evento_id from portfolio_albuns limit 1), " +
         "(select data_da_foto from portfolio_fotos limit 1), (select legenda from portfolio_fotos limit 1)",
+      "/api/health/indicacoes":
+        "select (select mostrar_no_site from indicacoes limit 1), (select fixada from indicacoes limit 1), " +
+        "(select foto_caminho from indicacoes limit 1), (select ordem from indicacoes limit 1), " +
+        "(select dia from indicacao_cliques limit 1), (select total from indicacao_cliques limit 1)",
       "/api/health/eventos-ficha": "select id, copia_da_ficha, local, documento_id, tema from eventos limit 1",
       "/api/health/baixa-eventos":
         "select (select baixa_em from eventos limit 1), (select pessoas_vieram from eventos limit 1), " +
@@ -1033,7 +1047,7 @@ async function main() {
     }
   }
 
-  console.log(`Limpeza geral provada: 56 tabelas, ${casos} casos.`);
+  console.log(`Limpeza geral provada: 58 tabelas, ${casos} casos.`);
 }
 
 main().catch((erro) => {

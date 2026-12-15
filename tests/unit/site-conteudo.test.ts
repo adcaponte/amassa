@@ -76,11 +76,13 @@ describe("conteudo/site.ts — conteúdo do site público (D-15, D-17, D-18, D-2
   });
 
   // Até 23/11/2026 eram quatro. A quick 261123-w5l acrescentou a quinta, `emConstrucao`, a do botão
-  // da raiz em construção.
-  it("MENSAGENS_DO_WHATSAPP tem as cinco mensagens nomeadas", () => {
+  // da raiz em construção. Até 15/12/2026 eram cinco: a quick 261215-0og acrescentou a sexta, `indicacoes`, a do
+  // rodapé de `/indicacoes` (briefing §2, verbatim).
+  it("MENSAGENS_DO_WHATSAPP tem as seis mensagens nomeadas", () => {
     expect(Object.keys(MENSAGENS_DO_WHATSAPP).sort()).toEqual(
-      ["aulas", "emConstrucao", "orcamento", "site", "usoLivre"].sort(),
+      ["aulas", "emConstrucao", "indicacoes", "orcamento", "site", "usoLivre"].sort(),
     );
+    expect(MENSAGENS_DO_WHATSAPP.indicacoes).toBe("Oi! Vim pela página de indicações.");
     for (const mensagem of Object.values(MENSAGENS_DO_WHATSAPP)) {
       expect(mensagem.length).toBeGreaterThan(0);
     }
@@ -209,6 +211,18 @@ describe("conteudo/site.ts — os cinco casos do plano 04 (D-04.6-04)", () => {
         expect(slot.alt.length).toBeGreaterThan(0);
       }
     }
+  });
+
+  // Quick 261215-0og: os textos da página `/indicacoes` que vieram do briefing (§2), palavra por palavra.
+  it("o bloco indicacoes traz o título, a frase e o estado vazio do briefing", () => {
+    expect(CONTEUDO_SITE.indicacoes.titulo).toBe("Indicações");
+    expect(CONTEUDO_SITE.indicacoes.descricao).toBe(
+      "O que a gente usa e recomenda no ateliê: material de aquarela e cerâmica, café e fornecedores de confiança.",
+    );
+    expect(CONTEUDO_SITE.indicacoes.vazio).toBe("As indicações entram aqui em breve.");
+    expect(CONTEUDO_SITE.indicacoes.perguntaDoRodape).toBe("Quer indicar um fornecedor ou tirar uma dúvida?");
+    expect(CONTEUDO_SITE.indicacoes.copiado).toBe("copiado ✓");
+    expect(CONTEUDO_SITE.indicacoes.seloAfiliado).toBe("afiliado");
   });
 
   it("(e) nenhum trecho do arquivo menciona a plataforma interna (a palavra, não só o caminho)", () => {

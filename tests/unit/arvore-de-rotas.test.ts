@@ -125,6 +125,15 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   "app/previa/portfolio/aulas/[id]/page.tsx",
   "app/previa/portfolio/pinturas/page.tsx",
   "app/previa/portfolio/pecas/page.tsx",
+  // Decidida na quick 261215-0og (15/12/2026) — ALARGAR ESTA LISTA É PUBLICAR UMA ROTA: a página das INDICAÇÕES,
+  // pública e INDEXÁVEL de propósito (briefing §1: no ar de verdade, mesmo com a raiz em construção; é o link da
+  // bio do Instagram). Estática com ISR; o banco só pela terceira exceção nomeada da cerca do site
+  // (`lib/indicacoes/publico/consultas.ts`: só indicação com "Mostrar no site" ligado, só campos públicos).
+  "app/indicacoes/page.tsx",
+  // Decidida na quick 261215-0og (15/12/2026): pública de propósito, no molde de `/api/health/portfolio` — prova
+  // de fora que o app publicado enxerga a migração 0041 (`indicacoes` e `indicacao_cliques`). O corpo é só
+  // `{ status }` (e um `motivo` fixo no erro): nunca indicação, link, contagem ou nome de banco.
+  "app/api/health/indicacoes/route.ts",
   "app/api/auth/[...nextauth]/route.ts",
 ];
 

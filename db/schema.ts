@@ -10,6 +10,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   time,
@@ -3023,5 +3024,68 @@ export const portfolioFotos = pgTable(
       sql`${tabela.alturaPx} is null or ${tabela.alturaPx} > 0`,
     ),
     index("portfolio_fotos_album_idx").on(tabela.albumId, tabela.dataDaFoto, tabela.criadoEm),
+  ],
+);
+
+// Quick 261215-0og (migração 0041) — as INDICAÇÕES do site (`/indicacoes`): os links que a casa recomenda
+// (afiliados e fornecedores), cadastrados em `/gestao/indicacoes`. O `tipo` é TEXTO na própria indicação (D-01:
+// a lista do formulário é derivada — `lib/indicacoes/regras.ts`); `mostrar_no_site` nasce LIGADO (§5 do
+// briefing: o que se cadastra é para ir ao ar); a ordem é global (`ordem`, a lista da gestão é uma só, D-11).
+// A foto, quando há, mora em `fotos-orcamentos/indicacoes/` (`lib/indicacoes/caminho-fotos.ts`), nome uuid.jpg.
+// As duas tabelas FICAM na limpeza geral (configuração da casa, como `logins_avulsos`).
+export const indicacoes = pgTable(
+  "indicacoes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    titulo: text("titulo").notNull(),
+    nota: text("nota"),
+    url: text("url").notNull(),
+    tipo: text("tipo").notNull(),
+    cupom: text("cupom"),
+    fotoCaminho: text("foto_caminho"),
+    afiliado: boolean("afiliado").notNull().default(false),
+    fixada: boolean("fixada").notNull().default(false),
+    mostrarNoSite: boolean("mostrar_no_site").notNull().default(true),
+    ordem: integer("ordem").notNull().default(0),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    check("indicacoes_titulo_comprimento", sql`char_length(btrim(${tabela.titulo})) between 1 and 70`),
+    check(
+      "indicacoes_nota_comprimento",
+      sql`${tabela.nota} is null or char_length(btrim(${tabela.nota})) between 1 and 140`,
+    ),
+    check(
+      "indicacoes_url_https",
+      sql`${tabela.url} like 'https://%' and char_length(${tabela.url}) <= 2048`,
+    ),
+    check("indicacoes_tipo_comprimento", sql`char_length(btrim(${tabela.tipo})) between 1 and 30`),
+    check("indicacoes_cupom_formato", sql`${tabela.cupom} is null or ${tabela.cupom} ~ '^[A-Z0-9_-]{1,24}$'`),
+    check(
+      "indicacoes_foto_formato",
+      // A MESMA expressão de `portfolio_fotos_arquivo_formato` (barra dupla: no template do `sql` uma some).
+      sql`${tabela.fotoCaminho} is null or ${tabela.fotoCaminho} ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg$'`,
+    ),
+    unique("indicacoes_foto_caminho_uk").on(tabela.fotoCaminho),
+    index("indicacoes_site_ordem_idx").on(tabela.mostrarNoSite, tabela.ordem),
+  ],
+);
+
+// Os cliques de cada indicação, somados por DIA (D-05): nada de quem clicou — sem cookie, IP ou navegador.
+// `dia` pela função `hoje_brasilia()` (0002), nunca pelo relógio do app. `on delete cascade`: remover a
+// indicação leva o histórico (o §5 diz isso na confirmação). Teto de 10.000 por dia (`CLIQUES_POR_DIA_NO_MAXIMO`).
+export const indicacaoCliques = pgTable(
+  "indicacao_cliques",
+  {
+    indicacaoId: uuid("indicacao_id")
+      .notNull()
+      .references(() => indicacoes.id, { onDelete: "cascade" }),
+    dia: date("dia", { mode: "string" }).notNull().default(sql`hoje_brasilia()`),
+    total: integer("total").notNull().default(1),
+  },
+  (tabela) => [
+    primaryKey({ name: "indicacao_cliques_pk", columns: [tabela.indicacaoId, tabela.dia] }),
+    check("indicacao_cliques_total_faixa", sql`${tabela.total} between 1 and 10000`),
   ],
 );

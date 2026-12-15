@@ -189,19 +189,46 @@ export const CONTEUDO_SITE = {
       contador: (atual: number, total: number) => `${atual} de ${total}`,
     },
   },
+
+  // Quick 261215-0og (15/12/2026): a página pública `/indicacoes` — os links que a casa recomenda (afiliados e
+  // fornecedores), no ar de verdade e indexável mesmo com a raiz em construção. Textos do briefing
+  // (`Claude outputs/indicacoes/BRIEFING.md` §2) e do protótipo, palavra por palavra: `titulo`, `descricao`,
+  // `filtroRotulo`, `todos`, `maisUsados`, `seloAfiliado`, `copiar`, `copiado`, `rotuloCopiarCupom`, `vazio`,
+  // `perguntaDoRodape` e `rotuloDoWhatsapp`. Escritos por quem implementou, para o Theo revisar: `naoCopiou`,
+  // `indisponivel` e `rotuloDaLogo`.
+  indicacoes: {
+    titulo: "Indicações",
+    descricao:
+      "O que a gente usa e recomenda no ateliê: material de aquarela e cerâmica, café e fornecedores de confiança.",
+    filtroRotulo: "Filtrar por tipo",
+    todos: "Todos",
+    maisUsados: "Mais usados",
+    seloAfiliado: "afiliado",
+    copiar: "copiar",
+    copiado: "copiado ✓",
+    naoCopiou: "não deu para copiar",
+    rotuloCopiarCupom: (cupom: string) => `Copiar o cupom ${cupom}`,
+    vazio: "As indicações entram aqui em breve.",
+    indisponivel: "Não deu para carregar as indicações agora. Atualize a página em alguns instantes.",
+    perguntaDoRodape: "Quer indicar um fornecedor ou tirar uma dúvida?",
+    rotuloDoWhatsapp: "Falar no WhatsApp",
+    rotuloDaLogo: `${MARCA.nomeEmFrase}, página inicial`,
+  },
 } as const;
 
 export type ConteudoDoSite = typeof CONTEUDO_SITE;
 
 // D-17: as mensagens de WhatsApp por contexto, verbatim do protótipo. Cada botão do
 // site recebe uma destas chaves — nunca uma string solta montada no componente. Até 23/11/2026
-// eram quatro; a quick 261123-w5l acrescentou `emConstrucao`, a do botão da tela em construção.
+// eram quatro; a quick 261123-w5l acrescentou `emConstrucao`, a do botão da tela em construção. Até
+// 15/12/2026 eram cinco; a quick 261215-0og acrescentou `indicacoes`, a do rodapé de `/indicacoes` (briefing §2).
 export const MENSAGENS_DO_WHATSAPP = {
   emConstrucao: "Oi! Vim pelo site e quero saber das aulas.",
   orcamento: "Oi! Quero pedir um orçamento de peças.",
   site: "Oi! Vim pelo site do ateliê.",
   aulas: "Oi! Quero saber das próximas aulas e oficinas.",
   usoLivre: "Oi! Quero saber a disponibilidade do uso livre.",
+  indicacoes: "Oi! Vim pela página de indicações.",
 } as const;
 
 export type ChaveDeMensagemDoWhatsapp = keyof typeof MENSAGENS_DO_WHATSAPP;

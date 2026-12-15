@@ -9,6 +9,7 @@ import {
   Flame,
   Images,
   Home,
+  Link2,
   ListTodo,
   Package,
   SlidersHorizontal,
@@ -33,6 +34,8 @@ const ICONES: Record<ChaveDeIcone, LucideIcon> = {
   combinacoes: Palette,
   // Quick 261213-2vu: o Portfólio (no mapa da barra de baixo só pela completude do `Record` — o item não entra lá).
   portfolio: Images,
+  // Quick 261215-0og: as Indicações (idem — só na lateral e no índice, nunca na barra de baixo).
+  indicacoes: Link2,
   lembretes: ListTodo,
   cadastros: SlidersHorizontal,
 };

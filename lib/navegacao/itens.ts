@@ -30,6 +30,7 @@ export type ChaveDeIcone =
   | "estoque"
   | "combinacoes"
   | "portfolio"
+  | "indicacoes"
   | "lembretes"
   | "cadastros";
 
@@ -54,7 +55,7 @@ export const ITENS_NAVEGACAO_CELULAR: readonly ItemDeNavegacao[] = [
   { href: "/gestao/agenda", rotulo: "Agenda", icone: "agenda" },
 ];
 
-// Barra lateral do desktop — EXATAMENTE 10 itens desde a quick 261213-2vu (eram 9; D-11): Início mais TODOS os módulos, na ordem
+// Barra lateral do desktop — EXATAMENTE 11 itens desde a quick 261215-0og (10 desde a quick 261213-2vu, eram 9; D-11): Início mais TODOS os módulos, na ordem
 // do protótipo. Cadastros entrou na lateral pela primeira vez na Fase 04.6. Fase 06.3 (D-01/UI-D1):
 // Lembretes entra entre Estoque e Cadastros — e, por derivação desta lista, nas pílulas de atalho e
 // no índice "Tudo da plataforma" do Início. NUNCA na barra de baixo (a regra permanente da D-11).
@@ -63,6 +64,8 @@ export const ITENS_NAVEGACAO_CELULAR: readonly ItemDeNavegacao[] = [
 // do cabeçalho da Produção.
 // Quick 261213-2vu (13/12/2026): Portfólio entra logo depois de Agenda — as fotos das oficinas, das aulas, das
 // pinturas e das peças para o site. No celular, pelo Início; NUNCA na barra de baixo (a regra permanente D-11).
+// Quick 261215-0og (15/12/2026): Indicações entra logo depois de Portfólio — os links que a casa recomenda na página
+// pública `/indicacoes`. São 11 itens desde então. No celular, pelo Início; NUNCA na barra de baixo (D-11).
 export const ITENS_NAVEGACAO_LATERAL: readonly ItemDeNavegacao[] = [
   { href: "/gestao", rotulo: "Início", icone: "inicio" },
   { href: "/gestao/financeiro", rotulo: "Financeiro", icone: "financeiro" },
@@ -70,6 +73,7 @@ export const ITENS_NAVEGACAO_LATERAL: readonly ItemDeNavegacao[] = [
   { href: "/gestao/combinacoes", rotulo: "Combinações", icone: "combinacoes" },
   { href: "/gestao/agenda", rotulo: "Agenda", icone: "agenda" },
   { href: "/gestao/portfolio", rotulo: "Portfólio", icone: "portfolio" },
+  { href: "/gestao/indicacoes", rotulo: "Indicações", icone: "indicacoes" },
   { href: "/gestao/queimas", rotulo: "Queimas", icone: "queimas" },
   { href: "/gestao/estoque", rotulo: "Estoque", icone: "estoque" },
   { href: "/gestao/lembretes", rotulo: "Lembretes", icone: "lembretes" },

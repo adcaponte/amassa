@@ -146,6 +146,11 @@ const TABELAS_ESPERADAS = [
   // `amassa_app` mantém o delete (remover foto e álbum de oficina) — `conferirPortfolio` prova.
   "portfolio_albuns",
   "portfolio_fotos",
+  // Quick 261215-0og (15/12/2026; migração 0041_indicacoes). Permanentes; não entram em
+  // TABELAS_DA_REMOCAO_ABERTURA. As indicações do site (os links que a casa recomenda) e os cliques somados por
+  // dia; FICAM na limpeza geral (configuração da casa, como `logins_avulsos`) — `conferirIndicacoes` prova.
+  "indicacoes",
+  "indicacao_cliques",
 ];
 
 // A MESMA lista de tabelas acima, numa constante própria para a verificação da remoção
@@ -7742,14 +7747,15 @@ async function provarRenomeacaoDoLoginEmBancoProprio() {
 // `scripts/migracoes-pendentes.mjs` contra o banco de PRODUÇÃO para saber o que está pendente e se algo apaga
 // dado. Esta prova roda a MESMA CLI, como processo filho, contra um banco próprio com a tabela de controle
 // do Drizzle semeada à mão (a DDL do migrador: `id serial`, `hash text not null`, `created_at bigint`):
-// (a) sem o schema `drizzle`, todas as pendentes (41 desde a 0040), destrutiva, e o schema continua sem
-// existir — a CLI só LÊ; (b) parado na 0023 → destrutiva por causa da 0024 e da 0025; (c) parado na 0031 →
-// da 0032 em diante, automáticas; (c2) parado na 0032 → da 0033 (quick 261211-0fm) em diante, automáticas;
+// (a) sem o schema `drizzle`, todas as pendentes (42 desde a 0041; eram 41 com a 0040), destrutiva, e o schema
+// continua sem existir — a CLI só LÊ; (b) parado na 0023 → destrutiva por causa da 0024 e da 0025; (c) parado na
+// 0031 → da 0032 em diante, automáticas; (c2) parado na 0032 → da 0033 (quick 261211-0fm) em diante, automáticas;
 // (c3) parado na 0033 → da 0034 (quick 261211-0zn) em diante, automáticas; (c4) parado na 0034 → da 0035
-// (quick 261211-1tx) em diante, automáticas; (c5) parado na 0035 → da 0036 à 0040; (c6) parado na 0036 → da
-// 0037 (quick 261211-fa2) à 0040, automáticas; (c7) parado na 0037 → da 0038 (quick 261211-guo) à 0040,
-// automáticas; (c8) parado na 0038 → a 0039 (quick 261211-jgz) e a 0040, automáticas; (c9) parado na 0039 → só
-// a 0040 (quick 261213-2vu), automática; (d) parado na 0040 → nenhuma.
+// (quick 261211-1tx) em diante, automáticas; (c5) parado na 0035 → da 0036 à 0041; (c6) parado na 0036 → da
+// 0037 (quick 261211-fa2) à 0041, automáticas; (c7) parado na 0037 → da 0038 (quick 261211-guo) à 0041,
+// automáticas; (c8) parado na 0038 → da 0039 (quick 261211-jgz) à 0041, automáticas; (c9) parado na 0039 → a
+// 0040 (quick 261213-2vu) e a 0041, automáticas; (c10) parado na 0040 → só a 0041 (quick 261215-0og),
+// automática; (d) parado na 0041 → nenhuma. Até 15/12/2026 o (d) era "parado na 0040".
 // O banco inteiro é apagado no fim.
 async function provarDetectorDePendentesEmBancoProprio() {
   const banco = await criarBancoProprio("pendentes");
@@ -7806,8 +7812,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate31.situacao === "automatica" &&
           JSON.stringify(ate31.pendentes) ===
-            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
-        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
+            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql"]),
+        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql e a 0041_indicacoes.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
       );
 
       // (c2) Parado na 0032 — quick 261211-0fm: a 0033 (ADD VALUE, ADD COLUMN, ADD CONSTRAINT; o CREATE
@@ -7817,8 +7823,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate32.situacao === "automatica" &&
           JSON.stringify(ate32.pendentes) ===
-            JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
-        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
+            JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql"]),
+        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql e a 0041_indicacoes.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
       );
 
       // (c3) Parado na 0033 — quick 261211-0zn: a 0034 (CREATE TABLE, ADD CONSTRAINT, CREATE INDEX,
@@ -7828,8 +7834,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate33.situacao === "automatica" &&
           JSON.stringify(ate33.pendentes) ===
-            JSON.stringify(["0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
-        `Detector (até 0033): deveria ser "automatica" com a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
+            JSON.stringify(["0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql"]),
+        `Detector (até 0033): deveria ser "automatica" com a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql e a 0041_indicacoes.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
       );
 
       // (c4) Parado na 0034 — quick 261211-1tx: a 0035 (CREATE TABLE, ADD CONSTRAINT com `on delete set
@@ -7838,8 +7844,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate34 = rodarDetector();
       afirmar(
         ate34.situacao === "automatica" &&
-          JSON.stringify(ate34.pendentes) === JSON.stringify(["0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
-        `Detector (até 0034): deveria ser "automatica" com a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
+          JSON.stringify(ate34.pendentes) === JSON.stringify(["0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql"]),
+        `Detector (até 0034): deveria ser "automatica" com a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql e a 0041_indicacoes.sql, veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
       );
 
       // (c5) Parado na 0035 — quick 261211-cj7: a 0036 (DROP/ADD CONSTRAINT do check, UPDATE que preenche
@@ -7848,8 +7854,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate35 = rodarDetector();
       afirmar(
         ate35.situacao === "automatica" &&
-          JSON.stringify(ate35.pendentes) === JSON.stringify(["0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
-        `Detector (até 0035): deveria ser "automatica" com a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate35.situacao}" com ${JSON.stringify(ate35.pendentes)}.`,
+          JSON.stringify(ate35.pendentes) === JSON.stringify(["0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql"]),
+        `Detector (até 0035): deveria ser "automatica" com a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql e a 0041_indicacoes.sql, veio "${ate35.situacao}" com ${JSON.stringify(ate35.pendentes)}.`,
       );
 
       // (c6) Parado na 0036 — quick 261211-fa2: a 0037 (CREATE TYPE, CREATE TABLE, ADD CONSTRAINT com `ON DELETE
@@ -7859,8 +7865,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate36 = rodarDetector();
       afirmar(
         ate36.situacao === "automatica" &&
-          JSON.stringify(ate36.pendentes) === JSON.stringify(["0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
-        `Detector (até 0036): deveria ser "automatica" com a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate36.situacao}" com ${JSON.stringify(ate36.pendentes)}.`,
+          JSON.stringify(ate36.pendentes) === JSON.stringify(["0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql"]),
+        `Detector (até 0036): deveria ser "automatica" com a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql e a 0041_indicacoes.sql, veio "${ate36.situacao}" com ${JSON.stringify(ate36.pendentes)}.`,
       );
 
       // (c7) Parado na 0037 — quick 261211-guo: a 0038 (ADD VALUE `contratado`, CREATE TYPE `local_evento`, ADD
@@ -7870,8 +7876,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate37 = rodarDetector();
       afirmar(
         ate37.situacao === "automatica" &&
-          JSON.stringify(ate37.pendentes) === JSON.stringify(["0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
-        `Detector (até 0037): deveria ser "automatica" com a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate37.situacao}" com ${JSON.stringify(ate37.pendentes)}.`,
+          JSON.stringify(ate37.pendentes) === JSON.stringify(["0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql"]),
+        `Detector (até 0037): deveria ser "automatica" com a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql e a 0041_indicacoes.sql, veio "${ate37.situacao}" com ${JSON.stringify(ate37.pendentes)}.`,
       );
 
       // (c8) Parado na 0038 — quick 261211-jgz: a 0039 (ADD COLUMN anuláveis, CREATE TABLE, CREATE INDEX, ADD/DROP
@@ -7881,29 +7887,40 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate38 = rodarDetector();
       afirmar(
         ate38.situacao === "automatica" &&
-          JSON.stringify(ate38.pendentes) === JSON.stringify(["0039_baixa-de-eventos.sql", "0040_portfolio.sql"]),
-        `Detector (até 0038): deveria ser "automatica" com a 0039_baixa-de-eventos.sql e a 0040_portfolio.sql, veio "${ate38.situacao}" com ${JSON.stringify(ate38.pendentes)}.`,
+          JSON.stringify(ate38.pendentes) === JSON.stringify(["0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql"]),
+        `Detector (até 0038): deveria ser "automatica" com a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql e a 0041_indicacoes.sql, veio "${ate38.situacao}" com ${JSON.stringify(ate38.pendentes)}.`,
       );
 
-      // (c9) Parado na 0039 — a produção antes do push da quick 261213-2vu: a 0040 (CREATE TYPE, CREATE TABLE,
+      // (c9) Parado na 0039 — a produção antes do push da quick 261213-2vu (até 15/12/2026 só a 0040 pendia): a 0040 (CREATE TYPE, CREATE TABLE,
       // ADD CONSTRAINT com `on delete set null`, CREATE INDEX — um único parcial —, gatilhos e grant) só
       // acrescenta, e o pipeline a aplica sozinho depois do backup.
       await semearAte(39);
       const ate39 = rodarDetector();
       afirmar(
         ate39.situacao === "automatica" &&
-          JSON.stringify(ate39.pendentes) === JSON.stringify(["0040_portfolio.sql"]),
-        `Detector (até 0039): deveria ser "automatica" com só a 0040_portfolio.sql, veio "${ate39.situacao}" com ${JSON.stringify(ate39.pendentes)}.`,
+          JSON.stringify(ate39.pendentes) === JSON.stringify(["0040_portfolio.sql", "0041_indicacoes.sql"]),
+        `Detector (até 0039): deveria ser "automatica" com a 0040_portfolio.sql e a 0041_indicacoes.sql, veio "${ate39.situacao}" com ${JSON.stringify(ate39.pendentes)}.`,
       );
 
-      // (d) Em dia.
+      // (c10) Parado na 0040 — a produção antes do push da quick 261215-0og: a 0041 (CREATE TABLE, ADD CONSTRAINT
+      // com `on delete cascade` de chave estrangeira — não um DROP … CASCADE —, a chave composta, CREATE INDEX,
+      // gatilho e grant) só acrescenta, e o pipeline a aplica sozinho depois do backup.
       await semearAte(40);
       const ate40 = rodarDetector();
       afirmar(
-        ate40.situacao === "nenhuma" && ate40.pendentes.length === 0,
-        `Detector (até 0040): deveria ser "nenhuma", veio "${ate40.situacao}" com ${JSON.stringify(ate40.pendentes)}.`,
+        ate40.situacao === "automatica" &&
+          JSON.stringify(ate40.pendentes) === JSON.stringify(["0041_indicacoes.sql"]),
+        `Detector (até 0040): deveria ser "automatica" com só a 0041_indicacoes.sql, veio "${ate40.situacao}" com ${JSON.stringify(ate40.pendentes)}.`,
       );
-      console.log("  provarDetectorDePendentesEmBancoProprio: 41 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032…0040 automática; 0032 → 0033…0040 automática; 0033 → 0034…0040 automática; 0034 → 0035…0040 automática; 0035 → 0036…0040 automática; 0036 → 0037…0040 automática; 0037 → 0038…0040 automática; 0038 → 0039+0040 automática; 0039 → 0040 automática; 0040 → nenhuma, ok.");
+
+      // (d) Em dia. Até 15/12/2026 (quick 261215-0og) era "parado na 0040".
+      await semearAte(41);
+      const ate41 = rodarDetector();
+      afirmar(
+        ate41.situacao === "nenhuma" && ate41.pendentes.length === 0,
+        `Detector (até 0041): deveria ser "nenhuma", veio "${ate41.situacao}" com ${JSON.stringify(ate41.pendentes)}.`,
+      );
+      console.log("  provarDetectorDePendentesEmBancoProprio: 42 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032…0041 automática; 0032 → 0033…0041 automática; 0033 → 0034…0041 automática; 0034 → 0035…0041 automática; 0035 → 0036…0041 automática; 0036 → 0037…0041 automática; 0037 → 0038…0041 automática; 0038 → 0039…0041 automática; 0039 → 0040+0041 automática; 0040 → 0041 automática; 0041 → nenhuma, ok.");
     } finally {
       await cliente.end();
     }
@@ -9080,6 +9097,175 @@ async function conferirPortfolio(conexao) {
   console.log("  conferirPortfolio: colunas, no_site falso, checks do tipo, únicas, galeria fixa, evento e capa em set null, gatilho e delete, ok.");
 }
 
+// Quick 261215-0og (15/12/2026; migração 0041_indicacoes): `indicacoes` (os links do site, com "Mostrar no site"
+// nascendo TRUE, afiliado e fixada FALSE) e `indicacao_cliques` (a soma por indicação e dia, chave composta, `dia`
+// por `hoje_brasilia()`, teto de 10.000), os checks de formato, a única da foto, o upsert do contador (D-05), o
+// cascade da remoção, o gatilho e o delete da `amassa_app`. Tudo dentro de `begin … rollback`.
+async function conferirIndicacoes(conexao) {
+  console.log("  conferirIndicacoes...");
+
+  const colunasDe = async (tabela) =>
+    (
+      await conexao.query(
+        `select column_name, is_nullable from information_schema.columns
+          where table_schema = 'public' and table_name = $1 order by ordinal_position`,
+        [tabela],
+      )
+    ).rows;
+  const daIndicacao = await colunasDe("indicacoes");
+  afirmar(
+    JSON.stringify(daIndicacao.map((c) => c.column_name)) ===
+      JSON.stringify([
+        "id", "titulo", "nota", "url", "tipo", "cupom", "foto_caminho", "afiliado", "fixada", "mostrar_no_site",
+        "ordem", "criado_em", "atualizado_em",
+      ]),
+    `Indicações: colunas de indicacoes inesperadas — veio ${daIndicacao.map((c) => c.column_name).join(", ")}.`,
+  );
+  const dosCliques = await colunasDe("indicacao_cliques");
+  afirmar(
+    JSON.stringify(dosCliques.map((c) => c.column_name)) === JSON.stringify(["indicacao_id", "dia", "total"]),
+    `Indicações: colunas de indicacao_cliques inesperadas — veio ${dosCliques.map((c) => c.column_name).join(", ")}.`,
+  );
+  const anulavel = (lista, nome) => lista.find((c) => c.column_name === nome).is_nullable === "YES";
+  afirmar(
+    !anulavel(daIndicacao, "titulo") && !anulavel(daIndicacao, "url") && !anulavel(daIndicacao, "tipo") &&
+      !anulavel(daIndicacao, "mostrar_no_site") && !anulavel(daIndicacao, "ordem") &&
+      anulavel(daIndicacao, "nota") && anulavel(daIndicacao, "cupom") && anulavel(daIndicacao, "foto_caminho") &&
+      !anulavel(dosCliques, "indicacao_id") && !anulavel(dosCliques, "dia") && !anulavel(dosCliques, "total"),
+    "Indicações: título, link, tipo, mostrar_no_site, ordem e as três colunas do clique obrigatórios; nota, cupom e foto anuláveis.",
+  );
+
+  const { rows: privilegios } = await conexao.query(
+    `select ${["select", "insert", "update", "delete"]
+      .flatMap((p) => [
+        `has_table_privilege('amassa_app', 'indicacoes', '${p}') as i_${p}`,
+        `has_table_privilege('amassa_app', 'indicacao_cliques', '${p}') as c_${p}`,
+      ])
+      .join(", ")}`,
+  );
+  afirmar(
+    Object.values(privilegios[0]).every((valor) => valor === true),
+    `Indicações: amassa_app deveria ter select/insert/update/delete nas duas tabelas, veio ${JSON.stringify(privilegios[0])}.`,
+  );
+
+  await conexao.query("begin");
+  try {
+    // Sem os booleanos explícitos: mostrar no site LIGADO, afiliado e fixada desligados, ordem 0.
+    const { rows: criadas } = await conexao.query(
+      `insert into indicacoes (titulo, url, tipo)
+       values ('[migracao] Papel de prova', 'https://fornecedor.prova.example/papel', 'Aquarela')
+       returning id, mostrar_no_site, afiliado, fixada, ordem, atualizado_em`,
+    );
+    const indicacao = criadas[0];
+    afirmar(
+      indicacao.mostrar_no_site === true && indicacao.afiliado === false && indicacao.fixada === false &&
+        indicacao.ordem === 0,
+      `Indicações: os padrões deveriam ser mostrar_no_site = true, afiliado = false, fixada = false, ordem = 0 — veio ${JSON.stringify(indicacao)}.`,
+    );
+
+    // O gatilho: dentro da transação `now()` é fixo, então a prova pede um `atualizado_em` antigo no update — o
+    // gatilho o troca por `now()` antes de gravar.
+    const { rows: tocada } = await conexao.query(
+      "update indicacoes set nota = 'Uma frase.', atualizado_em = '2020-01-01' where id = $1 returning (atualizado_em = now()) as tocou",
+      [indicacao.id],
+    );
+    afirmar(tocada[0].tocou === true, "Indicações: o gatilho deveria tocar atualizado_em.");
+
+    const fotoA = "0d0d0d0d-0000-4000-8000-00000000000a.jpg";
+    await conexao.query("update indicacoes set foto_caminho = $2 where id = $1", [indicacao.id, fotoA]);
+
+    // Clique sem `dia` explícito: hoje no ateliê, pela função do banco.
+    await conexao.query("insert into indicacao_cliques (indicacao_id) values ($1)", [indicacao.id]);
+    const { rows: doDia } = await conexao.query(
+      "select (dia = hoje_brasilia()) as hoje, total from indicacao_cliques where indicacao_id = $1",
+      [indicacao.id],
+    );
+    afirmar(doDia.length === 1 && doDia[0].hoje === true && doDia[0].total === 1, "Indicações: clique sem dia deveria cair em hoje_brasilia() com total 1.");
+
+    // O upsert do contador (D-05), a MESMA instrução de `lib/indicacoes/publico/cliques.ts`: soma 1 e respeita o teto.
+    const somar = (id) =>
+      conexao.query(
+        `insert into indicacao_cliques (indicacao_id, dia, total)
+         select id, hoje_brasilia(), 1 from indicacoes where id = $1 and mostrar_no_site
+         on conflict (indicacao_id, dia) do update set total = least(indicacao_cliques.total + 1, 10000)`,
+        [id],
+      );
+    const somou = await somar(indicacao.id);
+    const { rows: depoisDeSomar } = await conexao.query(
+      "select total from indicacao_cliques where indicacao_id = $1 and dia = hoje_brasilia()",
+      [indicacao.id],
+    );
+    afirmar(somou.rowCount === 1 && depoisDeSomar[0].total === 2, `Indicações: o upsert deveria somar 1 (veio ${depoisDeSomar[0]?.total}).`);
+    await conexao.query("update indicacao_cliques set total = 10000 where indicacao_id = $1", [indicacao.id]);
+    await somar(indicacao.id);
+    const { rows: noTeto } = await conexao.query(
+      "select total from indicacao_cliques where indicacao_id = $1 and dia = hoje_brasilia()",
+      [indicacao.id],
+    );
+    afirmar(noTeto[0].total === 10000, `Indicações: no teto o total deveria continuar 10000, veio ${noTeto[0].total}.`);
+
+    // Escondida: o upsert não conta (nenhuma linha afetada), igual a indicação que não existe.
+    const { rows: escondidas } = await conexao.query(
+      `insert into indicacoes (titulo, url, tipo, mostrar_no_site)
+       values ('[migracao] Escondida', 'https://fornecedor.prova.example/escondida', 'Café', false) returning id`,
+    );
+    const naEscondida = await somar(escondidas[0].id);
+    const naInexistente = await somar("00000000-0000-4000-8000-000000000000");
+    afirmar(naEscondida.rowCount === 0 && naInexistente.rowCount === 0, "Indicações: o contador não deveria somar indicação escondida nem inexistente.");
+
+    await conexao.query("savepoint s");
+    const inserir = (campos) =>
+      conexao.query(
+        `insert into indicacoes (titulo, url, tipo, nota, cupom, foto_caminho) values ($1, $2, $3, $4, $5, $6)`,
+        [
+          campos.titulo ?? "[migracao] X",
+          campos.url ?? "https://fornecedor.prova.example/x",
+          campos.tipo ?? "Aquarela",
+          campos.nota ?? null,
+          campos.cupom ?? null,
+          campos.foto ?? null,
+        ],
+      );
+    const casos = [
+      ["link http://", () => inserir({ url: "http://fornecedor.prova.example/x" }), "23514", "indicacoes_url_https"],
+      ["link de 2049", () => inserir({ url: `https://fornecedor.prova.example/${"x".repeat(2049 - 33)}` }), "23514", "indicacoes_url_https"],
+      ["título vazio", () => inserir({ titulo: "   " }), "23514", "indicacoes_titulo_comprimento"],
+      ["título de 71", () => inserir({ titulo: "x".repeat(71) }), "23514", "indicacoes_titulo_comprimento"],
+      ["nota só de espaços", () => inserir({ nota: "   " }), "23514", "indicacoes_nota_comprimento"],
+      ["nota de 141", () => inserir({ nota: "x".repeat(141) }), "23514", "indicacoes_nota_comprimento"],
+      ["tipo vazio", () => inserir({ tipo: "  " }), "23514", "indicacoes_tipo_comprimento"],
+      ["tipo de 31", () => inserir({ tipo: "x".repeat(31) }), "23514", "indicacoes_tipo_comprimento"],
+      ["cupom minúsculo", () => inserir({ cupom: "demo10" }), "23514", "indicacoes_cupom_formato"],
+      ["cupom de 25", () => inserir({ cupom: "A".repeat(25) }), "23514", "indicacoes_cupom_formato"],
+      ["foto com travessia", () => inserir({ foto: "../0d0d0d0d-0000-4000-8000-00000000000b.jpg" }), "23514", "indicacoes_foto_formato"],
+      ["a mesma foto duas vezes", () => inserir({ foto: fotoA }), "23505", "indicacoes_foto_caminho_uk"],
+      ["clique com total 0", () => conexao.query("insert into indicacao_cliques (indicacao_id, dia, total) values ($1, '2026-12-01', 0)", [indicacao.id]), "23514", "indicacao_cliques_total_faixa"],
+      ["clique de 10001", () => conexao.query("insert into indicacao_cliques (indicacao_id, dia, total) values ($1, '2026-12-01', 10001)", [indicacao.id]), "23514", "indicacao_cliques_total_faixa"],
+      ["o mesmo (indicação, dia) duas vezes", () => conexao.query("insert into indicacao_cliques (indicacao_id) values ($1)", [indicacao.id]), "23505", "indicacao_cliques_pk"],
+      ["clique de indicação que não existe", () => conexao.query("insert into indicacao_cliques (indicacao_id) values ('00000000-0000-4000-8000-000000000000')"), "23503", "indicacao_cliques_indicacao_id_indicacoes_id_fk"],
+    ];
+    for (const [descricao, executar, codigo, restricao] of casos) {
+      const resultado = await erroDoBanco(executar);
+      await conexao.query("rollback to savepoint s");
+      afirmar(
+        resultado.codigo === codigo && resultado.restricao === restricao,
+        `Indicações: ${descricao} deveria dar ${codigo} (${restricao}), veio ${resultado.codigo} (${resultado.restricao}).`,
+      );
+    }
+    // O link de exatamente 2048 e o cupom de 24 cabem.
+    await inserir({ url: `https://fornecedor.prova.example/${"x".repeat(2048 - 33)}`, cupom: "A".repeat(24) });
+
+    // Remover a indicação leva o histórico de cliques (cascade).
+    await conexao.query("insert into indicacao_cliques (indicacao_id, dia, total) values ($1, '2026-12-01', 5)", [indicacao.id]);
+    await conexao.query("delete from indicacoes where id = $1", [indicacao.id]);
+    const { rows: sobra } = await conexao.query("select count(*)::int as n from indicacao_cliques where indicacao_id = $1", [indicacao.id]);
+    afirmar(sobra[0].n === 0, "Indicações: apagar a indicação deveria apagar os cliques dela (cascade).");
+  } finally {
+    await conexao.query("rollback");
+  }
+  console.log("  conferirIndicacoes: colunas, padrões, checks, única da foto, chave composta, upsert com teto, hoje_brasilia, cascade, gatilho e privilégios, ok.");
+}
+
 async function conferirBanco() {
   const cliente = new Client({ connectionString: process.env.DATABASE_URL_TESTE });
   await cliente.connect();
@@ -9112,6 +9298,7 @@ async function conferirBanco() {
     await conferirEventosPelaFicha(cliente);
     await conferirBaixaDeEventos(cliente);
     await conferirPortfolio(cliente);
+    await conferirIndicacoes(cliente);
     await conferirConcorrenciaDoEstoque();
     await conferirConcorrenciaDaProducao();
     provarCorridasDaAgenda();

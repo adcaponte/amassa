@@ -13,6 +13,9 @@ import type { MetadataRoute } from "next";
 // Quick 261123-w5l (23/11/2026): `/previa` entrou ao lado de `/gestao`. É o site completo GUARDADO
 // enquanto a raiz mostra a tela em construção — bloqueado aqui e com `noindex` na própria página
 // (`app/previa/page.tsx`), as duas camadas de sempre. Sai daqui quando o site completo voltar para a raiz.
+//
+// Quick 261215-0og (15/12/2026): `/indicacoes` é pública e INDEXÁVEL de propósito (briefing §1, §2) — o `allow: "/"`
+// já a libera, e ela NUNCA entra no `disallow` (nem as variantes com acento, que redirecionam para ela com 308).
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [

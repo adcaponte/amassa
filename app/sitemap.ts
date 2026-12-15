@@ -29,6 +29,10 @@ import { urlDoSite } from "@/lib/site/url";
 //
 // Quick 261123-w5l (23/11/2026): `/previa` — o site completo guardado enquanto a raiz mostra a tela
 // em construção — fica FORA daqui de propósito (`noindex` na página e `Disallow` em `app/robots.ts`).
+//
+// Quick 261215-0og (15/12/2026): TRÊS entradas — entrou `/indicacoes`, a página das indicações, no ar de verdade e
+// indexável mesmo com a raiz em construção (é o link da bio do Instagram; briefing §1). Só o endereço canônico:
+// as variantes com acento, barra e maiúsculas redirecionam (308, `middleware.ts`) e nunca entram aqui (§4).
 const PUBLICADO_EM = new Date();
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -44,6 +48,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: PUBLICADO_EM,
       changeFrequency: "monthly",
       priority: 0.3,
+    },
+    {
+      url: `${urlDoSite()}/indicacoes`,
+      lastModified: PUBLICADO_EM,
+      changeFrequency: "weekly",
+      priority: 0.6,
     },
   ];
 }

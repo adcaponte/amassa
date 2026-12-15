@@ -21,7 +21,7 @@
 --   ZERA (2) — configuracao_financeira (só o saldo inicial vai a 0; taxa do cartão e data ficam,
 --              escolha L7) e contadores_orcamento (esvaziado no TRUNCATE: sem linha, o próximo
 --              orçamento do ano é o 1, pelo upsert de `lib/orcamentos/numero.ts`);
---   FICA (11) — intactas. A tabela de migrações do Drizzle (schema `drizzle`) também fica.
+--   FICA (13; eram 11 até 15/12/2026) — intactas. A tabela de migrações do Drizzle (schema `drizzle`) também fica.
 --   09/12/2026 (quick 261209-fxm): `logins_avulsos` entrou em FICA — são os logins de sites que a
 --   casa guarda no Início, configuração e não dado de uso. Desde então eram 47 tabelas (eram 46).
 --   11/12/2026 (quick 261211-0zn): `ordem_peca_linhas` (0034, o plano de cada peça da ordem) entrou em
@@ -43,8 +43,12 @@
 --   13/12/2026 (quick 261213-2vu): `portfolio_albuns` e `portfolio_fotos` (0040, os álbuns do portfólio e as
 --   fotos) entraram em APAGA — os álbuns de aula e de oficina apontam para `turmas` e `eventos`, que saem, e
 --   Pinturas e Peças nascem de novo sob demanda (nenhuma semente). Os ARQUIVOS moram em
---   `fotos-orcamentos/portfolio/`, que o Roteiro 24 já esvazia (`find … -mindepth 1 -delete`). São 56 tabelas,
+--   `fotos-orcamentos/portfolio/`, que o Roteiro 24 já esvazia (`find … -mindepth 1 -delete`). Eram 56 tabelas,
 --   41 a apagar.
+--   15/12/2026 (quick 261215-0og): `indicacoes` e `indicacao_cliques` (0041, os links do site e os cliques somados
+--   por dia) entraram em FICA — configuração da casa, como `logins_avulsos` (o briefing das indicações, §7). Os
+--   ARQUIVOS das fotos moram em `fotos-orcamentos/indicacoes/`, que o Roteiro 24 passa a PRESERVAR (os passos B17
+--   e B19). São 58 tabelas, 41 a apagar.
 --
 -- Por que TRUNCATE e não DELETE: as restrições de soma do Financeiro são `constraint trigger`
 -- adiadas (0015: `conferir_soma_apos_linha`, `_apos_parcela`, `_apos_documento`) que um DELETE
@@ -70,7 +74,7 @@
 -- gravado se for diferente de 0).
 --
 -- Prova: `scripts/provar-limpeza-geral.mjs`, dentro de `npm run test:migracoes` (logo de
--- `npm run verificar` e do job `banco` da CI), num banco próprio com as 56 tabelas populadas.
+-- `npm run verificar` e do job `banco` da CI), num banco próprio com as 58 tabelas populadas.
 
 -- (a) Guarda: nada muda se o banco não for exatamente o que esta limpeza conhece.
 do $$
@@ -97,7 +101,8 @@ declare
     'cotacoes', 'cotacao_categorias',
     'categorias', 'parametros_precificacao',
     'usuarios', 'execucoes_backup', 'verificacao_infraestrutura',
-    'logins_avulsos'
+    'logins_avulsos',
+    'indicacoes', 'indicacao_cliques'
   ];
   sequencias_conhecidas text[] := array[
     'documentos_numero_seq', 'movimentacoes_estoque_numero_seq', 'ordens_producao_numero_seq'
@@ -110,9 +115,9 @@ declare
 begin
   classificadas := apaga || semente || parcial || zera || fica;
 
-  if array_length(apaga, 1) <> 41 or array_length(classificadas, 1) <> 56 then
+  if array_length(apaga, 1) <> 41 or array_length(classificadas, 1) <> 58 then
     raise exception using message =
-      'Recusado: as listas desta limpeza não somam 41 tabelas a apagar e 56 ao todo — o arquivo foi '
+      'Recusado: as listas desta limpeza não somam 41 tabelas a apagar e 58 ao todo — o arquivo foi '
       || 'editado sem revisar a classificação. Nada foi apagado.';
   end if;
 

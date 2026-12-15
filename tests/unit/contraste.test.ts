@@ -140,7 +140,8 @@ describe("calendário do site — pares S1-S8 (AGE-18, UI-D17)", () => {
 describe("app/sitemap.ts — MetadataRoute.Sitemap (SIT-08)", () => {
   // Fase 06.5, plano 21 (D-29, 06/10/2026): duas entradas — a raiz e `/privacidade` — com a mesma
   // `lastModified` viva (`PUBLICADO_EM`, o instante da publicação). Até 06/10 era uma entrada só.
-  it("devolve a raiz e /privacidade, com lastModified igual, determinística entre chamadas", async () => {
+  // Quick 261215-0og (15/12/2026): três — entrou `/indicacoes`. Até então o título dizia "a raiz e /privacidade".
+  it("devolve a raiz, /privacidade e /indicacoes, com lastModified igual, determinística entre chamadas", async () => {
     const modulo = await import("@/app/sitemap");
     const sitemap = modulo.default;
 
@@ -150,11 +151,14 @@ describe("app/sitemap.ts — MetadataRoute.Sitemap (SIT-08)", () => {
     expect(primeira.map((entrada) => entrada.url)).toEqual([
       `${urlDoSite()}/`,
       `${urlDoSite()}/privacidade`,
+      `${urlDoSite()}/indicacoes`,
     ]);
     expect(primeira[0]?.priority).toBe(1);
     expect(primeira[1]?.priority).toBeLessThan(1);
     expect(primeira[0]?.lastModified).toBeInstanceOf(Date);
     expect(primeira[1]?.lastModified).toEqual(primeira[0]?.lastModified);
+    expect(primeira[2]?.lastModified).toEqual(primeira[0]?.lastModified);
+    expect(primeira[2]?.priority).toBeLessThan(1);
     expect(primeira.some((entrada) => entrada.url.includes("gestao"))).toBe(false);
     expect(segunda).toEqual(primeira);
   });
