@@ -22,6 +22,10 @@
 // AS DUAS rotas: a raiz traz o marcador da tela em construção (e não o da abertura) e devolve o mesmo
 // HTML com o banco de pé e parado; `/previa` herdou a prova da agenda (com o banco parado, a frase do
 // estado sem agenda) e também devolve o mesmo HTML nas duas vezes.
+//
+// Quick 261215-0og (15/12/2026, D-03): TRÊS rotas. `/indicacoes` (estática com ISR, lida pela exceção nomeada das
+// Indicações públicas) responde 200 com o marcador da página com o banco de pé e devolve o MESMO HTML com o banco
+// parado (o ISR serve a última versão boa); e a raiz passa a ter o link `href="/indicacoes"` ("Nossas indicações").
 
 import { execFileSync, execSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -40,6 +44,8 @@ const TITULO_DO_SITE = lerNomeDaMarca();
 const FRASE_SEM_AGENDA = "O calendário com as datas e vagas entra aqui em breve.";
 const MARCADOR_EM_CONSTRUCAO = 'data-testid="site-em-construcao"';
 const MARCADOR_DA_ABERTURA = 'data-testid="site-abertura"';
+const MARCADOR_DAS_INDICACOES = 'data-testid="site-indicacoes"';
+const LINK_DAS_INDICACOES = 'href="/indicacoes"';
 
 function lerNomeDaMarca() {
   const fonte = readFileSync(new URL("../conteudo/marca.ts", import.meta.url), "utf-8");
@@ -196,8 +202,11 @@ async function main() {
     await esperarUrlResponder(urlRaiz);
 
     const urlPrevia = `http://127.0.0.1:${PORTA_APP}/previa`;
+    const urlIndicacoes = `http://127.0.0.1:${PORTA_APP}/indicacoes`;
 
-    console.log("Etapa 3/6: pedindo / e /previa com o Postgres de pé — espera 200 com o nome do site...");
+    console.log(
+      "Etapa 3/6: pedindo /, /previa e /indicacoes com o Postgres de pé — espera 200 com o nome do site...",
+    );
     const respostaRaizComBanco = await fetch(urlRaiz);
     afirmar(
       respostaRaizComBanco.status === 200,
@@ -217,6 +226,10 @@ async function main() {
       `Etapa 3 (/): a raiz traz a abertura do site completo (${MARCADOR_DA_ABERTURA}) — ela deveria ` +
         "mostrar só a tela em construção.",
     );
+    afirmar(
+      raizComBanco.includes(LINK_DAS_INDICACOES),
+      `Etapa 3 (/): a tela em construção deveria ter o link "Nossas indicações" (${LINK_DAS_INDICACOES}) e não tem.`,
+    );
 
     const respostaPreviaComBanco = await fetch(urlPrevia);
     afirmar(
@@ -233,10 +246,23 @@ async function main() {
       `Etapa 3 (/previa): o site completo deveria trazer a abertura (${MARCADOR_DA_ABERTURA}) e não traz.`,
     );
 
+    const respostaIndicacoesComBanco = await fetch(urlIndicacoes);
+    afirmar(
+      respostaIndicacoesComBanco.status === 200,
+      `Etapa 3 (/indicacoes): esperava 200, veio ${respostaIndicacoesComBanco.status}.`,
+    );
+    const indicacoesComBanco = await respostaIndicacoesComBanco.text();
+    afirmar(
+      indicacoesComBanco.includes(MARCADOR_DAS_INDICACOES),
+      `Etapa 3 (/indicacoes): a página deveria trazer o marcador ${MARCADOR_DAS_INDICACOES} e não traz.`,
+    );
+
     console.log("Etapa 4/6: derrubando o contêiner do Postgres...");
     execFileSync("docker", ["stop", NOME_CONTAINER], { stdio: "inherit" });
 
-    console.log("Etapa 5/6: pedindo / e /previa de novo, com o Postgres PARADO — a prova de D-15/SIT-02...");
+    console.log(
+      "Etapa 5/6: pedindo /, /previa e /indicacoes de novo, com o Postgres PARADO — a prova de D-15/SIT-02...",
+    );
     const respostaRaizSemBanco = await fetch(urlRaiz);
     afirmar(
       respostaRaizSemBanco.status === 200,
@@ -266,6 +292,19 @@ async function main() {
       previaSemBanco === previaComBanco,
       "Etapa 5 (/previa): o HTML mudou entre as duas respostas — a página é estática (force-static) e " +
         "deveria devolver exatamente o mesmo HTML, sem recalcular nada por visita.",
+    );
+
+    const respostaIndicacoesSemBanco = await fetch(urlIndicacoes);
+    afirmar(
+      respostaIndicacoesSemBanco.status === 200,
+      `Etapa 5 (/indicacoes): esperava 200 com o Postgres parado, veio ${respostaIndicacoesSemBanco.status} — ` +
+        "a página das indicações não deveria depender do banco para responder (D-03).",
+    );
+    const indicacoesSemBanco = await respostaIndicacoesSemBanco.text();
+    afirmar(
+      indicacoesSemBanco === indicacoesComBanco,
+      "Etapa 5 (/indicacoes): o HTML mudou entre as duas respostas — a página é estática com ISR e deveria " +
+        "devolver a última versão boa, igual, com o banco parado.",
     );
 
     console.log(

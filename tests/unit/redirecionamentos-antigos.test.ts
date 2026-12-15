@@ -20,7 +20,10 @@ import {
 //
 // Quick 261123-w5l (23/11/2026): `/previa` entrou — o site completo guardado enquanto a raiz mostra a
 // tela em construção. Não colide com caminho antigo (teste (h)). Sai quando o site voltar para a raiz.
-const ROTAS_PUBLICAS_DO_SITE_ONDA_1 = ["/", "/previa"];
+//
+// Quick 261215-0og (15/12/2026): `/indicacoes` entrou — a página pública das indicações (indexável). Não colide com
+// caminho antigo.
+const ROTAS_PUBLICAS_DO_SITE_ONDA_1 = ["/", "/previa", "/indicacoes"];
 
 // Casa um `source` de redirecionamento (que pode ter um segmento dinâmico `:id`) contra um
 // caminho concreto — usado pelo teste (f) para provar que nenhum DESTINO (sempre um caminho

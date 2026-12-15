@@ -4,6 +4,8 @@ import { join } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { VARIANTES_DAS_INDICACOES } from "../../lib/rotas/redirecionamento-das-indicacoes";
+
 // A cerca do `middleware.ts` com a ÚNICA exceção da Fase 06.2 (D-08, pesquisa Achado 1): o Next
 // 16.3.5 clona e TRUNCA em 10 MB, sem erro, o corpo de toda requisição que o middleware intercepta —
 // então o PUT de upload dos anexos (até 20 MiB) precisa ficar de fora. Só o caminho EXATO dele: o GET
@@ -16,7 +18,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 //
 // ALARGAR A EXCEÇÃO É TIRAR UMA ROTA DA CERCA. Quem mudar a lista abaixo precisa lê-la como uma decisão
 // de segurança (T-06.2-23), nunca como manutenção.
-const MATCHER_ESPERADO = ["/gestao", "/gestao/((?!api/fornecedores/anexos$).*)"];
+//
+// Quick 261215-0og (15/12/2026, D-02): a cerca agora tem DUAS finalidades — proteger `/gestao` e redirecionar
+// (308) os oito endereços com acento ou maiúscula da página das indicações, nomeados um a um. Eles entram na
+// lista esperada pelo módulo puro (`VARIANTES_DAS_INDICACOES`), e `/indicacoes` em si, `/` e o resto do site
+// continuam FORA. ALARGAR COM CORINGA CONTINUA PROIBIDO.
+const MATCHER_ESPERADO = ["/gestao", "/gestao/((?!api/fornecedores/anexos$).*)", ...VARIANTES_DAS_INDICACOES];
 
 const UUID = "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b";
 
@@ -43,6 +50,13 @@ const CASOS: ReadonlyArray<{ url: string; casa: boolean; porque: string }> = [
   { url: "/", casa: false, porque: "o site público" },
   { url: "/previa", casa: false, porque: "o site completo guardado (quick 261123-w5l)" },
   { url: "/api/health", casa: false, porque: "a saúde, fora de /gestao" },
+  // Quick 261215-0og (D-02): as variantes casam (o middleware as redireciona); a canônica e o resto, não.
+  ...VARIANTES_DAS_INDICACOES.map((url) => ({ url, casa: true, porque: "endereço das indicações a redirecionar" })),
+  { url: "/indica%C3%A7%C3%B5es?origem=bio", casa: true, porque: "a variante com query" },
+  { url: "/indicacoes", casa: false, porque: "a página das indicações em si (D-15)" },
+  { url: "/indicacoes/x", casa: false, porque: "um subcaminho não é a página" },
+  { url: "/indicacoesx", casa: false, porque: "um prefixo de texto não é a página" },
+  { url: "/api/indicacoes/clique", casa: false, porque: "o contador de cliques, público" },
 ];
 
 function lerMatcherDoMiddleware(): unknown {
@@ -67,7 +81,7 @@ beforeAll(async () => {
 });
 
 describe("middleware.ts — o matcher literal", () => {
-  it("é exatamente a lista com a exceção do PUT de anexos (D-08)", () => {
+  it("é exatamente a lista com a exceção do PUT de anexos (D-08) e as oito variantes das indicações (D-02)", () => {
     expect(lerMatcherDoMiddleware()).toEqual(MATCHER_ESPERADO);
   });
 });

@@ -20,6 +20,9 @@ import { urlDoSite } from "@/lib/site/url";
 //      raiz), do aviso da aba No site (`AVISO_SITE_EM_CONSTRUCAO`, `lib/agenda/textos.ts`) e das listas
 //      dos testes (arvore-de-rotas, site-isolamento, middleware-matcher, redirecionamentos-antigos e as
 //      specs e2e do site, que voltam a abrir a raiz; `site-em-construcao.spec.ts` sai).
+//   4. (Quick 261215-0og, D-14.) O botão "Nossas indicações" mora na tela em construção: no site completo,
+//      ponha um link para `/indicacoes` (`CAMINHO_DAS_INDICACOES`, de `lib/indicacoes/publico/rotas.ts`) — no
+//      rodapé ou no menu — antes de apagar a tela; a página `/indicacoes` já é pública e fica como está.
 //
 // D-15/T-04.6-14: renderização estática, EXPLÍCITA, e agora sem dado nenhum — esta página não lê o
 // banco, nem pela exceção nomeada da Agenda pública (tests/unit/site-isolamento.test.ts prova o grafo;

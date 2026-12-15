@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BotaoWhatsapp } from "@/components/site/botao-whatsapp";
 import { ImagemDoSite } from "@/components/site/imagem-do-site";
 import { CONTEUDO_SITE } from "@/conteudo/site";
+import { CAMINHO_DAS_INDICACOES } from "@/lib/indicacoes/publico/rotas";
 import { rotuloTelefoneDoZap } from "@/lib/site/whatsapp";
 
 // Quick 261123-w5l (23/11/2026): a raiz do site enquanto o espaço não abre — uma tela só, com a logo e
@@ -19,6 +20,10 @@ import { rotuloTelefoneDoZap } from "@/lib/site/whatsapp";
 // A logo é PNG preto sobre BRANCO e o fundo do site é areia: `mix-blend-multiply` no contêiner faz o
 // branco sumir no fundo e o preto ficar, sem desenhar a borda de um cartão. O contêiner tem a
 // proporção exata do arquivo (794×761), então o `fill` + `object-cover` do `ImagemDoSite` não corta nada.
+//
+// Quick 261215-0og (15/12/2026, D-14): ao lado do WhatsApp, "Nossas indicações" leva a `/indicacoes` (pública e
+// indexável). Mesma altura e arredondamento do WhatsApp, contornado em barro; os dois quebram em linha no celular
+// estreito. O caminho vem de `lib/indicacoes/publico/rotas.ts`, módulo puro sem import — a raiz continua sem dado.
 export function TelaEmConstrucao() {
   const { emConstrucao, contato, rodape } = CONTEUDO_SITE;
   const telefone = rotuloTelefoneDoZap(CONTEUDO_SITE.zap);
@@ -50,11 +55,20 @@ export function TelaEmConstrucao() {
           ) : null}
 
           <div className="mt-7 flex flex-col items-center gap-3">
-            <BotaoWhatsapp
-              mensagem="emConstrucao"
-              rotulo={emConstrucao.rotuloDoBotao}
-              className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-site-cerrado px-[22px] text-[16px] font-semibold text-white"
-            />
+            <div className="flex flex-wrap justify-center gap-2.5">
+              <BotaoWhatsapp
+                mensagem="emConstrucao"
+                rotulo={emConstrucao.rotuloDoBotao}
+                className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-site-cerrado px-[22px] text-[16px] font-semibold text-white"
+              />
+              <Link
+                href={CAMINHO_DAS_INDICACOES}
+                data-testid="site-em-construcao-indicacoes"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border-[1.5px] border-site-barro px-[22px] text-[16px] font-semibold text-site-barro hover:bg-site-barro hover:text-white"
+              >
+                {emConstrucao.rotuloDasIndicacoes}
+              </Link>
+            </div>
             {instagramPreenchido ? (
               <a
                 href={contato.instagramUrl}

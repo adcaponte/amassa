@@ -139,6 +139,10 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // `mostrar_no_site = true` na mesma consulta); escondida ou inexistente, 404 com a mesma frase. A gestão tem a
   // sua, autenticada (`app/gestao/api/indicacoes/fotos/[id]`).
   "app/api/indicacoes/fotos/[id]/route.ts",
+  // Decidida na quick 261215-0og (15/12/2026) — ALARGAR ESTA LISTA É PUBLICAR UMA ROTA: o contador de cliques das
+  // indicações (D-05). Público de propósito: soma 1 por (indicação, dia), só de indicação visível, sem nenhum dado
+  // de quem clicou (nem IP, nem user agent, nem cookie); 403 para pedido de outro site; teto de 10.000 por dia.
+  "app/api/indicacoes/clique/route.ts",
   "app/api/auth/[...nextauth]/route.ts",
 ];
 

@@ -8,6 +8,7 @@ import { configuracaoBase } from "./lib/auth/auth.config";
 import { podeRenovarSessao, semRenovacaoDaSessao } from "./lib/auth/renovacao-sessao";
 import { ehRotaPublica } from "./lib/auth/rotas-publicas";
 import { ehNavegacao, ehRotaDeApi } from "./lib/rotas/gestao";
+import { destinoDasIndicacoes } from "./lib/rotas/redirecionamento-das-indicacoes";
 
 // O `auth` do Auth.js já É um `NextMiddleware` (decide liberar ou redirecionar para
 // /login). O `as` abaixo só declara o tipo que o próprio pacote usa para essa forma de
@@ -52,7 +53,18 @@ function ehRedirecionamento(resposta: Response): boolean {
 // renovação do token de sessão que o Auth.js anexa a toda resposta: um prefetch que sai antes da
 // saída e volta depois dela regravaria o cookie apagado e ressuscitaria a sessão (AUTH-06; ver
 // lib/auth/renovacao-sessao.ts). A renovação segue em carregamento de página e Server Action.
+//
+// Quick 261215-0og (D-02): ANTES de tudo, os endereços com acento ou maiúscula da página das indicações
+// (`/indicações`, `/Indicacoes`…) voltam com 308 para `/indicacoes` — sem `autenticar()`, sem sessão, sem banco;
+// a query vai junto no clone da URL. Só chegam aqui os oito caminhos nomeados no `matcher` (abaixo).
 const middleware: NextMiddleware = async (requisicao, evento) => {
+  const destinoDasIndicacoesCerto = destinoDasIndicacoes(requisicao.nextUrl.pathname);
+  if (destinoDasIndicacoesCerto) {
+    const url = requisicao.nextUrl.clone();
+    url.pathname = destinoDasIndicacoesCerto;
+    return NextResponse.redirect(url, 308);
+  }
+
   let resposta = await autenticar(requisicao, evento);
 
   if (resposta && ehRedirecionamento(resposta) && ehRotaDeApiNaoPublica(requisicao.nextUrl.pathname)) {
@@ -99,5 +111,11 @@ export const config = {
   // O handler do PUT começa por `exigirUsuario()` e devolve o 401 JSON sozinho, sem o middleware.
   // `tests/unit/middleware-matcher.test.ts` lê ESTE literal e afirma a tabela de caminhos.
   // Continua literal estático: o Next lê o matcher em tempo de build.
-  matcher: ["/gestao", "/gestao/((?!api/fornecedores/anexos$).*)"],
+  //
+  // Quick 261215-0og (15/12/2026, D-02): a cerca ganha uma SEGUNDA finalidade — depois das duas entradas de
+  // `/gestao`, os OITO endereços com acento ou maiúscula da página das indicações, um por um, como o navegador os
+  // manda (a lista e o porquê em `lib/rotas/redirecionamento-das-indicacoes.ts`). Nenhuma é coringa: `/indicacoes`
+  // em si, `/` e o resto do site continuam FORA do middleware (D-15). O teste confere o literal contra
+  // `VARIANTES_DAS_INDICACOES`. Alargar com coringa continua proibido.
+  matcher: ["/gestao", "/gestao/((?!api/fornecedores/anexos$).*)", "/indica%C3%A7%C3%B5es", "/Indica%C3%A7%C3%B5es", "/INDICA%C3%87%C3%95ES", "/indicac%CC%A7o%CC%83es", "/Indicac%CC%A7o%CC%83es", "/INDICAC%CC%A7O%CC%83ES", "/Indicacoes", "/INDICACOES"],
 };

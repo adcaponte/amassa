@@ -163,6 +163,8 @@ export const CONTEUDO_SITE = {
       "oferecemos aulas e oficinas de aquarela em papel e pintura em cerâmica.",
     antesDoTelefone: "Para mais informações, fale com a gente pelo",
     rotuloDoBotao: "Chamar no WhatsApp",
+    // Quick 261215-0og (D-14; briefing §3): o link para a página das indicações, ao lado do WhatsApp.
+    rotuloDasIndicacoes: "Nossas indicações",
   },
 
   // Quick 261213-2vu (13/12/2026): o PORTFÓLIO em quatro galerias (Oficinas, Aulas, Pinturas, Peças), que mora

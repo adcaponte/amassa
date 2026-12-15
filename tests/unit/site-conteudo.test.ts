@@ -100,6 +100,8 @@ describe("conteudo/site.ts — conteúdo do site público (D-15, D-17, D-18, D-2
     );
     expect(CONTEUDO_SITE.emConstrucao.antesDoTelefone).toBe("Para mais informações, fale com a gente pelo");
     expect(CONTEUDO_SITE.emConstrucao.rotuloDoBotao).toBe("Chamar no WhatsApp");
+    // Quick 261215-0og (D-14): o botão para a página das indicações.
+    expect(CONTEUDO_SITE.emConstrucao.rotuloDasIndicacoes).toBe("Nossas indicações");
     expect(SLOTS_DE_IMAGEM.logo.arquivo).toBe("logo-amuleto.png");
     expect(SLOTS_DE_IMAGEM.logo.alt).toBe(MARCA.nome);
   });

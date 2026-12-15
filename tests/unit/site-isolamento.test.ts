@@ -38,10 +38,13 @@ const ESPECIFICADORES_PROIBIDOS = [
 // pública das INDICAÇÕES (`/indicacoes` e a rota pública da foto), com as mesmas três regras: sem diretiva de
 // Server Action, sem `next/headers`, sem sessão, e só campos públicos de indicação com "Mostrar no site" ligado.
 // Até essa data o teste abaixo afirmava "DOIS arquivos".
+// No mesmo dia, a QUARTA: `lib/indicacoes/publico/cliques.ts`, o contador de cliques (D-05) — a única ESCRITA
+// alcançável sem sessão, separada da leitura para a cerca provar que a página nunca a alcança (só a rota do clique).
 const EXCECOES_DE_BANCO = [
   "lib/agenda/publico/consultas.ts",
   "lib/portfolio/publico/consultas.ts",
   "lib/indicacoes/publico/consultas.ts",
+  "lib/indicacoes/publico/cliques.ts",
 ] as const;
 const LIBERADOS_NA_EXCECAO = ["@/db", "drizzle-orm"] as const;
 
@@ -253,11 +256,13 @@ describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () =>
   // Até 13/12/2026 (quick 261213-2vu): "a exceção do banco é UM arquivo só, nomeado: lib/agenda/publico/consultas.ts".
   // Até 15/12/2026 (quick 261215-0og): "as exceções do banco são DOIS arquivos, nomeados: a Agenda pública e o
   // Portfólio público".
-  it("as exceções do banco são TRÊS arquivos, nomeados: a Agenda, o Portfólio e as Indicações públicas", () => {
+  // E até o fim de 15/12/2026, na mesma quick: "são TRÊS arquivos" (sem o contador de cliques).
+  it("as exceções do banco são QUATRO arquivos, nomeados: a Agenda, o Portfólio, as Indicações públicas e o contador de cliques", () => {
     expect([...EXCECOES_DE_BANCO]).toEqual([
       "lib/agenda/publico/consultas.ts",
       "lib/portfolio/publico/consultas.ts",
       "lib/indicacoes/publico/consultas.ts",
+      "lib/indicacoes/publico/cliques.ts",
     ]);
     expect([...LIBERADOS_NA_EXCECAO]).toEqual(["@/db", "drizzle-orm"]);
     expect(ESPECIFICADORES_PROIBIDOS).toContain("@/db");
@@ -300,6 +305,33 @@ describe("isolamento do site público (D-03, D-15, T-04.6-11, T-04.6-13)", () =>
     const corpo = conteudo.slice(inicio, conteudo.indexOf("\n}\n", inicio));
     expect(corpo).toContain("eq(indicacoes.mostrarNoSite, true)");
     expect(corpo).toContain("eq(indicacoes.fotoCaminho, arquivo)");
+  });
+
+  // Quick 261215-0og (D-05): a rota do clique obedece à cerca, e a PÁGINA nunca alcança a escrita — sem a quarta
+  // exceção, o grafo de /indicacoes continua sem violação.
+  it("o grafo de app/api/indicacoes/clique/route.ts não alcança sessão, e o banco só pela exceção nomeada", () => {
+    const violacoes = percorrerGrafoDeImports("app/api/indicacoes/clique/route.ts");
+    expect(violacoes, violacoes.map(mensagemDaViolacao).join("\n")).toEqual([]);
+  });
+
+  it("a página /indicacoes nunca alcança a escrita: sem cliques.ts nas exceções, o grafo dela continua limpo", () => {
+    const violacoes = percorrerGrafoDeImports(
+      "app/indicacoes/page.tsx",
+      EXCECOES_DE_BANCO.filter((arquivo) => arquivo !== "lib/indicacoes/publico/cliques.ts"),
+    );
+    expect(violacoes, violacoes.map(mensagemDaViolacao).join("\n")).toEqual([]);
+  });
+
+  it("somarClique filtra por mostrar_no_site e soma com on conflict na MESMA instrução", () => {
+    const conteudo = readFileSync(join(RAIZ, "lib/indicacoes/publico/cliques.ts"), "utf-8");
+    const inicio = conteudo.indexOf("export async function somarClique");
+    expect(inicio).toBeGreaterThan(-1);
+    const corpo = conteudo.slice(inicio, conteudo.indexOf("\n}\n", inicio));
+    const instrucoes = corpo.match(/sql`[\s\S]*?`/g) ?? [];
+    expect(instrucoes).toHaveLength(1);
+    expect(instrucoes[0]).toContain("mostrar_no_site");
+    expect(instrucoes[0]).toContain("on conflict");
+    expect(instrucoes[0]).toContain("hoje_brasilia()");
   });
 
   it("sanidade da segunda exceção: só com a da Agenda, o grafo da página de oficina acusa o Portfólio público", () => {
