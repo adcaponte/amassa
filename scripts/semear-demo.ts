@@ -18,6 +18,11 @@
 // gestão, a primeira turma com fotos em três meses, Pinturas e Peças), imagens sintéticas no mesmo molde, na
 // pasta do portfólio (`lib/portfolio/caminho-fotos.ts`), gravadas depois do commit; o `--limpar` faz o mesmo.
 //
+// Quick 261215-0og: as indicações do site — seis inventadas (`exemplo-demo` em todo link), duas com foto
+// sintética quadrada na pasta das indicações (`lib/indicacoes/caminho-fotos.ts`), gravada depois do commit, e
+// cliques nos últimos 40 dias. As indicações FICAM na limpeza geral, então a semeadura apaga só as próprias (pelo
+// link) antes de inserir de novo, com ou sem `--limpar`.
+//
 // `--limpar` roda `db/limpeza/limpeza-geral.sql` — a MESMA limpeza do Roteiro 24 — dentro da mesma
 // transação da semeadura: apaga vendas, despesas, ordens, orçamentos, catálogo (menos os itens do
 // sistema), fornos, agenda, clientes, fornecedores, estoque e lembretes; guarda usuários, categorias,
@@ -66,6 +71,8 @@ import {
 import { materialPrevisto, previstoComPlano } from "../lib/producao/material";
 import { caminhoDaFotoDeCombinacao, diretorioDeFotosDeCombinacao } from "../lib/combinacoes/caminho-fotos";
 import { caminhoDaFotoDoPortfolio, diretorioDeFotosDoPortfolio } from "../lib/portfolio/caminho-fotos";
+import { caminhoDaFotoDaIndicacao, diretorioDeFotosDasIndicacoes } from "../lib/indicacoes/caminho-fotos";
+import { LADO_DA_FOTO_DA_INDICACAO } from "../lib/indicacoes/foto";
 
 import { destinoSemCredenciais, ehBancoLocal } from "./demo/banco-local";
 
@@ -895,6 +902,101 @@ const LOGINS_DEMO: [string, string | null, string | null][] = [
   ["Contabilidade online", "https://contabil.exemplo.com.br", "email do Theo"],
   ["Domínio e e-mail", "https://registro.exemplo.br", "cpf do titular"],
 ];
+
+// ---------------------------------------------------------------------------------------------
+// Quick 261215-0og — indicações do site (seis inventadas, duas com foto, cliques de 40 dias)
+// ---------------------------------------------------------------------------------------------
+
+type IndicacaoDemo = {
+  titulo: string;
+  nota: string;
+  url: string;
+  tipo: string;
+  afiliado: boolean;
+  fixada: boolean;
+  cupom: string | null;
+  mostrarNoSite: boolean;
+  // Cor da foto sintética, ou null (sem foto: o site mostra a inicial).
+  corDaFoto: string | null;
+};
+
+const INDICACOES_DEMO: IndicacaoDemo[] = [
+  { titulo: "Papel aquarela 300 g, bloco A5", nota: "O papel das oficinas: aguenta bastante água sem ondular.", url: "https://www.mercadolivre.com.br/exemplo-demo-papel", tipo: "Aquarela", afiliado: true, fixada: true, cupom: null, mostrarNoSite: true, corDaFoto: "#3f7f78" },
+  { titulo: "Estojo de aquarela 12 cores", nota: "Bom para começar: cores firmes e pastilhas grandes.", url: "https://shopee.com.br/exemplo-demo-estojo", tipo: "Aquarela", afiliado: true, fixada: false, cupom: "DEMO10", mostrarNoSite: true, corDaFoto: null },
+  { titulo: "Kit de pincéis redondos", nota: "Os três tamanhos que mais usamos na mesa.", url: "https://www.amazon.com.br/exemplo-demo-pinceis", tipo: "Aquarela", afiliado: true, fixada: false, cupom: null, mostrarNoSite: true, corDaFoto: null },
+  { titulo: "Esmaltes de alta temperatura", nota: "Os esmaltes das peças da casa, testados na nossa argila.", url: "https://esmaltes.exemplo-demo.example", tipo: "Cerâmica", afiliado: false, fixada: true, cupom: "ATELIEDEMO", mostrarNoSite: true, corDaFoto: "#c9472f" },
+  { titulo: "Peças em biscoito para pintar", nota: "Fornecedora das peças que pintamos nas oficinas.", url: "https://pecas.exemplo-demo.example", tipo: "Fornecedores", afiliado: false, fixada: false, cupom: null, mostrarNoSite: true, corDaFoto: null },
+  { titulo: "Moedor manual de café", nota: "Para quem quer começar a moer em casa.", url: "https://www.magazineluiza.com.br/exemplo-demo-moedor", tipo: "Café", afiliado: true, fixada: false, cupom: null, mostrarNoSite: false, corDaFoto: null },
+];
+
+// Um nome uuid.jpg determinístico (o mesmo a cada semeadura) para as fotos das indicações.
+function arquivoDaIndicacao(indice: number): string {
+  const h = createHash("sha256").update(`amuleto-demo-indicacoes:${indice}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}.jpg`;
+}
+
+// Uma foto quadrada: fundo de papel, uma mancha na cor da indicação e um traço — só para parecer uma foto.
+async function imagemDaIndicacao(cor: string): Promise<Buffer> {
+  const lado = LADO_DA_FOTO_DA_INDICACAO;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${lado}" height="${lado}">
+  <rect width="100%" height="100%" fill="#efe6d8"/>
+  <circle cx="${lado * 0.45}" cy="${lado * 0.5}" r="${lado * 0.3}" fill="${cor}" opacity="0.85"/>
+  <rect x="${lado * 0.62}" y="${lado * 0.2}" width="${lado * 0.08}" height="${lado * 0.62}" rx="${lado * 0.03}" fill="#5e4634" transform="rotate(18 ${lado * 0.66} ${lado * 0.5})"/>
+</svg>`;
+  return sharp(Buffer.from(svg)).jpeg({ quality: 80 }).toBuffer();
+}
+
+const fotosDasIndicacoesParaGravar: { arquivo: string; buffer: Buffer }[] = [];
+
+// Apaga as indicações da demonstração (pelo link — o cascade leva os cliques) e insere as seis de novo, na ordem
+// 0..5, com cliques determinísticos nos últimos 40 dias para as visíveis. Devolve os arquivos de foto que as
+// antigas tinham (os que não voltarem saem do disco depois do commit).
+async function criarIndicacoesDemo(): Promise<string[]> {
+  const antigas = await linhas<{ foto_caminho: string | null }>(
+    "delete from indicacoes where url like '%exemplo-demo%' returning foto_caminho",
+  );
+  for (const [indice, indicacao] of INDICACOES_DEMO.entries()) {
+    let fotoCaminho: string | null = null;
+    if (indicacao.corDaFoto) {
+      fotoCaminho = arquivoDaIndicacao(indice);
+      fotosDasIndicacoesParaGravar.push({ arquivo: fotoCaminho, buffer: await imagemDaIndicacao(indicacao.corDaFoto) });
+    }
+    const { id } = await uma<{ id: string }>(
+      `insert into indicacoes (titulo, nota, url, tipo, cupom, foto_caminho, afiliado, fixada, mostrar_no_site, ordem)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
+      [indicacao.titulo, indicacao.nota, indicacao.url, indicacao.tipo, indicacao.cupom, fotoCaminho, indicacao.afiliado, indicacao.fixada, indicacao.mostrarNoSite, indice],
+    );
+    if (!indicacao.mostrarNoSite) continue;
+    for (let diasAtras = 0; diasAtras < 40; diasAtras += 1) {
+      const total = (indice * 7 + diasAtras * 3) % 5;
+      if (total === 0) continue;
+      await cliente.query(
+        "insert into indicacao_cliques (indicacao_id, dia, total) values ($1, hoje_brasilia() - $2::integer, $3)",
+        [id, diasAtras, total],
+      );
+    }
+  }
+  return antigas.map((linha) => linha.foto_caminho).filter((arquivo): arquivo is string => arquivo !== null);
+}
+
+// Depois do commit: grava as fotos das indicações e apaga as antigas que não voltaram (molde de
+// `gravarFotosDoPortfolioNoDisco`).
+function gravarFotosDasIndicacoesNoDisco(arquivosAntigos: readonly string[]): void {
+  mkdirSync(diretorioDeFotosDasIndicacoes(), { recursive: true });
+  for (const foto of fotosDasIndicacoesParaGravar) {
+    writeFileSync(caminhoDaFotoDaIndicacao(foto.arquivo), foto.buffer);
+  }
+  const novos = new Set(fotosDasIndicacoesParaGravar.map((foto) => foto.arquivo));
+  for (const arquivo of arquivosAntigos) {
+    if (novos.has(arquivo)) continue;
+    try {
+      unlinkSync(caminhoDaFotoDaIndicacao(arquivo));
+    } catch (erro) {
+      if ((erro as NodeJS.ErrnoException).code !== "ENOENT") throw erro;
+    }
+  }
+  console.log(`Fotos das indicações: ${fotosDasIndicacoesParaGravar.length} gravadas em ${diretorioDeFotosDasIndicacoes()}.`);
+}
 
 async function criarLogins(): Promise<void> {
   await cliente.query("delete from logins_avulsos where nome = any($1::text[])", [
@@ -3080,6 +3182,7 @@ async function resumo(): Promise<void> {
     ["Estoque — itens abaixo do mínimo", "select count(*) from (select i.id from itens_catalogo i join movimentacoes_estoque m on m.item_id = i.id where i.estoque_minimo_milesimos > 0 group by i.id, i.estoque_minimo_milesimos having sum(m.quantidade_milesimos) < i.estoque_minimo_milesimos) baixo"],
     ["Fornecedores", "select count(*) from fornecedores"],
     ["Logins avulsos", "select count(*) from logins_avulsos"],
+    ["Indicações — no site / escondidas / cliques 30 dias", "select (select count(*) from indicacoes where mostrar_no_site) || ' / ' || (select count(*) from indicacoes where not mostrar_no_site) || ' / ' || (select coalesce(sum(total), 0) from indicacao_cliques where dia > hoje_brasilia() - 30)"],
     ["Agenda — clientes / turmas / alunos", "select (select count(*) from clientes) || ' / ' || (select count(*) from turmas) || ' / ' || (select count(*) from turma_alunos)"],
     ["Agenda — eventos / inscrições / presenças", "select (select count(*) from eventos) || ' / ' || (select count(*) from inscricoes) || ' / ' || (select count(presenca) from inscricoes)"],
     ["Agenda — mensalidades (pagas / total)", "select count(documento_id) || ' / ' || count(*) from mensalidades"],
@@ -3138,6 +3241,7 @@ async function main(): Promise<void> {
   await cliente.connect();
   let arquivosAntigos: string[] = [];
   let arquivosAntigosDoPortfolio: string[] = [];
+  let arquivosAntigosDasIndicacoes: string[] = [];
   try {
     await cliente.query("begin");
     // As fotos de combinação que o banco tem agora — se a demonstração nova não as recriar, saem do disco.
@@ -3162,6 +3266,7 @@ async function main(): Promise<void> {
     await criarCatalogo();
     await criarFornecedores();
     await criarLogins();
+    arquivosAntigosDasIndicacoes = await criarIndicacoesDemo();
     estoqueDePartida();
     await criarAgenda();
     await criarQueimas();
@@ -3189,6 +3294,7 @@ async function main(): Promise<void> {
   }
   gravarFotosNoDisco(arquivosAntigos);
   gravarFotosDoPortfolioNoDisco(arquivosAntigosDoPortfolio);
+  gravarFotosDasIndicacoesNoDisco(arquivosAntigosDasIndicacoes);
   try {
     await resumo();
   } finally {
