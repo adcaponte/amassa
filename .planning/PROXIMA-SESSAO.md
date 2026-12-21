@@ -2,6 +2,8 @@
 
 *Até 21/12/2026 o título dizia: ATUALIZADO em 2026-12-15 (indicações — quick 261215-0og — feitas no `main` local, publicação autorizada pelo Theo e feita pelo orquestrador logo depois deste commit; o portfólio já está no ar).*
 
+> **21/12/2026, ~23h UTC — INDICAÇÕES: "Por que a gente indica" aceita 300 caracteres (eram 140), NO AR:** run `50915881992` verde nos 7 jobs (push `61851eb..85e7d57`); o log do `implantar` diz "Última migração aplicada no banco: 0043_indicacoes-nota-maior"; `/indicacoes` e `/api/health/indicacoes` 200.
+
 > **✅ 21/12/2026 — A ABA ESMALTES ESTÁ NO AR** (corrige o bloco logo abaixo, escrito antes do push): run `50892241464` verde nos 7 jobs (push `2d3cb1f..61851eb`); medido de fora em 21/12/2026: `/api/health/esmaltes` 200 {status:ok} (prova a 0042 aplicada), `/api/health`, `/backup`, `/indicacoes`, `/portfolio` 200, `/gestao` 307, foto sem sessão 401. Próximo do Theo: pôr as fotos de verdade pela aba e revisar os textos.
 
 > **🟡 21/12/2026 — ABA ESMALTES FEITA NO `main` LOCAL; NO MOMENTO DESTE COMMIT, AINDA NÃO PUBLICADA (quick `261221-mri`). Publicar foi autorizado pelo Theo no chat ("pode"); o orquestrador faz o push logo depois e mede de fora. UMA MIGRAÇÃO, `0042_foto-do-material` (só acrescenta a coluna `itens_catalogo.foto_arquivo`), automática pelo detector — o pipeline faz o backup e a aplica; já aplicada no banco LOCAL.**
