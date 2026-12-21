@@ -54,6 +54,8 @@ describe("tipoDoEsmalte — a primeira letra do código", () => {
     ["A08", "acetinado"],
     ["B07", "brilhante"],
     ["T00", "transparente"],
+    ["C01", "corante"],
+    ["c01", "corante"],
     ["X1", "outros"],
     ["07B", "outros"],
     [null, "sem_codigo"],
@@ -174,12 +176,13 @@ describe("filtrarEsmaltes e contarEsmaltes", () => {
   });
 });
 
-describe("agruparEsmaltes — R, A, B, T, Outros, Sem código", () => {
+describe("agruparEsmaltes — R, A, B, T, C, Outros, Sem código", () => {
   it("a ordem dos grupos e dentro deles; grupo vazio não aparece", () => {
     const itens = [
       esmalte({ nome: "Zinco", codigo: null }),
       esmalte({ nome: "Âmbar", codigo: null }),
       esmalte({ nome: "Outro", codigo: "X1" }),
+      esmalte({ nome: "Cobalto", codigo: "C01" }),
       esmalte({ nome: "Transparente", codigo: "T00" }),
       esmalte({ nome: "Lago", codigo: "B07" }),
       esmalte({ nome: "Menta", codigo: "B06" }),
@@ -190,6 +193,7 @@ describe("agruparEsmaltes — R, A, B, T, Outros, Sem código", () => {
       ["Reagentes", ["Maldivas"]],
       ["Brilhantes", ["Menta", "Lago"]],
       ["Transparente", ["Transparente"]],
+      ["Corantes", ["Cobalto"]],
       ["Outros", ["Outro"]],
       ["Sem código", ["Âmbar", "Zinco"]],
     ]);
@@ -197,6 +201,7 @@ describe("agruparEsmaltes — R, A, B, T, Outros, Sem código", () => {
       "reagente",
       "brilhante",
       "transparente",
+      "corante",
       "outros",
       "sem_codigo",
     ]);

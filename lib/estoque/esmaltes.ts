@@ -17,7 +17,7 @@ import { situacaoDoSaldo } from "./saldo";
 export const DIAS_DO_GASTO = 90;
 
 // Os tipos, na ordem da tela (D-12). A letra é a primeira do código; "Outros" são os códigos de outra letra.
-export type TipoDeEsmalte = "reagente" | "acetinado" | "brilhante" | "transparente" | "outros" | "sem_codigo";
+export type TipoDeEsmalte = "reagente" | "acetinado" | "brilhante" | "transparente" | "corante" | "outros" | "sem_codigo";
 
 export type DescricaoDoTipo = { valor: TipoDeEsmalte; rotulo: string; letra: string | null };
 
@@ -26,6 +26,8 @@ export const TIPOS_DE_ESMALTE: readonly DescricaoDoTipo[] = [
   { valor: "acetinado", rotulo: "Acetinados", letra: "A" },
   { valor: "brilhante", rotulo: "Brilhantes", letra: "B" },
   { valor: "transparente", rotulo: "Transparente", letra: "T" },
+  // Pedido do Theo no chat, 21/12/2026: C de Corante tem grupo e chip próprios.
+  { valor: "corante", rotulo: "Corantes", letra: "C" },
   { valor: "outros", rotulo: "Outros", letra: null },
   { valor: "sem_codigo", rotulo: "Sem código", letra: null },
 ];
