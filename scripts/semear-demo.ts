@@ -23,6 +23,11 @@
 // cliques nos últimos 40 dias. As indicações FICAM na limpeza geral, então a semeadura apaga só as próprias (pelo
 // link) antes de inserir de novo, com ou sem `--limpar`.
 //
+// Quick 261221-mri: a aba Esmaltes do Estoque (`/gestao/estoque?aba=esmaltes`) — nove dos catorze esmaltes ganham uma
+// foto SINTÉTICA (a plaquinha redonda na cor do esmalte), na pasta das fotos dos materiais
+// (`lib/estoque/caminho-fotos.ts`), gravada depois do commit; os outros cinco ficam sem, para a tela mostrar os dois
+// casos. O `--limpar` apaga do disco as que não voltarem.
+//
 // `--limpar` roda `db/limpeza/limpeza-geral.sql` — a MESMA limpeza do Roteiro 24 — dentro da mesma
 // transação da semeadura: apaga vendas, despesas, ordens, orçamentos, catálogo (menos os itens do
 // sistema), fornos, agenda, clientes, fornecedores, estoque e lembretes; guarda usuários, categorias,
@@ -72,6 +77,7 @@ import { materialPrevisto, previstoComPlano } from "../lib/producao/material";
 import { caminhoDaFotoDeCombinacao, diretorioDeFotosDeCombinacao } from "../lib/combinacoes/caminho-fotos";
 import { caminhoDaFotoDoPortfolio, diretorioDeFotosDoPortfolio } from "../lib/portfolio/caminho-fotos";
 import { caminhoDaFotoDaIndicacao, diretorioDeFotosDasIndicacoes } from "../lib/indicacoes/caminho-fotos";
+import { caminhoDaFotoDoMaterial, diretorioDeFotosDosMateriais } from "../lib/estoque/caminho-fotos";
 import { LADO_DA_FOTO_DA_INDICACAO } from "../lib/indicacoes/foto";
 
 import { destinoSemCredenciais, ehBancoLocal } from "./demo/banco-local";
@@ -1726,6 +1732,8 @@ const COR_DA_ARGILA: Record<CodigoArgila, string> = { MA: "#efe4cc", LO: "#b8b0a
 const COR_DO_ESMALTE: Record<string, string> = {
   B07: "#3f7f78", B06: "#8fcab2", B13: "#c9472f", B30: "#5c3a60", B32: "#d8c38c", B75: "#2f5e8e",
   A25: "#d9cfbc", A08: "#a8825c",
+  // Quick 261221-mri: os dois reagentes que ganham foto na aba Esmaltes.
+  R25: "#4aa3b5", R10: "#2e8c9a",
 };
 
 // Observação geral e capa escolhida de algumas fichas (a capa é a variante da foto, pela ordem de envio).
@@ -1859,6 +1867,73 @@ function gravarFotosNoDisco(arquivosAntigos: readonly string[]): void {
     }
   }
   console.log(`Fotos das combinações: ${fotosParaGravar.length} gravadas em ${diretorioDeFotosDeCombinacao()}${apagados > 0 ? `, ${apagados} antigas apagadas` : ""}.`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Quick 261221-mri — as fotos sintéticas dos esmaltes (a aba Esmaltes do Estoque)
+// ---------------------------------------------------------------------------------------------
+
+// Nove dos catorze: R64, R28, R40, B32 e T00 ficam sem foto, de propósito (o círculo "+ foto (opcional)").
+const ESMALTES_COM_FOTO = ["R25", "R10", "B07", "B06", "B13", "B30", "B75", "A08", "A25"] as const;
+
+function arquivoDoEsmalte(codigo: string): string {
+  const h = createHash("sha256").update(`amuleto-demo-esmalte:${codigo}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}.jpg`;
+}
+
+// A plaquinha de amostra: um disco na cor do esmalte sobre a mesa, com o furo do barbante e o brilho.
+async function imagemDoEsmalte(codigo: string): Promise<Buffer> {
+  const cor = COR_DO_ESMALTE[codigo];
+  if (!cor) {
+    throw new Error(`Esmalte ${codigo} da demo sem cor para a foto.`);
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960">
+  <defs>
+    <radialGradient id="esmalte" cx="40%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.4"/>
+      <stop offset="40%" stop-color="${cor}"/>
+      <stop offset="100%" stop-color="${cor}" stop-opacity="0.8"/>
+    </radialGradient>
+  </defs>
+  <rect width="100%" height="100%" fill="#d9cdbf"/>
+  <circle cx="480" cy="492" r="430" fill="#000000" opacity="0.15"/>
+  <circle cx="480" cy="480" r="430" fill="${COR_DA_ARGILA.MA}"/>
+  <circle cx="480" cy="480" r="412" fill="url(#esmalte)"/>
+  <circle cx="480" cy="130" r="26" fill="#d9cdbf"/>
+  <ellipse cx="350" cy="320" rx="95" ry="38" fill="#ffffff" opacity="0.3" transform="rotate(-28 350 320)"/>
+</svg>`;
+  return sharp(Buffer.from(svg)).jpeg({ quality: 78 }).toBuffer();
+}
+
+const fotosDosEsmaltesParaGravar: { arquivo: string; buffer: Buffer }[] = [];
+
+// Dentro da transação, depois do catálogo: a coluna `foto_arquivo` dos nove.
+async function porFotosNosEsmaltes(): Promise<void> {
+  for (const codigo of ESMALTES_COM_FOTO) {
+    const arquivo = arquivoDoEsmalte(codigo);
+    fotosDosEsmaltesParaGravar.push({ arquivo, buffer: await imagemDoEsmalte(codigo) });
+    await cliente.query("update itens_catalogo set foto_arquivo = $2 where id = $1", [item(chaveDoEsmalte(codigo)).id, arquivo]);
+  }
+}
+
+// Depois do commit: grava as fotos e apaga as antigas que não voltaram (molde de `gravarFotosNoDisco`).
+function gravarFotosDosEsmaltesNoDisco(arquivosAntigos: readonly string[]): void {
+  mkdirSync(diretorioDeFotosDosMateriais(), { recursive: true });
+  for (const foto of fotosDosEsmaltesParaGravar) {
+    writeFileSync(caminhoDaFotoDoMaterial(foto.arquivo), foto.buffer);
+  }
+  const novos = new Set(fotosDosEsmaltesParaGravar.map((foto) => foto.arquivo));
+  let apagados = 0;
+  for (const arquivo of arquivosAntigos) {
+    if (novos.has(arquivo)) continue;
+    try {
+      unlinkSync(caminhoDaFotoDoMaterial(arquivo));
+      apagados += 1;
+    } catch (erro) {
+      if ((erro as NodeJS.ErrnoException).code !== "ENOENT") throw erro;
+    }
+  }
+  console.log(`Fotos dos esmaltes: ${fotosDosEsmaltesParaGravar.length} gravadas em ${diretorioDeFotosDosMateriais()}${apagados > 0 ? `, ${apagados} antigas apagadas` : ""}.`);
 }
 
 // Orçamentos que não viraram ordem: rascunhos, enviados esperando resposta e recusados.
@@ -3180,6 +3255,7 @@ async function resumo(): Promise<void> {
     ["Catálogo (itens sem chave do sistema)", "select count(*) from itens_catalogo where chave_do_sistema is null"],
     ["Estoque — movimentações", "select count(*) from movimentacoes_estoque"],
     ["Estoque — itens abaixo do mínimo", "select count(*) from (select i.id from itens_catalogo i join movimentacoes_estoque m on m.item_id = i.id where i.estoque_minimo_milesimos > 0 group by i.id, i.estoque_minimo_milesimos having sum(m.quantidade_milesimos) < i.estoque_minimo_milesimos) baixo"],
+    ["Esmaltes — com foto / sem foto", "select count(i.foto_arquivo) || ' / ' || count(*) filter (where i.foto_arquivo is null) from itens_catalogo i join categorias c on c.id = i.categoria_compra_id where c.chave_do_sistema = 'esmalte' and i.ativo"],
     ["Fornecedores", "select count(*) from fornecedores"],
     ["Logins avulsos", "select count(*) from logins_avulsos"],
     ["Indicações — no site / escondidas / cliques 30 dias", "select (select count(*) from indicacoes where mostrar_no_site) || ' / ' || (select count(*) from indicacoes where not mostrar_no_site) || ' / ' || (select coalesce(sum(total), 0) from indicacao_cliques where dia > hoje_brasilia() - 30)"],
@@ -3242,12 +3318,15 @@ async function main(): Promise<void> {
   let arquivosAntigos: string[] = [];
   let arquivosAntigosDoPortfolio: string[] = [];
   let arquivosAntigosDasIndicacoes: string[] = [];
+  let arquivosAntigosDosEsmaltes: string[] = [];
   try {
     await cliente.query("begin");
     // As fotos de combinação que o banco tem agora — se a demonstração nova não as recriar, saem do disco.
     arquivosAntigos = (await linhas<{ arquivo: string }>("select arquivo from combinacao_fotos")).map((linha) => linha.arquivo);
     // Idem para as fotos do portfólio (quick 261213-2vu).
     arquivosAntigosDoPortfolio = (await linhas<{ arquivo: string }>("select arquivo from portfolio_fotos")).map((linha) => linha.arquivo);
+    // E as dos materiais (quick 261221-mri) — ANTES da limpeza, que apaga as linhas.
+    arquivosAntigosDosEsmaltes = (await linhas<{ arquivo: string }>("select foto_arquivo as arquivo from itens_catalogo where foto_arquivo is not null")).map((linha) => linha.arquivo);
     if (limpar) {
       console.log("Limpando os dados de uso (db/limpeza/limpeza-geral.sql)...");
       await cliente.query(readFileSync(path.join("db", "limpeza", "limpeza-geral.sql"), "utf8"));
@@ -3264,6 +3343,7 @@ async function main(): Promise<void> {
     await carregarCategorias();
     await prepararConfiguracao();
     await criarCatalogo();
+    await porFotosNosEsmaltes();
     await criarFornecedores();
     await criarLogins();
     arquivosAntigosDasIndicacoes = await criarIndicacoesDemo();
@@ -3295,6 +3375,7 @@ async function main(): Promise<void> {
   gravarFotosNoDisco(arquivosAntigos);
   gravarFotosDoPortfolioNoDisco(arquivosAntigosDoPortfolio);
   gravarFotosDasIndicacoesNoDisco(arquivosAntigosDasIndicacoes);
+  gravarFotosDosEsmaltesNoDisco(arquivosAntigosDosEsmaltes);
   try {
     await resumo();
   } finally {
