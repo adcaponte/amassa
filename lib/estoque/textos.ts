@@ -671,6 +671,8 @@ export const FRASE_FOTO_NAO_ABRIU = "Não deu para abrir a foto agora. Tente de 
 export const FRASE_ESCOLHA_UMA_FOTO = "Escolha uma foto.";
 export const FRASE_FOTO_NAO_PROCESSOU =
   "Não deu para preparar essa foto. Tente outra (JPEG, PNG, WebP ou HEIC).";
+export const FRASE_ACAO_DA_FOTO_INVALIDA =
+  "Não deu para entender o que fazer com a foto. Escolha a foto de novo.";
 export const FRASE_FOTO_SO_DE_ESMALTE = "A foto é só para material da categoria Esmalte.";
 export const FRASE_FALHA_AO_SALVAR_FOTO =
   "Não deu para salvar a foto. Verifique a internet e tente de novo.";
@@ -708,6 +710,14 @@ export function altDaFotoDoEsmalte(nome: string): string {
   return `Foto do esmalte ${nome}`;
 }
 export const ROTULO_FECHAR_FOTO = "Fechar a foto";
+
+// O campo das folhas "Novo material" e "Editar material".
+export const ROTULO_FOTO_DO_MATERIAL = "Foto";
+export const DICA_FOTO_DO_MATERIAL = "Aparece na aba Esmaltes. Dá para pôr ou trocar depois.";
+export const TEXTO_SEM_FOTO = "sem foto";
+export const TEXTO_PREPARANDO_FOTO = "Preparando a foto…";
+export const TEXTO_FOTO_SAI_AO_SALVAR = "A foto sai quando você salvar.";
+export const ROTULO_DESFAZER = "Desfazer";
 
 // A aba.
 export const SEM_CODIGO = "sem código";

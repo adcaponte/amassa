@@ -273,6 +273,10 @@ tudo o que está **dentro** da pasta (as fotos dos orçamentos, a subpasta `comb
 pasta, e **pula a subpasta `indicacoes`**: as indicações do site ficam (são configuração da casa), e as fotos delas
 ficam junto.
 
+**Desde 21/12/2026** (quick 261221-mri): a subpasta `esmaltes` — a foto opcional dos materiais, da aba Esmaltes do
+Estoque — sai neste passo junto com as outras. É o certo: os materiais também saem, na limpeza do banco. O comando é o
+mesmo.
+
 *Até 15/12/2026 este passo dizia:* `sudo find /opt/amassa/dados/fotos-orcamentos -mindepth 1 -delete` — que
 apagaria também as fotos das indicações, cujas linhas ficam.
 
@@ -291,7 +295,8 @@ sudo find /opt/amassa/dados/fotos-orcamentos /opt/amassa/dados/anexos-fornecedor
 ```
 
 **O que você deve ver:** **`0`**. A subpasta `fotos-orcamentos/indicacoes` (e o que há dentro dela) fica de fora da
-conta — ela continua lá de propósito.
+conta — ela continua lá de propósito. A `esmaltes` (desde 21/12/2026, quick 261221-mri) não aparece: saiu no Passo B17,
+como os materiais saíram do banco.
 
 *Até 15/12/2026 este passo dizia:* `sudo find /opt/amassa/dados/fotos-orcamentos /opt/amassa/dados/anexos-fornecedores -mindepth 1 | wc -l`.
 

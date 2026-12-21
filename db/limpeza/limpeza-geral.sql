@@ -49,6 +49,10 @@
 --   por dia) entraram em FICA — configuração da casa, como `logins_avulsos` (o briefing das indicações, §7). Os
 --   ARQUIVOS das fotos moram em `fotos-orcamentos/indicacoes/`, que o Roteiro 24 passa a PRESERVAR (os passos B17
 --   e B19). São 58 tabelas, 41 a apagar.
+--   21/12/2026 (quick 261221-mri): a 0042 só acrescenta a COLUNA `itens_catalogo.foto_arquivo` (a foto opcional do
+--   material, aba Esmaltes) — nenhuma tabela nova. Os itens sem chave saem aqui e, com eles, os nomes das fotos; os
+--   ARQUIVOS moram em `fotos-orcamentos/esmaltes/`, que o passo B17 do Roteiro 24 apaga. Os itens do sistema nunca
+--   têm foto. Continuam 58 tabelas, 41 a apagar.
 --
 -- Por que TRUNCATE e não DELETE: as restrições de soma do Financeiro são `constraint trigger`
 -- adiadas (0015: `conferir_soma_apos_linha`, `_apos_parcela`, `_apos_documento`) que um DELETE

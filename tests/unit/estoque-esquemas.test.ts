@@ -8,9 +8,11 @@ import {
   esquemaNovoMaterial,
   esquemaRegistrarMovimentacao,
   esquemaSalvarMaterial,
+  lerEntradaDoMaterial,
   textoParaMilesimos,
 } from "@/lib/estoque/esquemas";
 import {
+  FRASE_ACAO_DA_FOTO_INVALIDA,
   FRASE_CONTADO_VAZIO,
   FRASE_DESTINO_OBRIGATORIO,
   FRASE_ESCOLHA_UMA_FOTO,
@@ -535,6 +537,75 @@ describe("esquemaDefinirFoto — pôr a foto direto na aba Esmaltes (quick 26122
     expect(primeiraMensagem(esquemaDefinirFoto.safeParse({ itemId: ITEM_ID, arquivo: null }))).toBe(
       FRASE_ESCOLHA_UMA_FOTO,
     );
+  });
+});
+
+describe("lerEntradaDoMaterial — o objeto de hoje ou um FormData com a foto (quick 261221-mri, D-15)", () => {
+  const CAMPOS = {
+    nome: "Verde lago",
+    unidade: "g",
+    categoriaCompraId: ITEM_ID,
+    minimoTexto: "250",
+    observacoesTexto: "",
+    codigoTexto: "B07",
+  };
+  function formulario(foto: string | null, arquivo?: File): FormData {
+    const dados = new FormData();
+    for (const [campo, valor] of Object.entries(CAMPOS)) dados.set(campo, valor);
+    if (foto !== null) dados.set("foto", foto);
+    if (arquivo) dados.set("arquivo", arquivo);
+    return dados;
+  }
+
+  it("objeto → os campos intocados e a foto como está", () => {
+    const entrada = lerEntradaDoMaterial(CAMPOS);
+    expect(entrada).toEqual({ ok: true, campos: CAMPOS, foto: { acao: "manter" } });
+    expect(entrada.ok && entrada.campos).toBe(CAMPOS);
+    expect(lerEntradaDoMaterial(null)).toEqual({ ok: true, campos: null, foto: { acao: "manter" } });
+  });
+
+  it("FormData → os mesmos campos em texto, sem `foto` nem `arquivo` misturados, mais a ação e o arquivo", () => {
+    const arquivo = new File(["x"], "foto.jpg", { type: "image/jpeg" });
+    expect(lerEntradaDoMaterial(formulario("trocar", arquivo))).toEqual({
+      ok: true,
+      campos: CAMPOS,
+      foto: { acao: "trocar", arquivo },
+    });
+    expect(lerEntradaDoMaterial(formulario("tirar"))).toEqual({ ok: true, campos: CAMPOS, foto: { acao: "tirar" } });
+    expect(lerEntradaDoMaterial(formulario("manter", arquivo))).toEqual({
+      ok: true,
+      campos: CAMPOS,
+      foto: { acao: "manter" },
+    });
+  });
+
+  it("unidade e categoria vazias viram nulo, como a folha manda no objeto", () => {
+    const dados = formulario("tirar");
+    dados.set("unidade", "");
+    dados.set("categoriaCompraId", "");
+    const entrada = lerEntradaDoMaterial(dados);
+    expect(entrada.ok && entrada.campos).toEqual({ ...CAMPOS, unidade: null, categoriaCompraId: null });
+  });
+
+  it("ação desconhecida ou ausente → recusa no campo da foto", () => {
+    for (const acao of ["apagar", "", null]) {
+      expect(lerEntradaDoMaterial(formulario(acao))).toEqual({
+        ok: false,
+        erro: FRASE_ACAO_DA_FOTO_INVALIDA,
+        campo: "foto",
+      });
+    }
+  });
+
+  it("“trocar” sem arquivo (ou com 0 byte) → “Escolha uma foto.” no campo da foto", () => {
+    const recusa = { ok: false, erro: FRASE_ESCOLHA_UMA_FOTO, campo: "foto" };
+    expect(lerEntradaDoMaterial(formulario("trocar"))).toEqual(recusa);
+    expect(lerEntradaDoMaterial(formulario("trocar", new File([], "foto.jpg")))).toEqual(recusa);
+  });
+
+  it("o erro da foto volta para o campo da foto", () => {
+    expect(campoDoMaterial(["foto"], "qualquer")).toBe("foto");
+    expect(campoDoMaterial(["arquivo"], "qualquer")).toBe("foto");
   });
 });
 

@@ -38,8 +38,10 @@ import { ConfirmarDesativacao } from "@/components/amassa/cadastros/confirmar-de
 import { Folha, FolhaCabecalho, FolhaCorpo, FolhaRodape } from "@/components/amassa/folha";
 
 import { CampoCodigoDoMaterial } from "./campo-codigo-do-material";
+import { CampoFotoDoMaterial } from "./campo-foto-do-material";
 import { formatarMilesimos } from "./cartao-saldo";
 import { milesimosParaCampo } from "./folha-movimentacao";
+import { envioDoMaterial, useFotoDoMaterial } from "./usar-foto-do-material";
 
 type ErroDoMaterial = { campo: CampoDoMaterial; mensagem: string };
 
@@ -52,7 +54,8 @@ export type FolhaEditarMaterialProps = {
 // "Editar material" (UI-SPEC §"Folha Editar material", D-01, EST-02): o Estoque acrescenta ao item
 // só o que é dele. Nome, unidade e categoria da compra (com a área) aparecem SÓ para leitura, com o
 // caminho para mudar — dois lugares editando o mesmo campo seriam duas verdades. Os campos são o
-// estoque mínimo (em {un}, ≥ 0) e as observações (até 500). Nenhum campo de saldo (D-17).
+// estoque mínimo (em {un}, ≥ 0) e as observações (até 500). Nenhum campo de saldo (D-17). Quick 261221-mri: num
+// material da categoria Esmalte, um último campo, "Foto (opcional)" — "Tirar foto" só marca, e vale ao salvar.
 //
 // "Desativar material" (à esquerda, `outline`, texto na cor da tinta — é reversível) abre a
 // confirmação ÚNICA da fase (`ConfirmarDesativacao`, `substantivo="material"`), com o número de
@@ -69,6 +72,7 @@ export function FolhaEditarMaterial({ resumo, aoFechar }: FolhaEditarMaterialPro
   const [confirmando, setConfirmando] = useState(false);
   const [desativando, setDesativando] = useState(false);
   const [erroDaDesativacao, setErroDaDesativacao] = useState<string | null>(null);
+  const foto = useFotoDoMaterial(resumo.fotoId !== null);
   // Guarda síncrona contra o toque duplo nos dois botões que gravam.
   const emVoo = useRef(false);
   const campos = useRef<Partial<Record<CampoDoMaterial, HTMLElement | null>>>({});
@@ -84,19 +88,19 @@ export function FolhaEditarMaterial({ resumo, aoFechar }: FolhaEditarMaterialPro
   }
 
   async function salvar() {
-    if (emVoo.current) {
+    if (emVoo.current || foto.preparando) {
       return;
     }
     emVoo.current = true;
     setSalvando(true);
     setErro(null);
     try {
-      const resposta = await salvarMaterial({
-        itemId: resumo.id,
-        minimoTexto,
-        observacoesTexto,
-        codigoTexto: codigo,
-      });
+      const resposta = await salvarMaterial(
+        envioDoMaterial(
+          { itemId: resumo.id, minimoTexto, observacoesTexto, codigoTexto: codigo },
+          foto.estado,
+        ),
+      );
       if (!resposta.ok) {
         setErro({ campo: resposta.campo, mensagem: resposta.erro });
         campos.current[resposta.campo]?.focus();
@@ -293,6 +297,20 @@ export function FolhaEditarMaterial({ resumo, aoFechar }: FolhaEditarMaterialPro
                 />
                 {mensagemDe("observacoes")}
               </div>
+
+              {resumo.categoriaDeMaterial === "esmalte" ? (
+                <CampoFotoDoMaterial
+                  prefixo="editar-material"
+                  foto={foto}
+                  fotoIdGuardada={resumo.fotoId}
+                  aoMudar={() => limparErroDe("foto")}
+                  erro={erro}
+                  registrarCampo={(campo) => (elemento) => {
+                    campos.current[campo] = elemento;
+                  }}
+                  desabilitado={ocupado}
+                />
+              ) : null}
             </FolhaCorpo>
 
             {/* Rodapé preso por flex: "Desativar material" à esquerda · "Salvar material". O erro
@@ -318,7 +336,7 @@ export function FolhaEditarMaterial({ resumo, aoFechar }: FolhaEditarMaterialPro
                 <Button
                   type="submit"
                   data-testid="editar-material-salvar"
-                  disabled={ocupado}
+                  disabled={ocupado || foto.preparando}
                   aria-busy={salvando ? "true" : undefined}
                   className="text-corpo h-auto min-h-[52px] flex-1 px-4 font-semibold leading-tight whitespace-normal"
                 >

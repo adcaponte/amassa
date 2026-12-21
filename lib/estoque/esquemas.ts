@@ -24,6 +24,7 @@ import { codigoValido, normalizarCodigo } from "./categoria-de-material";
 import {
   FRASE_CONTADO_VAZIO,
   FRASE_CONTAGEM_DESATUALIZADA,
+  FRASE_ACAO_DA_FOTO_INVALIDA,
   FRASE_CODIGO_INVALIDO,
   FRASE_CUSTO_DA_CONTAGEM,
   FRASE_DESTINO_OBRIGATORIO,
@@ -385,6 +386,39 @@ export const esquemaDefinirFoto = z.object({
 // "Tirar foto" direto na aba (`tirarFotoDoMaterial`).
 export const esquemaTirarFoto = esquemaDefinirFoto.pick({ itemId: true });
 
+// O que fazer com a foto no envio das folhas de material (D-15): deixar como está, pôr esta no lugar, tirar.
+export type FotoDoEnvio = { acao: "manter" } | { acao: "tirar" } | { acao: "trocar"; arquivo: File };
+
+export type EntradaDoMaterial =
+  | { ok: true; campos: unknown; foto: FotoDoEnvio }
+  | { ok: false; erro: string; campo: "foto" };
+
+// `criarMaterial` e `salvarMaterial` recebem UM argumento: o objeto de sempre — quando ninguém mexeu na foto, e aí
+// nada muda — ou um `FormData` com os mesmos campos em texto mais `foto` ("manter", "trocar", "tirar") e
+// `arquivo` (um arquivo só atravessa uma Server Action assim). Aqui os dois viram a mesma coisa; os campos seguem
+// para os esquemas de cima, com as mesmas frases.
+export function lerEntradaDoMaterial(entrada: unknown): EntradaDoMaterial {
+  if (!(entrada instanceof FormData)) {
+    return { ok: true, campos: entrada, foto: { acao: "manter" } };
+  }
+
+  const campos: Record<string, string | null> = {};
+  for (const [nome, valor] of entrada.entries()) {
+    if (nome !== "foto" && nome !== "arquivo" && typeof valor === "string") campos[nome] = valor;
+  }
+  // O `FormData` não leva nulo: o seletor sem escolha chega vazio.
+  for (const nome of ["unidade", "categoriaCompraId"]) {
+    if (campos[nome] === "") campos[nome] = null;
+  }
+
+  const acao = entrada.get("foto");
+  if (acao === "manter" || acao === "tirar") return { ok: true, campos, foto: { acao } };
+  if (acao !== "trocar") return { ok: false, erro: FRASE_ACAO_DA_FOTO_INVALIDA, campo: "foto" };
+  const arquivo = arquivoDeFoto(entrada.get("arquivo"));
+  if (!arquivo) return { ok: false, erro: FRASE_ESCOLHA_UMA_FOTO, campo: "foto" };
+  return { ok: true, campos, foto: { acao, arquivo } };
+}
+
 function textoOuVazio(valor: unknown): string {
   return typeof valor === "string" ? valor : "";
 }
@@ -425,6 +459,7 @@ export type CampoDoMaterial =
   | "minimo"
   | "observacoes"
   | "codigo"
+  | "foto"
   | "geral";
 
 const CAMPO_DO_CAMINHO: Record<string, CampoDoMaterial> = {
@@ -434,6 +469,8 @@ const CAMPO_DO_CAMINHO: Record<string, CampoDoMaterial> = {
   minimoTexto: "minimo",
   observacoesTexto: "observacoes",
   codigoTexto: "codigo",
+  foto: "foto",
+  arquivo: "foto",
 };
 
 // O campo de um problema do Zod: pelo caminho (o nome, o mínimo, as observações) ou, quando a

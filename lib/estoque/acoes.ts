@@ -33,7 +33,9 @@ import {
   esquemaNovoMaterial,
   esquemaRegistrarMovimentacao,
   esquemaSalvarMaterial,
+  lerEntradaDoMaterial,
   type CampoDoMaterial,
+  type FotoDoEnvio,
   type RegistrarMovimentacaoValidado,
 } from "./esquemas";
 import {
@@ -49,6 +51,7 @@ import type { ModoDaContagem } from "./contagem";
 import type { ProdutoQueGasta } from "./historico";
 import { areaDoItemNoEstoque } from "./saldo";
 import { pedidoDeEntradaManual, pedidoDeSaidaManual, type PedidoDeMovimentacao } from "./pedidos";
+import { apagarFotoDoDisco, gravarFotoNoDisco, prepararFotoDoMaterial } from "./foto-do-material";
 import { categoriaDeMaterialDaChave, type CategoriaDeMaterial } from "./categoria-de-material";
 import {
   FRASE_CODIGO_JA_USADO,
@@ -58,6 +61,7 @@ import {
   FRASE_FALHA_AO_CADASTRAR,
   FRASE_FALHA_AO_GRAVAR_CONTAGEM,
   FRASE_FALHA_AO_REGISTRAR,
+  FRASE_FOTO_SO_DE_ESMALTE,
   FRASE_FALHA_AO_SALVAR_MATERIAL,
   FRASE_MATERIAL_NAO_EXISTE_MAIS,
   LIMITE_DO_VINCULO,
@@ -391,11 +395,20 @@ export type MaterialCadastrado = {
 // `categoriaDeCompraValida` (existe, é de custo ou geral, está ativa — T-06-40), a mesma regra do
 // Cadastros. Nome repetido é permitido, como no Cadastros (o catálogo não tem nome único). O toque
 // duplo é barrado na folha (botão desabilitado em voo).
+//
+// Quick 261221-mri (D-15): com a categoria Esmalte, a foto opcional vem no MESMO envio (um `FormData` —
+// `lerEntradaDoMaterial`). Ela é preparada depois dos campos, da categoria e do código, e gravada antes da linha:
+// foto recusada não cria o material, e linha que falha não deixa arquivo no disco.
 export async function criarMaterial(
-  entradaBruta: unknown,
+  entrada: unknown,
 ): Promise<ResultadoDoMaterial<MaterialCadastrado>> {
   await exigirUsuario();
 
+  const lida = lerEntradaDoMaterial(entrada);
+  if (!lida.ok) {
+    return lida;
+  }
+  const { campos: entradaBruta, foto } = lida;
   const item = esquemaItem(new Map()).safeParse(entradaDeItemDoMaterial(entradaBruta));
   if (!item.success) {
     return falhaDeValidacao(item);
@@ -413,6 +426,7 @@ export async function criarMaterial(
   }
 
   let cadastrado: MaterialCadastrado;
+  let arquivoNovo: string | null = null;
   try {
     const [categoria] = await db
       .select({
@@ -431,6 +445,18 @@ export async function criarMaterial(
     if (repetido) {
       return repetido;
     }
+    const categoriaDeMaterial = categoriaDeMaterialDaChave(categoria.chaveDoSistema);
+    // "Tirar" num material que ainda não existe é o mesmo que não ter foto.
+    if (foto.acao === "trocar") {
+      if (categoriaDeMaterial !== "esmalte") {
+        return { ok: false, erro: FRASE_FOTO_SO_DE_ESMALTE, campo: "foto" };
+      }
+      const preparada = await prepararFotoDoMaterial(foto.arquivo);
+      if (!preparada.ok) {
+        return { ok: false, erro: preparada.erro, campo: "foto" };
+      }
+      arquivoNovo = await gravarFotoNoDisco(preparada.buffer);
+    }
 
     const [linha] = await db
       .insert(itensCatalogo)
@@ -447,6 +473,7 @@ export async function criarMaterial(
         estoqueMinimoMilesimos: minimoTexto,
         observacoes: observacoesTexto,
         codigo,
+        fotoArquivo: arquivoNovo,
       })
       .returning({ id: itensCatalogo.id });
 
@@ -454,15 +481,19 @@ export async function criarMaterial(
       id: linha.id,
       nome,
       codigo,
-      categoriaDeMaterial: categoriaDeMaterialDaChave(categoria.chaveDoSistema),
+      categoriaDeMaterial,
       unidade,
       estoqueMinimoMilesimos: minimoTexto,
       area: areaDoItemNoEstoque({ compra: categoria.area, venda: null }),
       categoriaCompraNome: categoria.nome,
     };
   } catch (erro) {
+    if (arquivoNovo) {
+      await apagarFotoDoDisco(arquivoNovo);
+    }
     if (codigoDoErroPostgres(erro) === "23505") {
-      // O único `unique` que este insert pode ferir é o do código (outro celular, no meio).
+      // O único `unique` que este insert pode ferir é o do código (outro celular, no meio) — o nome da foto é um
+      // uuid novo.
       return { ok: false, erro: FRASE_CODIGO_JA_USADO, campo: "codigo" };
     }
     console.error(
@@ -504,17 +535,28 @@ async function codigoJaUsado(
 // "Editar material" (EST-02, D-01): `exigirUsuario()` é a PRIMEIRA instrução (T-06-39). Atualiza
 // SÓ o mínimo, as observações e — desde a quick 261211-0fm — o código de um item que existe e tem
 // estoque próprio; nome, unidade e categoria nunca (T-06-41; o gatilho P0001 da 0023 guarda a unidade de
-// qualquer forma). Código AUSENTE na entrada (cliente antigo) não mexe na coluna.
-export async function salvarMaterial(entradaBruta: unknown): Promise<ResultadoDoMaterial<{ id: string }>> {
+// qualquer forma). Código AUSENTE na entrada (cliente antigo) não mexe na coluna. Quick 261221-mri (D-15): a foto do
+// esmalte também se troca ou tira aqui, no mesmo envio (`salvarMaterialComFoto`); sem mexer nela, é o update de
+// sempre.
+export async function salvarMaterial(entrada: unknown): Promise<ResultadoDoMaterial<{ id: string }>> {
   await exigirUsuario();
 
-  const resultado = esquemaSalvarMaterial.safeParse(entradaBruta);
+  const lida = lerEntradaDoMaterial(entrada);
+  if (!lida.ok) {
+    return lida;
+  }
+  const resultado = esquemaSalvarMaterial.safeParse(lida.campos);
   if (!resultado.success) {
     return falhaDeValidacao(resultado);
   }
   const { itemId, minimoTexto, observacoesTexto, codigoTexto } = resultado.data;
 
-  let atualizados: { id: string }[];
+  const valores = {
+    estoqueMinimoMilesimos: minimoTexto,
+    observacoes: observacoesTexto,
+    ...(codigoTexto !== undefined ? { codigo: codigoTexto } : {}),
+  };
+
   try {
     if (codigoTexto !== undefined) {
       const repetido = await codigoJaUsado(codigoTexto, itemId);
@@ -522,15 +564,21 @@ export async function salvarMaterial(entradaBruta: unknown): Promise<ResultadoDo
         return repetido;
       }
     }
-    atualizados = await db
-      .update(itensCatalogo)
-      .set({
-        estoqueMinimoMilesimos: minimoTexto,
-        observacoes: observacoesTexto,
-        ...(codigoTexto !== undefined ? { codigo: codigoTexto } : {}),
-      })
-      .where(and(eq(itensCatalogo.id, itemId), eq(itensCatalogo.controlaEstoque, true)))
-      .returning({ id: itensCatalogo.id });
+    if (lida.foto.acao === "manter") {
+      const atualizados = await db
+        .update(itensCatalogo)
+        .set(valores)
+        .where(and(eq(itensCatalogo.id, itemId), eq(itensCatalogo.controlaEstoque, true)))
+        .returning({ id: itensCatalogo.id });
+      if (atualizados.length === 0) {
+        return { ok: false, erro: FRASE_MATERIAL_NAO_EXISTE_MAIS, campo: "geral" };
+      }
+    } else {
+      const recusa = await salvarMaterialComFoto(itemId, valores, lida.foto);
+      if (recusa) {
+        return recusa;
+      }
+    }
   } catch (erro) {
     if (codigoDoErroPostgres(erro) === "23505") {
       return { ok: false, erro: FRASE_CODIGO_JA_USADO, campo: "codigo" };
@@ -541,13 +589,78 @@ export async function salvarMaterial(entradaBruta: unknown): Promise<ResultadoDo
     );
     return { ok: false, erro: FRASE_FALHA_AO_SALVAR_MATERIAL, campo: "geral" };
   }
-  if (atualizados.length === 0) {
-    return { ok: false, erro: FRASE_MATERIAL_NAO_EXISTE_MAIS, campo: "geral" };
-  }
 
   revalidatePath(rotaDeGestao("/estoque"));
   revalidatePath(rotaDeGestao("/"));
   return { ok: true, dados: { id: itemId } };
+}
+
+// O `salvarMaterial` que também troca ou tira a foto: a foto nova é preparada FORA da transação; dentro dela, trava
+// o item, confere a categoria (só para trocar — tirar vale em qualquer uma), grava o arquivo e faz UM update com
+// tudo. Falhou: o arquivo novo sai do disco e o erro segue para quem chamou. O arquivo antigo só é apagado depois do
+// commit. Devolve a recusa, ou `null`. Privada: quem autoriza é `salvarMaterial`.
+async function salvarMaterialComFoto(
+  itemId: string,
+  valores: { estoqueMinimoMilesimos: number; observacoes: string | null; codigo?: string | null },
+  foto: Exclude<FotoDoEnvio, { acao: "manter" }>,
+): Promise<{ ok: false; erro: string; campo: CampoDoMaterial } | null> {
+  let buffer: Buffer | null = null;
+  if (foto.acao === "trocar") {
+    const preparada = await prepararFotoDoMaterial(foto.arquivo);
+    if (!preparada.ok) {
+      return { ok: false, erro: preparada.erro, campo: "foto" };
+    }
+    buffer = preparada.buffer;
+  }
+
+  const gravado: { arquivoNovo: string | null } = { arquivoNovo: null };
+  let arquivoAntigo: string | null;
+  try {
+    const desfecho = await db.transaction(async (tx) => {
+      const [item] = await tx
+        .select({
+          categoriaCompraId: itensCatalogo.categoriaCompraId,
+          fotoArquivo: itensCatalogo.fotoArquivo,
+        })
+        .from(itensCatalogo)
+        .where(and(eq(itensCatalogo.id, itemId), eq(itensCatalogo.controlaEstoque, true)))
+        .for("update");
+      if (!item) {
+        return { ok: false, erro: FRASE_MATERIAL_NAO_EXISTE_MAIS, campo: "geral" } as const;
+      }
+      if (buffer) {
+        // Em separado: `for update` com `leftJoin` é recusado pelo Postgres.
+        const [categoria] = item.categoriaCompraId
+          ? await tx
+              .select({ chave: categorias.chaveDoSistema })
+              .from(categorias)
+              .where(eq(categorias.id, item.categoriaCompraId))
+          : [];
+        if (categoriaDeMaterialDaChave(categoria?.chave) !== "esmalte") {
+          return { ok: false, erro: FRASE_FOTO_SO_DE_ESMALTE, campo: "foto" } as const;
+        }
+        gravado.arquivoNovo = await gravarFotoNoDisco(buffer);
+      }
+      await tx
+        .update(itensCatalogo)
+        .set({ ...valores, fotoArquivo: gravado.arquivoNovo })
+        .where(eq(itensCatalogo.id, itemId));
+      return { ok: true, arquivoAntigo: item.fotoArquivo } as const;
+    });
+    if (!desfecho.ok) {
+      return desfecho;
+    }
+    arquivoAntigo = desfecho.arquivoAntigo;
+  } catch (erro) {
+    if (gravado.arquivoNovo) {
+      await apagarFotoDoDisco(gravado.arquivoNovo);
+    }
+    throw erro;
+  }
+  if (arquivoAntigo) {
+    await apagarFotoDoDisco(arquivoAntigo);
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------------

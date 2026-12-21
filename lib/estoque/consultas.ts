@@ -654,6 +654,9 @@ export type CategoriaDeCompraAtiva = {
   id: string;
   nome: string;
   area: AreaFinanceira;
+  // Quick 261221-mri: argila, esmalte ou insumo pela chave da categoria (nulo nas outras) — o campo da foto só
+  // existe com a categoria Esmalte.
+  categoriaDeMaterial: CategoriaDeMaterial | null;
 };
 
 // As opções de "Categoria da compra" do "+ Novo material": as categorias ATIVAS dos grupos
@@ -661,11 +664,20 @@ export type CategoriaDeCompraAtiva = {
 // confere de novo por `categoriaDeCompraValida` com a categoria lida do banco (T-06-40). Com a
 // área, para a opção "{categoria} · {área}" e a dica "diz a área — {área}".
 export async function listarCategoriasDeCompraAtivas(): Promise<CategoriaDeCompraAtiva[]> {
-  return db
-    .select({ id: categorias.id, nome: categorias.nome, area: categorias.area })
+  const linhas = await db
+    .select({
+      id: categorias.id,
+      nome: categorias.nome,
+      area: categorias.area,
+      chave: categorias.chaveDoSistema,
+    })
     .from(categorias)
     .where(and(eq(categorias.ativa, true), inArray(categorias.grupo, ["custo", "geral"])))
     .orderBy(asc(categorias.nome));
+  return linhas.map(({ chave, ...categoria }) => ({
+    ...categoria,
+    categoriaDeMaterial: categoriaDeMaterialDaChave(chave),
+  }));
 }
 
 // ---------------------------------------------------------------------------------------------

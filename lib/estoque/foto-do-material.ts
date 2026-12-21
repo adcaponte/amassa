@@ -37,7 +37,13 @@ export async function prepararFotoDoMaterial(arquivo: unknown): Promise<FotoPrep
 export async function gravarFotoNoDisco(buffer: Buffer): Promise<string> {
   const arquivo = `${randomUUID()}.jpg`;
   await fs.mkdir(diretorioDeFotosDosMateriais(), { recursive: true });
-  await fs.writeFile(caminhoDaFotoDoMaterial(arquivo), buffer);
+  try {
+    await fs.writeFile(caminhoDaFotoDoMaterial(arquivo), buffer);
+  } catch (erro) {
+    // Disco cheio no meio: o pedaço gravado não fica para trás.
+    await apagarFotoDoDisco(arquivo);
+    throw erro;
+  }
   return arquivo;
 }
 

@@ -46,7 +46,9 @@ import { EstadoErro } from "@/components/amassa/estado-erro";
 import { Folha, FolhaCabecalho, FolhaCorpo, FolhaRodape } from "@/components/amassa/folha";
 
 import { CampoCodigoDoMaterial } from "./campo-codigo-do-material";
+import { CampoFotoDoMaterial } from "./campo-foto-do-material";
 import type { ListaDoEstoque } from "./provedor-estoque";
+import { envioDoMaterial, useFotoDoMaterial } from "./usar-foto-do-material";
 
 // As unidades na ordem da UI-SPEC (un, g, kg, ml, L, m) — o valor é o do banco, o rótulo o da tela.
 const UNIDADES: readonly Unidade[] = ["un", "g", "kg", "ml", "l", "m"];
@@ -70,6 +72,9 @@ export type FolhaNovoMaterialProps = {
 // Cadastros → Categorias, e "Cadastrar material" fica indisponível com o motivo à vista — nunca um
 // seletor vazio. Sucesso: quem abriu (o provedor) mostra o toast e abre a folha de movimentação em
 // Entrada para o material novo (UI-D12).
+//
+// Quick 261221-mri: com a categoria Esmalte, um último campo, "Foto (opcional)". Trocar de categoria esconde o campo e
+// a foto escolhida NÃO é enviada; voltar para Esmalte devolve a prévia.
 export function FolhaNovoMaterial({ lista, aoCadastrar, aoFechar }: FolhaNovoMaterialProps) {
   const [nome, setNome] = useState("");
   const [unidade, setUnidade] = useState<Unidade | "">("");
@@ -79,6 +84,7 @@ export function FolhaNovoMaterial({ lista, aoCadastrar, aoFechar }: FolhaNovoMat
   const [codigo, setCodigo] = useState("");
   const [erro, setErro] = useState<ErroDoMaterial | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const foto = useFotoDoMaterial(false);
   // Guarda síncrona contra o toque duplo (EST-13 · idempotency): o `disabled` só vale no próximo
   // desenho; a referência vale já no segundo clique do mesmo gesto.
   const emVoo = useRef(false);
@@ -87,7 +93,8 @@ export function FolhaNovoMaterial({ lista, aoCadastrar, aoFechar }: FolhaNovoMat
   const categorias = lista.estado === "pronta" ? lista.categoriasDeCompra : [];
   const semCategoria = lista.estado === "pronta" && categorias.length === 0;
   const categoriaEscolhida = categorias.find((categoria) => categoria.id === categoriaId) ?? null;
-  const podeCadastrar = lista.estado === "pronta" && !semCategoria && !enviando;
+  const ehEsmalte = categoriaEscolhida?.categoriaDeMaterial === "esmalte";
+  const podeCadastrar = lista.estado === "pronta" && !semCategoria && !enviando && !foto.preparando;
 
   function registrarCampo(campo: CampoDoMaterial) {
     return (elemento: HTMLElement | null) => {
@@ -107,14 +114,19 @@ export function FolhaNovoMaterial({ lista, aoCadastrar, aoFechar }: FolhaNovoMat
     setEnviando(true);
     setErro(null);
     try {
-      const resposta = await criarMaterial({
-        nome,
-        unidade: unidade === "" ? null : unidade,
-        categoriaCompraId: categoriaId === "" ? null : categoriaId,
-        minimoTexto,
-        observacoesTexto,
-        codigoTexto: codigo,
-      });
+      const resposta = await criarMaterial(
+        envioDoMaterial(
+          {
+            nome,
+            unidade: unidade === "" ? null : unidade,
+            categoriaCompraId: categoriaId === "" ? null : categoriaId,
+            minimoTexto,
+            observacoesTexto,
+            codigoTexto: codigo,
+          },
+          ehEsmalte ? foto.estado : { acao: "manter" },
+        ),
+      );
       if (!resposta.ok) {
         // A folha continua aberta e preenchida; o erro vai para baixo do campo e o foco até ele.
         setErro({ campo: resposta.campo, mensagem: resposta.erro });
@@ -395,6 +407,18 @@ export function FolhaNovoMaterial({ lista, aoCadastrar, aoFechar }: FolhaNovoMat
                 />
                 {mensagemDe("observacoes")}
               </div>
+
+              {ehEsmalte ? (
+                <CampoFotoDoMaterial
+                  prefixo="novo-material"
+                  foto={foto}
+                  fotoIdGuardada={null}
+                  aoMudar={() => limparErroDe("foto")}
+                  erro={erro}
+                  registrarCampo={registrarCampo}
+                  desabilitado={enviando}
+                />
+              ) : null}
 
               <p className="text-apoio text-tinta-media bg-superficie-2 rounded-lg p-4">
                 {NOTA_NOVO_MATERIAL_ANTES}

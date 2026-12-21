@@ -49,7 +49,8 @@ RCLONE_REMOTE="${RCLONE_REMOTE:-}"
 # uma barra final antes de concatenar, para não depender de o dono ter deixado (ou não) a barra
 # em RCLONE_REMOTE.
 # A pasta vai INTEIRA (cópia recursiva), com as subpastas `combinacoes/` (quick 261211-1tx), `portfolio/` (quick
-# 261213-2vu) e `indicacoes/` (quick 261215-0og, as fotos das indicações do site) — nenhuma precisa de linha aqui. ---
+# 261213-2vu), `indicacoes/` (quick 261215-0og, as fotos das indicações do site) e `esmaltes/` (quick 261221-mri, a
+# foto opcional dos materiais) — nenhuma precisa de linha aqui. ---
 BACKUP_FOTOS_DIR="${BACKUP_FOTOS_DIR:-$AMASSA_DIR/dados/fotos-orcamentos}"
 RCLONE_REMOTE_FOTOS="${RCLONE_REMOTE_FOTOS:-}"
 if [ -z "$RCLONE_REMOTE_FOTOS" ] && [ -n "$RCLONE_REMOTE" ]; then
