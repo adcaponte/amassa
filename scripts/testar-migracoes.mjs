@@ -7747,15 +7747,16 @@ async function provarRenomeacaoDoLoginEmBancoProprio() {
 // `scripts/migracoes-pendentes.mjs` contra o banco de PRODUÇÃO para saber o que está pendente e se algo apaga
 // dado. Esta prova roda a MESMA CLI, como processo filho, contra um banco próprio com a tabela de controle
 // do Drizzle semeada à mão (a DDL do migrador: `id serial`, `hash text not null`, `created_at bigint`):
-// (a) sem o schema `drizzle`, todas as pendentes (43 desde a 0042; eram 42 com a 0041), destrutiva, e o schema
+// (a) sem o schema `drizzle`, todas as pendentes (44 desde a 0043; eram 43 com a 0042), destrutiva, e o schema
 // continua sem existir — a CLI só LÊ; (b) parado na 0023 → destrutiva por causa da 0024 e da 0025; (c) parado na
 // 0031 → da 0032 em diante, automáticas; (c2) parado na 0032 → da 0033 (quick 261211-0fm) em diante, automáticas;
 // (c3) parado na 0033 → da 0034 (quick 261211-0zn) em diante, automáticas; (c4) parado na 0034 → da 0035
-// (quick 261211-1tx) em diante, automáticas; (c5) parado na 0035 → da 0036 à 0042; (c6) parado na 0036 → da
-// 0037 (quick 261211-fa2) à 0042, automáticas; (c7) parado na 0037 → da 0038 (quick 261211-guo) à 0042,
-// automáticas; (c8) parado na 0038 → da 0039 (quick 261211-jgz) à 0042, automáticas; (c9) parado na 0039 → da
-// 0040 (quick 261213-2vu) à 0042, automáticas; (c10) parado na 0040 → a 0041 (quick 261215-0og) e a 0042,
-// automáticas; (c11) parado na 0041 → só a 0042 (quick 261221-mri), automática; (d) parado na 0042 → nenhuma.
+// (quick 261211-1tx) em diante, automáticas; (c5) parado na 0035 → da 0036 à 0043; (c6) parado na 0036 → da
+// 0037 (quick 261211-fa2) à 0043, automáticas; (c7) parado na 0037 → da 0038 (quick 261211-guo) à 0043,
+// automáticas; (c8) parado na 0038 → da 0039 (quick 261211-jgz) à 0043, automáticas; (c9) parado na 0039 → da
+// 0040 (quick 261213-2vu) à 0043, automáticas; (c10) parado na 0040 → a 0041 (quick 261215-0og) até a 0043,
+// automáticas; (c11) parado na 0041 → a 0042 (quick 261221-mri) e a 0043; (c12) parado na 0042 → só a 0043,
+// automática; (d) parado na 0043 → nenhuma.
 // Até 15/12/2026 o (d) era "parado na 0040"; até 21/12/2026, "parado na 0041".
 // O banco inteiro é apagado no fim.
 async function provarDetectorDePendentesEmBancoProprio() {
@@ -7813,8 +7814,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate31.situacao === "automatica" &&
           JSON.stringify(ate31.pendentes) ===
-            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql"]),
-        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql e a 0042_foto-do-material.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
+            JSON.stringify(["0032_logins.sql", "0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql", "0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0031): deveria ser "automatica" com a 0032_logins.sql, a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql, a 0042_foto-do-material.sql e a 0043_indicacoes-nota-maior.sql, veio "${ate31.situacao}" com ${JSON.stringify(ate31.pendentes)}.`,
       );
 
       // (c2) Parado na 0032 — quick 261211-0fm: a 0033 (ADD VALUE, ADD COLUMN, ADD CONSTRAINT; o CREATE
@@ -7824,8 +7825,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate32.situacao === "automatica" &&
           JSON.stringify(ate32.pendentes) ===
-            JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql"]),
-        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql e a 0042_foto-do-material.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
+            JSON.stringify(["0033_esmaltacao.sql", "0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql", "0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0032): deveria ser "automatica" com a 0033_esmaltacao.sql, a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql, a 0042_foto-do-material.sql e a 0043_indicacoes-nota-maior.sql, veio "${ate32.situacao}" com ${JSON.stringify(ate32.pendentes)}.`,
       );
 
       // (c3) Parado na 0033 — quick 261211-0zn: a 0034 (CREATE TABLE, ADD CONSTRAINT, CREATE INDEX,
@@ -7835,8 +7836,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       afirmar(
         ate33.situacao === "automatica" &&
           JSON.stringify(ate33.pendentes) ===
-            JSON.stringify(["0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql"]),
-        `Detector (até 0033): deveria ser "automatica" com a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql e a 0042_foto-do-material.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
+            JSON.stringify(["0034_plano-das-pecas.sql", "0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql", "0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0033): deveria ser "automatica" com a 0034_plano-das-pecas.sql, a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql, a 0042_foto-do-material.sql e a 0043_indicacoes-nota-maior.sql, veio "${ate33.situacao}" com ${JSON.stringify(ate33.pendentes)}.`,
       );
 
       // (c4) Parado na 0034 — quick 261211-1tx: a 0035 (CREATE TABLE, ADD CONSTRAINT com `on delete set
@@ -7845,8 +7846,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate34 = rodarDetector();
       afirmar(
         ate34.situacao === "automatica" &&
-          JSON.stringify(ate34.pendentes) === JSON.stringify(["0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql"]),
-        `Detector (até 0034): deveria ser "automatica" com a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql e a 0042_foto-do-material.sql, veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
+          JSON.stringify(ate34.pendentes) === JSON.stringify(["0035_combinacoes.sql", "0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql", "0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0034): deveria ser "automatica" com a 0035_combinacoes.sql, a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql, a 0042_foto-do-material.sql e a 0043_indicacoes-nota-maior.sql, veio "${ate34.situacao}" com ${JSON.stringify(ate34.pendentes)}.`,
       );
 
       // (c5) Parado na 0035 — quick 261211-cj7: a 0036 (DROP/ADD CONSTRAINT do check, UPDATE que preenche
@@ -7855,8 +7856,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate35 = rodarDetector();
       afirmar(
         ate35.situacao === "automatica" &&
-          JSON.stringify(ate35.pendentes) === JSON.stringify(["0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql"]),
-        `Detector (até 0035): deveria ser "automatica" com a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql e a 0042_foto-do-material.sql, veio "${ate35.situacao}" com ${JSON.stringify(ate35.pendentes)}.`,
+          JSON.stringify(ate35.pendentes) === JSON.stringify(["0036_categorias-de-material.sql", "0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql", "0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0035): deveria ser "automatica" com a 0036_categorias-de-material.sql, a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql, a 0042_foto-do-material.sql e a 0043_indicacoes-nota-maior.sql, veio "${ate35.situacao}" com ${JSON.stringify(ate35.pendentes)}.`,
       );
 
       // (c6) Parado na 0036 — quick 261211-fa2: a 0037 (CREATE TYPE, CREATE TABLE, ADD CONSTRAINT com `ON DELETE
@@ -7866,8 +7867,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate36 = rodarDetector();
       afirmar(
         ate36.situacao === "automatica" &&
-          JSON.stringify(ate36.pendentes) === JSON.stringify(["0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql"]),
-        `Detector (até 0036): deveria ser "automatica" com a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql e a 0042_foto-do-material.sql, veio "${ate36.situacao}" com ${JSON.stringify(ate36.pendentes)}.`,
+          JSON.stringify(ate36.pendentes) === JSON.stringify(["0037_fichas-de-evento.sql", "0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql", "0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0036): deveria ser "automatica" com a 0037_fichas-de-evento.sql, a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql, a 0042_foto-do-material.sql e a 0043_indicacoes-nota-maior.sql, veio "${ate36.situacao}" com ${JSON.stringify(ate36.pendentes)}.`,
       );
 
       // (c7) Parado na 0037 — quick 261211-guo: a 0038 (ADD VALUE `contratado`, CREATE TYPE `local_evento`, ADD
@@ -7877,8 +7878,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate37 = rodarDetector();
       afirmar(
         ate37.situacao === "automatica" &&
-          JSON.stringify(ate37.pendentes) === JSON.stringify(["0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql"]),
-        `Detector (até 0037): deveria ser "automatica" com a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql e a 0042_foto-do-material.sql, veio "${ate37.situacao}" com ${JSON.stringify(ate37.pendentes)}.`,
+          JSON.stringify(ate37.pendentes) === JSON.stringify(["0038_eventos-pela-ficha.sql", "0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql", "0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0037): deveria ser "automatica" com a 0038_eventos-pela-ficha.sql, a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql, a 0042_foto-do-material.sql e a 0043_indicacoes-nota-maior.sql, veio "${ate37.situacao}" com ${JSON.stringify(ate37.pendentes)}.`,
       );
 
       // (c8) Parado na 0038 — quick 261211-jgz: a 0039 (ADD COLUMN anuláveis, CREATE TABLE, CREATE INDEX, ADD/DROP
@@ -7888,8 +7889,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate38 = rodarDetector();
       afirmar(
         ate38.situacao === "automatica" &&
-          JSON.stringify(ate38.pendentes) === JSON.stringify(["0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql"]),
-        `Detector (até 0038): deveria ser "automatica" com a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql e a 0042_foto-do-material.sql, veio "${ate38.situacao}" com ${JSON.stringify(ate38.pendentes)}.`,
+          JSON.stringify(ate38.pendentes) === JSON.stringify(["0039_baixa-de-eventos.sql", "0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql", "0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0038): deveria ser "automatica" com a 0039_baixa-de-eventos.sql, a 0040_portfolio.sql, a 0041_indicacoes.sql, a 0042_foto-do-material.sql e a 0043_indicacoes-nota-maior.sql, veio "${ate38.situacao}" com ${JSON.stringify(ate38.pendentes)}.`,
       );
 
       // (c9) Parado na 0039 — a produção antes do push da quick 261213-2vu (até 15/12/2026 só a 0040 pendia): a 0040 (CREATE TYPE, CREATE TABLE,
@@ -7899,8 +7900,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate39 = rodarDetector();
       afirmar(
         ate39.situacao === "automatica" &&
-          JSON.stringify(ate39.pendentes) === JSON.stringify(["0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql"]),
-        `Detector (até 0039): deveria ser "automatica" com a 0040_portfolio.sql, a 0041_indicacoes.sql e a 0042_foto-do-material.sql, veio "${ate39.situacao}" com ${JSON.stringify(ate39.pendentes)}.`,
+          JSON.stringify(ate39.pendentes) === JSON.stringify(["0040_portfolio.sql", "0041_indicacoes.sql", "0042_foto-do-material.sql", "0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0039): deveria ser "automatica" com a 0040_portfolio.sql, a 0041_indicacoes.sql, a 0042_foto-do-material.sql e a 0043_indicacoes-nota-maior.sql, veio "${ate39.situacao}" com ${JSON.stringify(ate39.pendentes)}.`,
       );
 
       // (c10) Parado na 0040 — a produção antes do push da quick 261215-0og: a 0041 (CREATE TABLE, ADD CONSTRAINT
@@ -7910,8 +7911,8 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate40 = rodarDetector();
       afirmar(
         ate40.situacao === "automatica" &&
-          JSON.stringify(ate40.pendentes) === JSON.stringify(["0041_indicacoes.sql", "0042_foto-do-material.sql"]),
-        `Detector (até 0040): deveria ser "automatica" com a 0041_indicacoes.sql e a 0042_foto-do-material.sql, veio "${ate40.situacao}" com ${JSON.stringify(ate40.pendentes)}.`,
+          JSON.stringify(ate40.pendentes) === JSON.stringify(["0041_indicacoes.sql", "0042_foto-do-material.sql", "0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0040): deveria ser "automatica" com a 0041_indicacoes.sql, a 0042_foto-do-material.sql e a 0043_indicacoes-nota-maior.sql, veio "${ate40.situacao}" com ${JSON.stringify(ate40.pendentes)}.`,
       );
 
       // (c11) Parado na 0041 — a produção antes do push da quick 261221-mri: a 0042 (ADD COLUMN anulável e dois ADD
@@ -7920,18 +7921,27 @@ async function provarDetectorDePendentesEmBancoProprio() {
       const ate41 = rodarDetector();
       afirmar(
         ate41.situacao === "automatica" &&
-          JSON.stringify(ate41.pendentes) === JSON.stringify(["0042_foto-do-material.sql"]),
-        `Detector (até 0041): deveria ser "automatica" com só a 0042_foto-do-material.sql, veio "${ate41.situacao}" com ${JSON.stringify(ate41.pendentes)}.`,
+          JSON.stringify(ate41.pendentes) === JSON.stringify(["0042_foto-do-material.sql", "0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0041): deveria ser "automatica" com a 0042_foto-do-material.sql e a 0043_indicacoes-nota-maior.sql, veio "${ate41.situacao}" com ${JSON.stringify(ate41.pendentes)}.`,
       );
 
-      // (d) Em dia. Até 15/12/2026 (quick 261215-0og) era "parado na 0040"; até 21/12/2026 (quick 261221-mri), na 0041.
+      // (c12) Parado na 0042 — a produção antes de a nota das indicações ir a 300: a 0043 (DROP e ADD do mesmo
+      // check, mais largo) não apaga dado, e o pipeline a aplica sozinho depois do backup.
       await semearAte(42);
       const ate42 = rodarDetector();
       afirmar(
-        ate42.situacao === "nenhuma" && ate42.pendentes.length === 0,
-        `Detector (até 0042): deveria ser "nenhuma", veio "${ate42.situacao}" com ${JSON.stringify(ate42.pendentes)}.`,
+        ate42.situacao === "automatica" && JSON.stringify(ate42.pendentes) === JSON.stringify(["0043_indicacoes-nota-maior.sql"]),
+        `Detector (até 0042): deveria ser "automatica" com só a 0043_indicacoes-nota-maior.sql, veio "${ate42.situacao}" com ${JSON.stringify(ate42.pendentes)}.`,
       );
-      console.log("  provarDetectorDePendentesEmBancoProprio: 43 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032…0042 automática; 0032 → 0033…0042 automática; 0033 → 0034…0042 automática; 0034 → 0035…0042 automática; 0035 → 0036…0042 automática; 0036 → 0037…0042 automática; 0037 → 0038…0042 automática; 0038 → 0039…0042 automática; 0039 → 0040…0042 automática; 0040 → 0041+0042 automática; 0041 → 0042 automática; 0042 → nenhuma, ok.");
+
+      // (d) Em dia. Até 15/12/2026 (quick 261215-0og) era "parado na 0040"; até 21/12/2026 (quick 261221-mri), na 0041; antes da 0043, na 0042.
+      await semearAte(43);
+      const ate43 = rodarDetector();
+      afirmar(
+        ate43.situacao === "nenhuma" && ate43.pendentes.length === 0,
+        `Detector (até 0043): deveria ser "nenhuma", veio "${ate43.situacao}" com ${JSON.stringify(ate43.pendentes)}.`,
+      );
+      console.log("  provarDetectorDePendentesEmBancoProprio: 44 → destrutiva sem criar nada; 0023 → 0024/0025; 0031 → 0032…0043 automática; 0032 → 0033…0043 automática; 0033 → 0034…0043 automática; 0034 → 0035…0043 automática; 0035 → 0036…0043 automática; 0036 → 0037…0043 automática; 0037 → 0038…0043 automática; 0038 → 0039…0043 automática; 0039 → 0040…0043 automática; 0040 → 0041…0043 automática; 0041 → 0042+0043 automática; 0042 → 0043 automática; 0043 → nenhuma, ok.");
     } finally {
       await cliente.end();
     }
@@ -9243,7 +9253,7 @@ async function conferirIndicacoes(conexao) {
       ["título vazio", () => inserir({ titulo: "   " }), "23514", "indicacoes_titulo_comprimento"],
       ["título de 71", () => inserir({ titulo: "x".repeat(71) }), "23514", "indicacoes_titulo_comprimento"],
       ["nota só de espaços", () => inserir({ nota: "   " }), "23514", "indicacoes_nota_comprimento"],
-      ["nota de 141", () => inserir({ nota: "x".repeat(141) }), "23514", "indicacoes_nota_comprimento"],
+      ["nota de 301", () => inserir({ nota: "x".repeat(301) }), "23514", "indicacoes_nota_comprimento"],
       ["tipo vazio", () => inserir({ tipo: "  " }), "23514", "indicacoes_tipo_comprimento"],
       ["tipo de 31", () => inserir({ tipo: "x".repeat(31) }), "23514", "indicacoes_tipo_comprimento"],
       ["cupom minúsculo", () => inserir({ cupom: "demo10" }), "23514", "indicacoes_cupom_formato"],

@@ -62,9 +62,10 @@ describe("esquemaDaIndicacao — nome, nota e tipo", () => {
     expect(esquemaDaIndicacao.safeParse(base({ titulo: "x".repeat(71) })).success).toBe(false);
     expect(esquemaDaIndicacao.safeParse(base({ titulo: "x".repeat(70) })).success).toBe(true);
   });
-  it("nota só de espaços → null; 141 recusa; 140 cabe", () => {
+  it("nota só de espaços → null; 301 recusa; 300 cabe", () => {
     expect(esquemaDaIndicacao.parse(base({ nota: "    " })).nota).toBeNull();
-    expect(esquemaDaIndicacao.safeParse(base({ nota: "x".repeat(141) })).success).toBe(false);
+    expect(esquemaDaIndicacao.safeParse(base({ nota: "x".repeat(301) })).success).toBe(false);
+    expect(esquemaDaIndicacao.safeParse(base({ nota: "x".repeat(300) })).success).toBe(true);
     expect(esquemaDaIndicacao.parse(base({ nota: " Uma frase. " })).nota).toBe("Uma frase.");
   });
   it("tipo vazio e de 31 recusam; espaços repetidos viram um", () => {

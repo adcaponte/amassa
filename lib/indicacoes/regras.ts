@@ -23,7 +23,8 @@ export type IndicacaoPublica = {
 
 // Os limites dos campos — os mesmos dos checks da 0041 (o banco é a última linha de defesa).
 export const TITULO_MAXIMO = 70;
-export const NOTA_MAXIMO = 140;
+// 140 até 21/12/2026; o Theo pediu mais espaço no chat (o check é o da 0043).
+export const NOTA_MAXIMO = 300;
 export const TIPO_MAXIMO = 30;
 export const CUPOM_MAXIMO = 24;
 export const URL_MAXIMO = 2048;

@@ -3065,7 +3065,7 @@ export const indicacoes = pgTable(
     check("indicacoes_titulo_comprimento", sql`char_length(btrim(${tabela.titulo})) between 1 and 70`),
     check(
       "indicacoes_nota_comprimento",
-      sql`${tabela.nota} is null or char_length(btrim(${tabela.nota})) between 1 and 140`,
+      sql`${tabela.nota} is null or char_length(btrim(${tabela.nota})) between 1 and 300`,
     ),
     check(
       "indicacoes_url_https",
