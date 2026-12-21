@@ -73,6 +73,8 @@ type ContextoDoEstoque = {
   abrirFolhaDoMaterial: (itemId: string) => void;
   // "+ Novo material" (cabeçalho, barra fixa, estado vazio — plano 06-09).
   abrirNovoMaterial: () => void;
+  // "Editar" no detalhe de um esmalte (quick 261221-mri). Devolve a frase da falha de leitura, ou nulo.
+  abrirEdicaoDoMaterial: (itemId: string, antesDeAbrir: () => void) => Promise<string | null>;
   // "Ver só esses" do banner (plano 06-07): o banner mora ACIMA das abas, e a pílula "Acabando" é
   // estado da `AbaSaldos`. A aba registra aqui o que fazer; `verSoAcabando` devolve `false` quando
   // nenhuma aba Saldos está montada (Histórico, Para onde foi) — aí o banner navega para
@@ -209,6 +211,20 @@ export function ProvedorDoEstoque({ children }: { children: ReactNode }) {
     [fecharTudo],
   );
 
+  // "Editar" no detalhe de um esmalte (quick 261221-mri, D-17): lê a folha do material — é ela que traz o resumo — e
+  // abre a edição de sempre. `antesDeAbrir` fecha quem chamou, no mesmo desenho: uma folha por vez. Devolve a frase
+  // da falha, ou nulo.
+  const abrirEdicaoDoMaterial = useCallback(
+    async (itemId: string, antesDeAbrir: () => void): Promise<string | null> => {
+      const resposta = await carregarFolhaDoMaterial(itemId, LIMITE_DO_HISTORICO);
+      if (!resposta.ok) return resposta.erro;
+      antesDeAbrir();
+      abrirEdicao(resposta.dados);
+      return null;
+    },
+    [abrirEdicao],
+  );
+
   // "Cadastrar material" deu certo (UI-D12): o toast herdado manda registrar a entrada, e a folha de
   // movimentação já abre em Entrada para o material novo — a MESMA folha, pelo mesmo `abrirFolha`.
   const aoCadastrarMaterial = useCallback(
@@ -241,6 +257,7 @@ export function ProvedorDoEstoque({ children }: { children: ReactNode }) {
       abrirFolha,
       abrirFolhaDoMaterial,
       abrirNovoMaterial,
+      abrirEdicaoDoMaterial,
       registrarVerSoAcabando,
       verSoAcabando,
     }),
@@ -250,6 +267,7 @@ export function ProvedorDoEstoque({ children }: { children: ReactNode }) {
       abrirFolha,
       abrirFolhaDoMaterial,
       abrirNovoMaterial,
+      abrirEdicaoDoMaterial,
       registrarVerSoAcabando,
       verSoAcabando,
     ],

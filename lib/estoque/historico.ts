@@ -331,8 +331,9 @@ const ORDEM_DAS_AREAS: readonly AreaFinanceira[] = ["cafeteria", "espaco", "peca
 // O que conta como CONSUMO de uma área. Pitfall 15: uma venda cancelada não é consumo — a saída
 // estornada fica fora, e o estorno de uma compra (saída de origem `compra`) também. Ajuste não é
 // consumo de área nenhuma: é correção do livro. Só ficam as saídas manuais com destino (D-15) e
-// as baixas por venda (D-31).
-function contaComoConsumo(saida: SaidaParaOndeFoi): boolean {
+// as baixas por venda (D-31). Exportada desde a quick 261221-mri: o "Gastou em 90 dias" da aba Esmaltes
+// (`esmaltes.ts`) é a mesma regra.
+export function contaComoConsumo(saida: SaidaParaOndeFoi): boolean {
   if (saida.tipo !== "saida" || saida.ehEstorno || saida.estornada) {
     return false;
   }

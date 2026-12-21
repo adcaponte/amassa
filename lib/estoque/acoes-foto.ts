@@ -18,10 +18,11 @@ import { fotoIdDoCaminho } from "@/lib/indicacoes/regras";
 import { rotaDeGestao } from "@/lib/rotas/gestao";
 
 import { categoriaDeMaterialDaChave } from "./categoria-de-material";
-import { esquemaDefinirFoto } from "./esquemas";
+import { esquemaDefinirFoto, esquemaTirarFoto } from "./esquemas";
 import { apagarFotoDoDisco, gravarFotoNoDisco, prepararFotoDoMaterial } from "./foto-do-material";
 import {
   FRASE_FALHA_AO_SALVAR_FOTO,
+  FRASE_FALHA_AO_TIRAR_FOTO,
   FRASE_FOTO_SO_DE_ESMALTE,
   FRASE_MATERIAL_NAO_EXISTE_MAIS,
 } from "./textos";
@@ -95,4 +96,44 @@ export async function definirFotoDoMaterial(formData: FormData): Promise<Resulta
   if (arquivoAntigo) await apagarFotoDoDisco(arquivoAntigo);
   revalidatePath(rotaDeGestao("/estoque"));
   return { ok: true, dados: { fotoId: fotoIdDoCaminho(arquivoNovo) } };
+}
+
+// Tira a foto de um material: a coluna vira nula e, depois do commit, o arquivo sai do disco. Material sem foto
+// responde ok (tocar duas vezes não é erro). Vale em qualquer categoria: quem saiu de Esmalte guarda a foto, e
+// poder tirá-la não depende de voltar.
+export async function tirarFotoDoMaterial(entrada: unknown): Promise<ResultadoDaFoto> {
+  await exigirUsuario();
+
+  const resultado = esquemaTirarFoto.safeParse(entrada);
+  if (!resultado.success) {
+    return { ok: false, erro: resultado.error.issues[0]?.message ?? FRASE_FALHA_AO_TIRAR_FOTO };
+  }
+  const { itemId } = resultado.data;
+
+  let arquivoAntigo: string | null;
+  try {
+    arquivoAntigo = await db.transaction(async (tx) => {
+      const [item] = await tx
+        .select({ fotoArquivo: itensCatalogo.fotoArquivo })
+        .from(itensCatalogo)
+        .where(eq(itensCatalogo.id, itemId))
+        .for("update");
+      if (!item) throw new RecusaDaFoto(FRASE_MATERIAL_NAO_EXISTE_MAIS);
+      if (item.fotoArquivo !== null) {
+        await tx.update(itensCatalogo).set({ fotoArquivo: null }).where(eq(itensCatalogo.id, itemId));
+      }
+      return item.fotoArquivo;
+    });
+  } catch (erro) {
+    if (erro instanceof RecusaDaFoto) return { ok: false, erro: erro.frase };
+    console.error(
+      `Falha ao tirar a foto do material (SQLSTATE: ${codigoDoErroPostgres(erro) ?? "desconhecido"}):`,
+      erro,
+    );
+    return { ok: false, erro: FRASE_FALHA_AO_TIRAR_FOTO };
+  }
+
+  if (arquivoAntigo) await apagarFotoDoDisco(arquivoAntigo);
+  revalidatePath(rotaDeGestao("/estoque"));
+  return { ok: true, dados: { fotoId: null } };
 }

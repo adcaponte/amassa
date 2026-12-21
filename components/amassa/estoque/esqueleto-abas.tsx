@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Os esqueletos das abas Histórico e Para onde foi, no formato do conteúdo de cada uma (UI-SPEC §UI
+// Os esqueletos das abas Histórico, Para onde foi e Esmaltes, no formato do conteúdo de cada uma (UI-SPEC §UI
 // Considerations, loading E3/E4) — nunca "carregando..." solto, nunca tela em branco. O da aba
 // Saldos é `EsqueletoSaldos` (plano 06-04).
 
@@ -30,6 +30,41 @@ export function EsqueletoHistorico() {
               <Skeleton className="h-4 w-full max-w-sm" />
               <Skeleton className="h-4 w-32" />
             </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Esmaltes (quick 261221-mri): os três números, a busca, os chips e uma grade de cartões com o círculo.
+export function EsqueletoEsmaltes() {
+  return (
+    <div
+      className="flex flex-col gap-4 px-6 py-8 md:px-8"
+      aria-busy="true"
+      data-testid="esmaltes-carregando"
+    >
+      <span className="sr-only">Carregando os esmaltes…</span>
+      <div className="flex flex-wrap gap-2">
+        {[0, 1, 2].map((indice) => (
+          <Skeleton key={indice} className="h-16 w-24 rounded-lg" />
+        ))}
+      </div>
+      <Skeleton className="h-11 w-full max-w-xl" />
+      <div className="flex flex-wrap gap-2">
+        {[0, 1, 2, 3].map((indice) => (
+          <Skeleton key={indice} className="h-11 w-24 rounded-full" />
+        ))}
+      </div>
+      <Skeleton className="h-7 w-32" />
+      <div className="grid grid-cols-2 gap-2 min-[561px]:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] min-[561px]:gap-3">
+        {[0, 1, 2, 3, 4, 5].map((indice) => (
+          <div key={indice} className="bg-superficie border-borda flex flex-col gap-2 rounded-lg border p-3">
+            <Skeleton className="aspect-square w-full rounded-full" />
+            <Skeleton className="h-5 w-24" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-20" />
           </div>
         ))}
       </div>

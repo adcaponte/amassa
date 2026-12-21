@@ -382,6 +382,9 @@ export const esquemaDefinirFoto = z.object({
   arquivo: z.custom<File>((valor) => arquivoDeFoto(valor) !== null, { error: FRASE_ESCOLHA_UMA_FOTO }),
 });
 
+// "Tirar foto" direto na aba (`tirarFotoDoMaterial`).
+export const esquemaTirarFoto = esquemaDefinirFoto.pick({ itemId: true });
+
 function textoOuVazio(valor: unknown): string {
   return typeof valor === "string" ? valor : "";
 }

@@ -674,6 +674,8 @@ export const FRASE_FOTO_NAO_PROCESSOU =
 export const FRASE_FOTO_SO_DE_ESMALTE = "A foto é só para material da categoria Esmalte.";
 export const FRASE_FALHA_AO_SALVAR_FOTO =
   "Não deu para salvar a foto. Verifique a internet e tente de novo.";
+export const FRASE_FALHA_AO_TIRAR_FOTO =
+  "Não deu para tirar a foto. Verifique a internet e tente de novo.";
 
 // O círculo.
 export const TEXTO_MAIS_FOTO = "+ foto";
@@ -688,10 +690,67 @@ export function rotuloAbrirEsmalte(nome: string): string {
 }
 export const TOAST_FOTO_ADICIONADA = "Foto adicionada.";
 export const TOAST_FOTO_TROCADA = "Foto trocada.";
+export const TOAST_FOTO_TIRADA = "Foto tirada.";
+export const ROTULO_ADICIONAR_FOTO = "Adicionar foto";
+export const ROTULO_TROCAR_FOTO = "Trocar foto";
+export const ROTULO_TIRAR_FOTO = "Tirar foto";
+export const ROTULO_TIRANDO_FOTO = "Tirando…";
+export const ROTULO_CANCELAR = "Cancelar";
+export function tituloTirarFoto(nome: string): string {
+  return `Tirar a foto de ${nome}?`;
+}
+export const CORPO_TIRAR_FOTO =
+  "A foto é apagada e não dá para recuperar. O material, o saldo e o histórico ficam como estão.";
+export function rotuloAmpliarFotoDe(nome: string): string {
+  return `Ampliar a foto de ${nome}`;
+}
+export function altDaFotoDoEsmalte(nome: string): string {
+  return `Foto do esmalte ${nome}`;
+}
+export const ROTULO_FECHAR_FOTO = "Fechar a foto";
 
 // A aba.
 export const SEM_CODIGO = "sem código";
 export const ROTULO_TEM = "Tem";
+export const ROTULO_MINIMO = "Mínimo";
+export const ROTULO_GASTOU = "Gastou em 90 dias";
+export const NADA_GASTO = "—";
+export const SELO_DO_ESMALTE = { ok: "ok", acabando: "acabando", sem_estoque: "sem estoque" } as const;
+export const ROTULO_ESMALTES = "Esmaltes";
+export const ROTULO_ACABANDO = "Acabando";
+export const ROTULO_SEM_ESTOQUE = "Sem estoque";
+export const ROTULO_BUSCA_ESMALTE = "Buscar esmalte";
+export const PLACEHOLDER_BUSCA_ESMALTE = "Buscar por nome ou código (ex.: menta, B07)";
+export const ROTULO_TIPO_DE_ESMALTE = "Tipo";
+export const ROTULO_TIPO_TODOS = "Todos";
+export const ROTULO_VISUALIZACAO = "Visualização";
+export const ROTULO_AMOSTRAS = "Amostras";
+export const ROTULO_LISTA = "Lista";
+export const TEXTO_NENHUM_ESMALTE_NO_FILTRO = "Nenhum esmalte com esse filtro.";
+// "tem 340 g · mín. 250 g · gastou 110 g em 90 dias" — sem mínimo, "sem mínimo" no meio.
+export function textoLinhaDoEsmalte({
+  tem,
+  minimo,
+  gastou,
+}: {
+  tem: string;
+  minimo: string | null;
+  gastou: string;
+}): string {
+  return `tem ${tem} · ${minimo === null ? META_SEM_MINIMO : `mín. ${minimo}`} · gastou ${gastou} em 90 dias`;
+}
+
+// O detalhe.
+export const TITULO_NO_ESTOQUE = "No estoque";
+export const TITULO_USO = "Uso";
+export const ROTULO_TEM_AGORA = "Tem agora";
+export const ROTULO_SITUACAO = "Situação";
+export const ROTULO_CUSTO_MEDIO = "Custo médio";
+export const ROTULO_DA_PARA = "Dá para mais ou menos";
+export const ROTULO_ULTIMA_ENTRADA = "Última entrada";
+export const TEXTO_NENHUMA_ENTRADA = "Nenhuma entrada registrada";
+export const ROTULO_FECHAR = "Fechar";
+export const ROTULO_ABRINDO_EDICAO = "Abrindo…";
 export const TITULO_ESMALTES_VAZIO = "Nenhum esmalte cadastrado ainda";
 export const CORPO_ESMALTES_VAZIO = "Cadastre um material na categoria Esmalte.";
 export const FRASE_ERRO_CARREGAR_ESMALTES =

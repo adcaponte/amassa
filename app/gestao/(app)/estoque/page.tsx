@@ -20,6 +20,7 @@ import {
 } from "@/components/amassa/estoque/barra-acao-fixa";
 import { CarregadorDoSeletor } from "@/components/amassa/estoque/carregador-do-seletor";
 import {
+  EsqueletoEsmaltes,
   EsqueletoHistorico,
   EsqueletoParaOndeFoi,
 } from "@/components/amassa/estoque/esqueleto-abas";
@@ -125,7 +126,7 @@ export default async function PaginaEstoque({
                 <SecaoHistorico tipo={tipoDoHistoricoDaUrl(tipo)} limite={limiteDaUrl(limite)} />
               </Suspense>
             ) : abaAtual === "esmaltes" ? (
-              <Suspense fallback={<EsqueletoSaldos />}>
+              <Suspense fallback={<EsqueletoEsmaltes />}>
                 <SecaoEsmaltes />
               </Suspense>
             ) : (

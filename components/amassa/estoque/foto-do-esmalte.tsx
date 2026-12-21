@@ -19,42 +19,45 @@ export type FotoDoEsmalteProps = {
   itemId: string;
   nome: string;
   fotoId: string | null;
-  // Presente = o círculo com foto é um botão que abre o detalhe do esmalte.
-  aoAbrir?: () => void;
+  // O círculo com foto é um botão que abre o detalhe do esmalte.
+  aoAbrir: () => void;
+  // A miniatura da Lista (56 px): só "+ foto", em letra menor.
+  compacta?: boolean;
   className?: string;
 };
 
 // O círculo do esmalte na aba (quick 261221-mri; o protótipo, D-14, D-20). Com foto: a imagem em mini (480 px, com
 // carregamento preguiçoso), que cai para "foto não abriu" se o byte não vier. Sem foto: "+ foto (opcional)" — tocar
 // abre a escolha do arquivo, e a foto vai direto. O input mora dentro do rótulo, como na folha das indicações.
-export function FotoDoEsmalte({ itemId, nome, fotoId, aoAbrir, className }: FotoDoEsmalteProps) {
+export function FotoDoEsmalte({
+  itemId,
+  nome,
+  fotoId,
+  aoAbrir,
+  compacta = false,
+  className,
+}: FotoDoEsmalteProps) {
   if (!fotoId) {
-    return <CirculoSemFoto itemId={itemId} nome={nome} className={className} />;
+    return <CirculoQueEnvia itemId={itemId} nome={nome} compacta={compacta} className={className} />;
   }
-  const classe = cn(
-    "border-borda bg-superficie-2 relative block aspect-square overflow-hidden rounded-full border",
-    className,
-  );
-  const imagem = <ImagemDoEsmalte key={fotoId} fotoId={fotoId} />;
-  return aoAbrir ? (
+  return (
     <button
       type="button"
       onClick={aoAbrir}
       aria-label={rotuloAbrirEsmalte(nome)}
       data-testid="esmalte-foto"
-      className={cn(classe, "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none")}
+      className={cn(
+        "border-borda bg-superficie-2 focus-visible:ring-ring relative block aspect-square overflow-hidden rounded-full border focus-visible:ring-2 focus-visible:outline-none",
+        className,
+      )}
     >
-      {imagem}
+      <ImagemDoEsmalte key={fotoId} fotoId={fotoId} compacta={compacta} />
     </button>
-  ) : (
-    <span data-testid="esmalte-foto" className={classe}>
-      {imagem}
-    </span>
   );
 }
 
 // `key={fotoId}` em quem chama: foto trocada recomeça o estado da falha.
-export function ImagemDoEsmalte({ fotoId }: { fotoId: string }) {
+export function ImagemDoEsmalte({ fotoId, compacta = false }: { fotoId: string; compacta?: boolean }) {
   const [falhou, setFalhou] = useState(false);
   const referencia = useRef<HTMLImageElement>(null);
 
@@ -72,7 +75,10 @@ export function ImagemDoEsmalte({ fotoId }: { fotoId: string }) {
     return (
       <span
         data-testid="esmalte-foto-nao-abriu"
-        className="text-apoio text-tinta-media grid size-full place-items-center p-1 text-center"
+        className={cn(
+          "text-tinta-media grid size-full place-items-center p-1 text-center",
+          compacta ? "text-nav" : "text-apoio",
+        )}
       >
         {TEXTO_FOTO_NAO_ABRIU}
       </span>
@@ -96,16 +102,52 @@ export function ImagemDoEsmalte({ fotoId }: { fotoId: string }) {
   );
 }
 
-function CirculoSemFoto({ itemId, nome, className }: { itemId: string; nome: string; className?: string }) {
-  const idCampo = useId();
+function CirculoQueEnvia({
+  itemId,
+  nome,
+  compacta,
+  className,
+}: {
+  itemId: string;
+  nome: string;
+  compacta: boolean;
+  className?: string;
+}) {
   const { enviando, enviar } = useEnvioDaFoto({ itemId, temFoto: false });
+  return (
+    <CirculoSemFoto
+      nome={nome}
+      enviando={enviando}
+      aoEscolher={(arquivo) => void enviar(arquivo)}
+      compacta={compacta}
+      className={className}
+    />
+  );
+}
+
+// O círculo tracejado de quem não tem foto: um rótulo com o campo de arquivo dentro. Quem envia é quem o desenha.
+export function CirculoSemFoto({
+  nome,
+  enviando,
+  aoEscolher,
+  compacta = false,
+  className,
+}: {
+  nome: string;
+  enviando: boolean;
+  aoEscolher: (arquivo: File | undefined) => void;
+  compacta?: boolean;
+  className?: string;
+}) {
+  const idCampo = useId();
   return (
     <label
       htmlFor={idCampo}
       data-testid="esmalte-sem-foto"
       aria-busy={enviando}
       className={cn(
-        "border-borda-forte bg-superficie-2 text-tinta-media text-apoio focus-within:ring-ring grid aspect-square cursor-pointer place-items-center rounded-full border border-dashed text-center focus-within:ring-2",
+        "border-borda-forte bg-superficie-2 text-tinta-media focus-within:ring-ring grid aspect-square cursor-pointer place-items-center rounded-full border border-dashed text-center focus-within:ring-2",
+        compacta ? "text-nav" : "text-apoio",
         enviando && "pointer-events-none",
         className,
       )}
@@ -115,7 +157,8 @@ function CirculoSemFoto({ itemId, nome, className }: { itemId: string; nome: str
       ) : (
         <span className="flex flex-col">
           <span className="font-semibold">{TEXTO_MAIS_FOTO}</span>
-          <span>{TEXTO_FOTO_OPCIONAL}</span>
+          {/* Na miniatura de 56 px da Lista não cabe; o nome do campo já diz o que ele faz. */}
+          {compacta ? null : <span>{TEXTO_FOTO_OPCIONAL}</span>}
         </span>
       )}
       <input
@@ -127,8 +170,9 @@ function CirculoSemFoto({ itemId, nome, className }: { itemId: string; nome: str
         disabled={enviando}
         onChange={(evento) => {
           const arquivo = evento.target.files?.[0];
+          aoEscolher(arquivo);
+          // Escolher o MESMO arquivo de novo (depois de uma recusa) precisa disparar o `change`.
           evento.target.value = "";
-          void enviar(arquivo);
         }}
         className="sr-only"
       />

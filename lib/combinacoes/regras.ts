@@ -103,7 +103,8 @@ export function argilasDasCombinacoes(lista: readonly CombinacaoParaFiltro[]): I
   return [...porId.values()].sort(compararItens);
 }
 
-function compararItens(a: ItemDaCombinacao, b: ItemDaCombinacao): number {
+// Pelo código (sem código, no fim) e depois pelo nome. A aba Esmaltes do Estoque usa a mesma ordem (quick 261221-mri).
+export function compararItens(a: ItemDaCombinacao, b: ItemDaCombinacao): number {
   const ca = a.codigo?.trim() ?? "";
   const cb = b.codigo?.trim() ?? "";
   if (ca && !cb) return -1;
