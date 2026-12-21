@@ -25,6 +25,7 @@ import {
 } from "@/components/amassa/estoque/esqueleto-abas";
 import { EsqueletoSaldos } from "@/components/amassa/estoque/esqueleto-saldos";
 import { ProvedorDoEstoque } from "@/components/amassa/estoque/provedor-estoque";
+import { SecaoEsmaltes } from "@/components/amassa/estoque/secao-esmaltes";
 import { SecaoHistorico } from "@/components/amassa/estoque/secao-historico";
 import { SecaoParaOndeFoi } from "@/components/amassa/estoque/secao-para-onde-foi";
 import { SecaoSaldos } from "@/components/amassa/estoque/secao-saldos";
@@ -35,8 +36,8 @@ type ParametroDaUrl = string | string[] | undefined;
 // T-06-32).
 //
 // De cima para baixo (UI-SPEC §Layout, página `/gestao/estoque`): o cabeçalho, o banner de alerta,
-// a barra de abas Saldos · Histórico · Para onde foi (D-11, UI-D1), o conteúdo da aba — cada aba em
-// seu próprio `Suspense`, com o esqueleto no formato dela — e a barra de ação fixa do celular. O
+// a barra de abas Saldos · Histórico · Para onde foi (D-11, UI-D1) · Esmaltes (quick 261221-mri), o
+// conteúdo da aba — cada aba em seu próprio `Suspense`, com o esqueleto no formato dela — e a barra de ação fixa do celular. O
 // cabeçalho, as abas e a barra fixa não dependem de dado: pintam na primeira renderização e
 // continuam utilizáveis quando a consulta de uma aba falha (UI · error · E12).
 //
@@ -122,6 +123,10 @@ export default async function PaginaEstoque({
             {abaAtual === "historico" ? (
               <Suspense fallback={<EsqueletoHistorico />}>
                 <SecaoHistorico tipo={tipoDoHistoricoDaUrl(tipo)} limite={limiteDaUrl(limite)} />
+              </Suspense>
+            ) : abaAtual === "esmaltes" ? (
+              <Suspense fallback={<EsqueletoSaldos />}>
+                <SecaoEsmaltes />
               </Suspense>
             ) : (
               <Suspense fallback={<EsqueletoParaOndeFoi />}>

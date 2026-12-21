@@ -301,6 +301,7 @@ export function textoSaldoDeAgora(saldo: string, unidade: string): string {
 export const ROTULO_ABA_SALDOS = "Saldos";
 export const ROTULO_ABA_HISTORICO = "Histórico";
 export const ROTULO_ABA_DESTINO = "Para onde foi";
+export const ROTULO_ABA_ESMALTES = "Esmaltes";
 export const ROTULO_BARRA_DE_ABAS = "Ver";
 
 // §Aba Histórico — as pílulas (herdadas) e o contador. Nunca "1 movimentações".
@@ -658,3 +659,40 @@ export function fraseSaldoMudouNaContagem(de: string, para: string, unidade: str
 // O pedido chegou sem o saldo que a tela mostrava (tela aberta antes de uma atualização do sistema).
 export const FRASE_CONTAGEM_DESATUALIZADA =
   "Esta tela da contagem está desatualizada. Recarregue a página e confirme de novo.";
+
+// ---------------------------------------------------------------------------------------------
+// A aba Esmaltes e a foto opcional do material (quick 261221-mri; `Claude outputs/esmaltes/`).
+// ---------------------------------------------------------------------------------------------
+
+// A foto — frases do servidor (a rota e as ações). Fixas: nunca o caminho nem o erro do sistema.
+export const FRASE_FOTO_SEM_SESSAO = "Entre na gestão para ver a foto.";
+export const FRASE_FOTO_NAO_ENCONTRADA = "Foto não encontrada.";
+export const FRASE_FOTO_NAO_ABRIU = "Não deu para abrir a foto agora. Tente de novo em instantes.";
+export const FRASE_ESCOLHA_UMA_FOTO = "Escolha uma foto.";
+export const FRASE_FOTO_NAO_PROCESSOU =
+  "Não deu para preparar essa foto. Tente outra (JPEG, PNG, WebP ou HEIC).";
+export const FRASE_FOTO_SO_DE_ESMALTE = "A foto é só para material da categoria Esmalte.";
+export const FRASE_FALHA_AO_SALVAR_FOTO =
+  "Não deu para salvar a foto. Verifique a internet e tente de novo.";
+
+// O círculo.
+export const TEXTO_MAIS_FOTO = "+ foto";
+export const TEXTO_FOTO_OPCIONAL = "(opcional)";
+export const TEXTO_ENVIANDO_FOTO = "Enviando…";
+export const TEXTO_FOTO_NAO_ABRIU = "foto não abriu";
+export function rotuloAdicionarFotoDe(nome: string): string {
+  return `Adicionar foto de ${nome}`;
+}
+export function rotuloAbrirEsmalte(nome: string): string {
+  return `Abrir ${nome}`;
+}
+export const TOAST_FOTO_ADICIONADA = "Foto adicionada.";
+export const TOAST_FOTO_TROCADA = "Foto trocada.";
+
+// A aba.
+export const SEM_CODIGO = "sem código";
+export const ROTULO_TEM = "Tem";
+export const TITULO_ESMALTES_VAZIO = "Nenhum esmalte cadastrado ainda";
+export const CORPO_ESMALTES_VAZIO = "Cadastre um material na categoria Esmalte.";
+export const FRASE_ERRO_CARREGAR_ESMALTES =
+  "Não deu para carregar os esmaltes. Verifique a internet e tente de novo.";

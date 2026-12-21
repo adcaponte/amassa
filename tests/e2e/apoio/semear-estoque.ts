@@ -7,6 +7,8 @@
 // livro para o teste conferir o que ficou gravado. A ÚNICA exceção é `semearMovimentacoesEmMassa`
 // (plano 06-07), que insere entradas manuais válidas em volume só para provar a paginação do
 // Histórico — 51 folhas pela tela custariam minutos e não provariam nada a mais.
+import { randomInt } from "node:crypto";
+
 import { Client } from "pg";
 
 import { semearItem } from "./semear-financeiro";
@@ -52,6 +54,31 @@ export async function semearMaterial(dados: MaterialParaSemear): Promise<string>
     );
   }
   return id;
+}
+
+// Quick 261221-mri (aba Esmaltes): um código único para o teste — a letra do tipo e cinco caracteres A–Z/0–9,
+// dentro do check de 1 a 6 da coluna. Aleatório: a lista é compartilhada pelos testes em paralelo.
+export function codigoUnico(letra: string): string {
+  const alfabeto = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  return letra + Array.from({ length: 5 }, () => alfabeto[randomInt(alfabeto.length)]).join("");
+}
+
+export async function darCodigo(itemId: string, codigo: string): Promise<void> {
+  await comCliente((cliente) =>
+    cliente.query("update itens_catalogo set codigo = $1 where id = $2", [codigo, itemId]),
+  );
+}
+
+// O nome do arquivo da foto do material (coluna `foto_arquivo`, 0042), ou nulo.
+export async function fotoNoBanco(itemId: string): Promise<string | null> {
+  return comCliente(async (cliente) => {
+    const { rows } = await cliente.query<{ foto_arquivo: string | null }>(
+      "select foto_arquivo from itens_catalogo where id = $1",
+      [itemId],
+    );
+    if (rows.length === 0) throw new Error(`Material ${itemId} não existe no banco de teste.`);
+    return rows[0].foto_arquivo;
+  });
 }
 
 export type MovimentacaoNoBanco = {

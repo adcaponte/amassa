@@ -687,12 +687,23 @@ export const itensCatalogo = pgTable(
     // é a CATEGORIA de compra (chaves `argila`/`esmalte`, 0036) — o "tipo" separado da primeira versão
     // da 0033 saiu antes de publicar (quick 261211-cj7).
     codigo: text("codigo"),
+    // Quick 261221-mri (0042): a foto OPCIONAL do material, só para reconhecer rápido — a aba Esmaltes do
+    // Estoque. Aqui só o NOME do arquivo (uuid + ".jpg", gerado pelo servidor); os bytes moram em
+    // `<pasta das fotos>/esmaltes/` (`lib/estoque/caminho-fotos.ts`), dentro do backup. Uma foto só, sem legenda
+    // nem autor: por isso coluna, e não tabela. Mudar de categoria ou desativar NÃO a apaga.
+    fotoArquivo: text("foto_arquivo"),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
     atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
   },
   (tabela) => [
     unique("itens_catalogo_chave_do_sistema_uk").on(tabela.chaveDoSistema),
     unique("itens_catalogo_codigo_uk").on(tabela.codigo),
+    unique("itens_catalogo_foto_arquivo_uk").on(tabela.fotoArquivo),
+    check(
+      "itens_catalogo_foto_arquivo_formato",
+      // A MESMA expressão de `indicacoes_foto_formato` (barra dupla: no template do `sql` uma some).
+      sql`${tabela.fotoArquivo} is null or ${tabela.fotoArquivo} ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg$'`,
+    ),
     check(
       "itens_catalogo_codigo_formato",
       sql`${tabela.codigo} is null or ${tabela.codigo} ~ '^[A-Z0-9]{1,6}$'`,

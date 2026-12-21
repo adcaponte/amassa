@@ -4,6 +4,7 @@ import { esquemaItem } from "@/lib/cadastros/esquemas";
 import {
   campoDoMaterial,
   entradaDeItemDoMaterial,
+  esquemaDefinirFoto,
   esquemaNovoMaterial,
   esquemaRegistrarMovimentacao,
   esquemaSalvarMaterial,
@@ -12,6 +13,8 @@ import {
 import {
   FRASE_CONTADO_VAZIO,
   FRASE_DESTINO_OBRIGATORIO,
+  FRASE_ESCOLHA_UMA_FOTO,
+  FRASE_MATERIAL_NAO_EXISTE_MAIS,
   FRASE_MINIMO_INVALIDO,
   FRASE_OBSERVACOES_LONGAS,
   FRASE_QUANTIDADE_INVALIDA,
@@ -512,6 +515,26 @@ describe("campoDoMaterial — o erro volta para baixo do campo certo", () => {
     expect(campoDoMaterial([], "Escolha a unidade do estoque.")).toBe("unidade");
     expect(campoDoMaterial([], "Escolha a categoria da compra.")).toBe("categoria");
     expect(campoDoMaterial([], "Outra coisa.")).toBe("geral");
+  });
+});
+
+describe("esquemaDefinirFoto — pôr a foto direto na aba Esmaltes (quick 261221-mri)", () => {
+  it("só itemId e arquivo passam; o resto da entrada fica de fora", () => {
+    const arquivo = new File(["x"], "foto.jpg", { type: "image/jpeg" });
+    expect(esquemaDefinirFoto.parse({ itemId: ITEM_ID, arquivo, nome: "outro nome" })).toEqual({
+      itemId: ITEM_ID,
+      arquivo,
+    });
+  });
+
+  it("sem item ou sem arquivo → a frase de cada um", () => {
+    const arquivo = new File(["x"], "foto.jpg", { type: "image/jpeg" });
+    expect(primeiraMensagem(esquemaDefinirFoto.safeParse({ itemId: "x", arquivo }))).toBe(
+      FRASE_MATERIAL_NAO_EXISTE_MAIS,
+    );
+    expect(primeiraMensagem(esquemaDefinirFoto.safeParse({ itemId: ITEM_ID, arquivo: null }))).toBe(
+      FRASE_ESCOLHA_UMA_FOTO,
+    );
   });
 });
 

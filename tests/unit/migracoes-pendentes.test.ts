@@ -283,6 +283,14 @@ describe("fotografia do histórico de db/migrations", () => {
       motivos: [],
     });
   });
+  // Quick 261221-mri: um ADD COLUMN anulável (`itens_catalogo.foto_arquivo`) e dois ADD CONSTRAINT (a única e o
+  // formato) — nada apaga linha, coluna ou tabela.
+  it("a 0042_foto-do-material.sql é automática", () => {
+    expect(classificarSql(readFileSync(join(pasta, "0042_foto-do-material.sql"), "utf8"))).toEqual({
+      destrutiva: false,
+      motivos: [],
+    });
+  });
 
 });
 

@@ -329,6 +329,8 @@ async function semear(cliente) {
     controla_estoque: true,
     unidade: "kg",
     categoria_compra_id: insumos,
+    // Quick 261221-mri (0042): a foto do material sai com a linha (os seis itens do sistema nunca têm foto).
+    foto_arquivo: `${randomUUID()}.jpg`,
   });
 
   // Cadastros.
@@ -894,6 +896,7 @@ async function provar(url, bancoDaProva) {
         "select (select no_site from portfolio_albuns limit 1), (select capa_foto_id from portfolio_albuns limit 1), " +
         "(select turma_id from portfolio_albuns limit 1), (select evento_id from portfolio_albuns limit 1), " +
         "(select data_da_foto from portfolio_fotos limit 1), (select legenda from portfolio_fotos limit 1)",
+      "/api/health/esmaltes": "select foto_arquivo from itens_catalogo limit 1",
       "/api/health/indicacoes":
         "select (select mostrar_no_site from indicacoes limit 1), (select fixada from indicacoes limit 1), " +
         "(select foto_caminho from indicacoes limit 1), (select ordem from indicacoes limit 1), " +

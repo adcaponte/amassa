@@ -24,6 +24,7 @@ import {
 import type { Unidade } from "@/lib/cadastros/catalogo";
 import type { AreaFinanceira } from "@/lib/cadastros/categorias";
 import { calcularPeca } from "@/lib/precificacao/calculo";
+import { fotoIdDoCaminho } from "@/lib/indicacoes/regras";
 import { parametrosVigentes } from "@/lib/precificacao/consultas";
 import { quantasCabem } from "@/lib/precificacao/forno";
 
@@ -47,6 +48,9 @@ export type SaldoDoItem = {
   // nunca pelo nome), nula nas outras categorias.
   codigo: string | null;
   categoriaDeMaterial: CategoriaDeMaterial | null;
+  // Quick 261221-mri (0042): o id da foto opcional (o uuid do nome do arquivo, sem ".jpg") — a URL sai de
+  // `urlDaFotoDoMaterial` (urls.ts). Nulo = sem foto.
+  fotoId: string | null;
   unidade: Unidade;
   ativo: boolean;
   estoqueMinimoMilesimos: number;
@@ -93,6 +97,7 @@ async function lerSaldos(filtroExtra: SQL | undefined): Promise<SaldoDoItem[]> {
       id: itensCatalogo.id,
       nome: itensCatalogo.nome,
       codigo: itensCatalogo.codigo,
+      fotoArquivo: itensCatalogo.fotoArquivo,
       unidade: itensCatalogo.unidade,
       ativo: itensCatalogo.ativo,
       estoqueMinimoMilesimos: itensCatalogo.estoqueMinimoMilesimos,
@@ -185,6 +190,7 @@ async function lerSaldos(filtroExtra: SQL | undefined): Promise<SaldoDoItem[]> {
         nome: item.nome,
         codigo: item.codigo,
         categoriaDeMaterial: categoriaDeMaterialDaChave(item.categoriaCompraChave),
+        fotoId: fotoIdDoCaminho(item.fotoArquivo),
         unidade: item.unidade,
         ativo: item.ativo,
         estoqueMinimoMilesimos: item.estoqueMinimoMilesimos,
@@ -210,6 +216,20 @@ async function lerSaldos(filtroExtra: SQL | undefined): Promise<SaldoDoItem[]> {
 // seletor que a leem na mesma renderização fazem UMA consulta só. Fora de uma requisição (teste,
 // script) se comporta como a função pura. Nunca guarda nada entre requisições.
 export const listarSaldosDaRequisicao = cache(listarSaldos);
+
+const FORMA_DE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// O nome do arquivo da foto de um material (quick 261221-mri) pelo id do ARQUIVO, ativo ou não — só a rota da
+// gestão, atrás de sessão, chama. Foto trocada ou tirada: a linha não casa mais, e a URL antiga dá 404.
+export async function obterFotoDoMaterialParaLeitura(fotoId: string): Promise<{ arquivo: string } | null> {
+  if (!FORMA_DE_UUID.test(fotoId)) return null;
+  const [linha] = await db
+    .select({ arquivo: itensCatalogo.fotoArquivo })
+    .from(itensCatalogo)
+    .where(eq(itensCatalogo.fotoArquivo, `${fotoId.toLowerCase()}.jpg`))
+    .limit(1);
+  return linha?.arquivo ? { arquivo: linha.arquivo } : null;
+}
 
 // ---------------------------------------------------------------------------------------------
 // A folha completa (plano 06-05): as ordens do vínculo e o custo da peça pronta.

@@ -27,6 +27,7 @@ import {
   FRASE_CODIGO_INVALIDO,
   FRASE_CUSTO_DA_CONTAGEM,
   FRASE_DESTINO_OBRIGATORIO,
+  FRASE_ESCOLHA_UMA_FOTO,
   FRASE_ORDEM_FORA_DE_ANDAMENTO,
   FRASE_MINIMO_INVALIDO,
   FRASE_OBSERVACOES_LONGAS,
@@ -365,6 +366,21 @@ export const esquemaSalvarMaterial = z.object({
 });
 
 export type SalvarMaterialValidado = z.infer<typeof esquemaSalvarMaterial>;
+
+// ---------------------------------------------------------------------------------------------
+// A foto opcional de um material (quick 261221-mri). Aqui só a forma: "é um arquivo com conteúdo". Se os bytes são
+// mesmo uma imagem quem diz é `prepararFotoDoMaterial` (foto-do-material.ts), pelos primeiros bytes.
+// ---------------------------------------------------------------------------------------------
+
+export function arquivoDeFoto(valor: unknown): File | null {
+  return typeof File !== "undefined" && valor instanceof File && valor.size > 0 ? valor : null;
+}
+
+// Pôr ou trocar a foto direto na aba Esmaltes (`definirFotoDoMaterial`).
+export const esquemaDefinirFoto = z.object({
+  itemId: z.string({ error: FRASE_MATERIAL_NAO_EXISTE_MAIS }).uuid(FRASE_MATERIAL_NAO_EXISTE_MAIS),
+  arquivo: z.custom<File>((valor) => arquivoDeFoto(valor) !== null, { error: FRASE_ESCOLHA_UMA_FOTO }),
+});
 
 function textoOuVazio(valor: unknown): string {
   return typeof valor === "string" ? valor : "";

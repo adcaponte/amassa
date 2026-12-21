@@ -10,13 +10,15 @@ function textoUnico(valor: ValorDaUrl): string | null {
   return typeof valor === "string" ? valor : null;
 }
 
-// As três abas do protótipo (D-11): Saldos · Histórico · Para onde foi. Saldos é a padrão.
-export type AbaDoEstoque = "saldos" | "historico" | "destino";
+// As abas: Saldos · Histórico · Para onde foi (D-11) · Esmaltes (quick 261221-mri). Saldos é a padrão.
+// Até 21/12/2026 eram três.
+export type AbaDoEstoque = "saldos" | "historico" | "destino" | "esmaltes";
 
 export function abaDoEstoqueDaUrl(valor: ValorDaUrl): AbaDoEstoque {
   const texto = textoUnico(valor);
   if (texto === "historico") return "historico";
   if (texto === "destino") return "destino";
+  if (texto === "esmaltes") return "esmaltes";
   return "saldos";
 }
 

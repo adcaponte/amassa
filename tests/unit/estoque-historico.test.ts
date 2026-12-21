@@ -57,6 +57,9 @@ describe("abas do Estoque — os parâmetros da URL", () => {
     expect(abaDoEstoqueDaUrl("historico")).toBe("historico");
     expect(abaDoEstoqueDaUrl("destino")).toBe("destino");
     expect(abaDoEstoqueDaUrl("saldos")).toBe("saldos");
+    expect(abaDoEstoqueDaUrl("esmaltes")).toBe("esmaltes");
+    expect(abaDoEstoqueDaUrl("Esmaltes")).toBe("saldos");
+    expect(abaDoEstoqueDaUrl(["esmaltes", "esmaltes"])).toBe("saldos");
     expect(abaDoEstoqueDaUrl("xyz")).toBe("saldos");
     expect(abaDoEstoqueDaUrl(null)).toBe("saldos");
     expect(abaDoEstoqueDaUrl(undefined)).toBe("saldos");
