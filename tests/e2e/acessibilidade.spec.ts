@@ -71,6 +71,8 @@ const ROTAS_DA_FASE = [
   "/gestao/agenda",
   "/gestao/queimas",
   "/gestao/estoque",
+  // Quick 261221-mri: a aba Esmaltes.
+  "/gestao/estoque?aba=esmaltes",
   "/gestao/financeiro",
   "/gestao/financeiro?aba=despesa",
   "/gestao/financeiro?aba=caixa",

@@ -4,9 +4,10 @@
 // materiais). Nomes sempre inventados, com prefixo `[e2e]` — nenhum dado real no repositório.
 //
 // O livro só se escreve pela tela (a porta única `lib/estoque/gravacao.ts`): este auxiliar lê o
-// livro para o teste conferir o que ficou gravado. A ÚNICA exceção é `semearMovimentacoesEmMassa`
+// livro para o teste conferir o que ficou gravado. As exceções: `semearMovimentacoesEmMassa`
 // (plano 06-07), que insere entradas manuais válidas em volume só para provar a paginação do
-// Histórico — 51 folhas pela tela custariam minutos e não provariam nada a mais.
+// Histórico — 51 folhas pela tela custariam minutos e não provariam nada a mais —, e
+// `semearLinhasNoLivro` (quick 261221-mri), que precisa de linhas com data no passado.
 import { randomInt } from "node:crypto";
 
 import { Client } from "pg";
@@ -78,6 +79,65 @@ export async function fotoNoBanco(itemId: string): Promise<string | null> {
     );
     if (rows.length === 0) throw new Error(`Material ${itemId} não existe no banco de teste.`);
     return rows[0].foto_arquivo;
+  });
+}
+
+// Muda a categoria de compra de um material direto no banco (pelo nome exato), como Cadastros → Catálogo faria.
+export async function trocarCategoriaNoBanco(itemId: string, categoriaCompra: string): Promise<void> {
+  const linhas = await comCliente(async (cliente) => {
+    const resultado = await cliente.query(
+      `update itens_catalogo set categoria_compra_id = (select id from categorias where nome = $1)
+        where id = $2 and exists (select 1 from categorias where nome = $1)`,
+      [categoriaCompra, itemId],
+    );
+    return resultado.rowCount;
+  });
+  if (linhas !== 1) throw new Error(`Categoria "${categoriaCompra}" ou material ${itemId} não existe.`);
+}
+
+// O id do material com este nome exato, ou nulo — o material que nasceu (ou não) pela tela.
+export async function materialPeloNome(nome: string): Promise<string | null> {
+  return comCliente(async (cliente) => {
+    const { rows } = await cliente.query<{ id: string }>("select id from itens_catalogo where nome = $1", [nome]);
+    return rows[0]?.id ?? null;
+  });
+}
+
+export type LinhaDoLivro = {
+  tipo: "entrada" | "saida" | "ajuste";
+  // Com sinal: entrada > 0, saída < 0. Em unidades INTEIRAS (1000 = 1 g), a R$ 0,01 cada.
+  quantidadeMilesimos: number;
+  // Há quantos dias (0 = agora).
+  diasAtras?: number;
+  // O que se contou na prateleira — obrigatório no ajuste.
+  saldoContadoMilesimos?: number;
+};
+
+// Insere linhas manuais direto no livro de um item DO PRÓPRIO TESTE, na ordem dada — SÓ para o consumo de 90 dias
+// (a tela não registra no passado). Respeita os `check`s da 0023; a saída é "Uso do ateliê".
+export async function semearLinhasNoLivro(itemId: string, linhas: readonly LinhaDoLivro[]): Promise<void> {
+  await comCliente(async (cliente) => {
+    for (const linha of linhas) {
+      const valor = linha.quantidadeMilesimos / 1000;
+      await cliente.query(
+        `insert into movimentacoes_estoque
+           (item_id, origem, tipo, destino, area, quantidade_milesimos, valor_centavos, valor_informado_centavos,
+            saldo_contado_milesimos, criado_em, registrado_por)
+         values ($1, 'manual', $2, $3, $4, $5, $6, $7, $8, now() - make_interval(days => $9),
+                 (select id from usuarios order by criado_em limit 1))`,
+        [
+          itemId,
+          linha.tipo,
+          linha.tipo === "saida" ? "atelie" : null,
+          linha.tipo === "saida" ? "pecas" : null,
+          linha.quantidadeMilesimos,
+          valor,
+          linha.tipo === "entrada" ? valor : null,
+          linha.saldoContadoMilesimos ?? null,
+          linha.diasAtras ?? 0,
+        ],
+      );
+    }
   });
 }
 

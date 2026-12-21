@@ -21,4 +21,14 @@ test.describe("estoque saude", () => {
     expect(corpo).toEqual({ status: "ok" });
     expect(Object.keys(corpo)).toEqual(["status"]);
   });
+
+  // Quick 261221-mri: 200 prova que o app publicado enxerga a coluna da 0042 (`foto_arquivo`).
+  test("sem sessão, /api/health/esmaltes responde 200 com o corpo exatamente { status: ok }", async ({
+    request,
+  }) => {
+    const resposta = await request.get("/api/health/esmaltes", { maxRedirects: 0 });
+
+    expect(resposta.status()).toBe(200);
+    expect(await resposta.json()).toEqual({ status: "ok" });
+  });
 });

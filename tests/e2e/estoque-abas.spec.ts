@@ -391,16 +391,24 @@ test.describe("estoque abas", () => {
     await page.goto("/gestao/estoque?aba=xyz");
     const barra = page.getByRole("tablist", { name: "Ver" });
     await expect(barra).toBeVisible();
-    await expect(barra.getByRole("tab")).toHaveText(["Saldos", "Histórico", "Para onde foi"]);
+    await expect(barra.getByRole("tab")).toHaveText(["Saldos", "Histórico", "Para onde foi", "Esmaltes"]);
     await expect(page.getByTestId("estoque-aba-saldos")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("estoque-aba-historico")).toHaveAttribute("aria-selected", "false");
     await expect(page.getByTestId("estoque-aba-destino")).toHaveAttribute("aria-selected", "false");
+    await expect(page.getByTestId("estoque-aba-esmaltes")).toHaveAttribute("aria-selected", "false");
     await expect(page.getByTestId("estoque-busca")).toBeVisible();
 
     await page.getByTestId("estoque-aba-destino").click();
     await expect(page).toHaveURL(/aba=destino/);
     await expect(page.getByTestId("estoque-aba-destino")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("estoque-aba-saldos")).toHaveAttribute("aria-selected", "false");
+    await expect(page.getByTestId("estoque-busca")).toHaveCount(0);
+
+    // Quick 261221-mri: a quarta aba.
+    await page.getByTestId("estoque-aba-esmaltes").click();
+    await expect(page).toHaveURL(/aba=esmaltes/);
+    await expect(page.getByTestId("estoque-aba-esmaltes")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("estoque-aba-destino")).toHaveAttribute("aria-selected", "false");
     await expect(page.getByTestId("estoque-busca")).toHaveCount(0);
 
     await page.getByTestId("estoque-aba-saldos").click();
