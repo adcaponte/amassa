@@ -195,6 +195,7 @@ export function FolhaDaIndicacao({ aberta, aoFechar, indicacao, tiposUsados, aoR
   const [salvando, setSalvando] = useState(false);
   const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
   const [erro, setErro] = useState<{ frase: string; campo: Campo | null } | null>(null);
+  const campoParaFocar = useRef<Campo | null>(null);
 
   const refs = {
     url: useRef<HTMLInputElement>(null),
@@ -219,8 +220,16 @@ export function FolhaDaIndicacao({ aberta, aoFechar, indicacao, tiposUsados, aoR
     const campo = campoDaFrase(frase);
     const campoReal = campo === "tipo" && tipo === OPCAO_NOVO_TIPO ? "novoTipo" : campo;
     setErro({ frase, campo: campoReal });
-    if (campoReal) requestAnimationFrame(() => refs[campoReal].current?.focus());
+    campoParaFocar.current = campoReal;
   }
+
+  // O foco espera o "salvando" acabar: campo `disabled` não recebe foco, e o `requestAnimationFrame` de antes às
+  // vezes chegava primeiro (o e2e (h) falhou 2 de 10 em 21/12/2026).
+  useEffect(() => {
+    if (salvando || campoParaFocar.current === null) return;
+    refs[campoParaFocar.current].current?.focus();
+    campoParaFocar.current = null;
+  });
 
   function mudarLink(valor: string) {
     setUrl(valor);
