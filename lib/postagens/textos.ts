@@ -160,7 +160,7 @@ export function tituloApagar(titulo: string): string {
   return `Apagar “${titulo}”?`;
 }
 export function corpoApagar(temLink: boolean): string {
-  return `Some o post, a legenda${temLink ? " e o link" : ""}. O que já está no Instagram não muda.`;
+  return `Some o post${temLink ? ", a legenda e o link" : " e a legenda"}. O que já está no Instagram não muda.`;
 }
 export const ROTULO_MANTER = "Manter";
 export const ROTULO_APAGAR_POST = "Apagar post";
