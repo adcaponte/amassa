@@ -1,8 +1,9 @@
 // Módulo puro das Postagens (quick 261223-2bh; briefing §4) — as datas especiais que o calendário mostra, calculadas
 // no código (cadastro editável ficou para depois). Só aritmética de datas civis: nenhum `Date`, nenhum relógio.
 //
-// As três móveis saem da Páscoa: Carnaval (terça, Páscoa − 47) e a Festa do Divino em Pirenópolis (domingo de
-// Pentecostes, Páscoa + 49 — o Theo confere a data local). Duas datas podem cair no mesmo dia (em 2026 o Pentecostes
+// As móveis saem da Páscoa: Carnaval (terça, Páscoa − 47) e as Cavalhadas de Pirenópolis (três dias a partir do domingo
+// de Pentecostes, Páscoa + 49; o Theo confirmou 16, 17 e 18/05 de 2027 no chat, 23/12/2026). A Festa do Divino começa
+// uns 15 dias antes e não é marcada, por decisão dele: o feriado municipal é o das Cavalhadas. Duas datas podem cair no mesmo dia (em 2026 o Pentecostes
 // é 24/05, o Dia Nacional do Café), então cada dia devolve uma LISTA.
 import { segundaDaSemana } from "@/lib/agenda/semana";
 import { somarDias } from "@/lib/producao/calendario";
@@ -38,7 +39,7 @@ export function diaDasMaes(ano: number): string {
 
 export type DataEspecial = { data: string; nome: string };
 
-// As dez do ano, em ordem de data.
+// As doze do ano (as Cavalhadas são três dias), em ordem de data.
 export function datasEspeciaisDoAno(ano: number): DataEspecial[] {
   const pascoa = domingoDePascoa(ano);
   const datas: DataEspecial[] = [
@@ -46,7 +47,7 @@ export function datasEspeciaisDoAno(ano: number): DataEspecial[] {
     { data: somarDias(pascoa, -47), nome: "Carnaval" },
     { data: pascoa, nome: "Páscoa" },
     { data: diaDasMaes(ano), nome: "Dia das Mães" },
-    { data: somarDias(pascoa, 49), nome: "Festa do Divino (Pirenópolis)" },
+    ...[49, 50, 51].map((dias) => ({ data: somarDias(pascoa, dias), nome: "Cavalhadas" })),
     { data: dataCivil(ano, 5, 24), nome: "Dia Nacional do Café" },
     { data: dataCivil(ano, 6, 12), nome: "Dia dos Namorados" },
     { data: dataCivil(ano, 10, 1), nome: "Dia Internacional do Café" },

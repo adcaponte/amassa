@@ -8,13 +8,15 @@ import {
 } from "@/lib/postagens/datas-especiais";
 
 describe("datas especiais das Postagens (briefing §4)", () => {
-  it("2027 bate com o briefing: Carnaval 09/02, Páscoa 28/03, Mães 09/05, Pentecostes 16/05", () => {
+  it("2027 bate com o briefing: Carnaval 09/02, Páscoa 28/03, Mães 09/05; Cavalhadas de 16 a 18/05 (o Theo, 23/12/2026)", () => {
     expect(datasEspeciaisDoAno(2027)).toEqual([
       { data: "2027-01-01", nome: "Ano-novo" },
       { data: "2027-02-09", nome: "Carnaval" },
       { data: "2027-03-28", nome: "Páscoa" },
       { data: "2027-05-09", nome: "Dia das Mães" },
-      { data: "2027-05-16", nome: "Festa do Divino (Pirenópolis)" },
+      { data: "2027-05-16", nome: "Cavalhadas" },
+      { data: "2027-05-17", nome: "Cavalhadas" },
+      { data: "2027-05-18", nome: "Cavalhadas" },
       { data: "2027-05-24", nome: "Dia Nacional do Café" },
       { data: "2027-06-12", nome: "Dia dos Namorados" },
       { data: "2027-10-01", nome: "Dia Internacional do Café" },
@@ -47,11 +49,8 @@ describe("datas especiais das Postagens (briefing §4)", () => {
     expect(diaDasMaes(2033)).toBe("2033-05-08");
   });
 
-  it("duas datas no mesmo dia aparecem as duas (24/05/2026: Pentecostes e Dia Nacional do Café)", () => {
-    expect([...datasEspeciaisDoDia("2026-05-24")].sort()).toEqual([
-      "Dia Nacional do Café",
-      "Festa do Divino (Pirenópolis)",
-    ]);
+  it("duas datas no mesmo dia aparecem as duas (24/05/2026: Cavalhadas e Dia Nacional do Café)", () => {
+    expect([...datasEspeciaisDoDia("2026-05-24")].sort()).toEqual(["Cavalhadas", "Dia Nacional do Café"]);
     expect(datasEspeciaisDoDia("2027-03-28")).toEqual(["Páscoa"]);
     expect(datasEspeciaisDoDia("2027-03-29")).toEqual([]);
   });
