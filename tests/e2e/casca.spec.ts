@@ -250,6 +250,34 @@ test.describe("casca de navegação (GES-12, GES-13, GES-14, UI-03, UI-06, UI-07
     await expect(page).toHaveURL(/\/gestao\/login$/);
   });
 
+  // 23/12/2026: os inativos saíam com `data-active="false"`, e a variante `data-active:` do Tailwind v4 casa com a
+  // PRESENÇA do atributo — os doze itens ficavam com o fundo de ativo. O `aria-current` acima não pegava isso.
+  test("no desktop, só o item da página atual tem o fundo e a cor de destaque na barra lateral", async ({ page }) => {
+    await fazerLogin(page);
+
+    const barraLateral = page.locator('[data-slot="sidebar"]');
+    if (!(await barraLateral.isVisible())) {
+      return;
+    }
+
+    for (const rota of ["/gestao", "/gestao/estoque"]) {
+      await page.goto(rota);
+      const atual = barraLateral.locator('a[aria-current="page"]');
+      const outros = barraLateral.locator('a[data-sidebar="menu-button"]:not([aria-current])');
+      await expect(atual).toHaveCount(1);
+      await expect(outros).toHaveCount(ITENS_NAVEGACAO_LATERAL.length - 1);
+      // O mouse longe dos itens: passar por cima também pinta o fundo.
+      await page.mouse.move(800, 400);
+
+      await expect(atual).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      const corDoAtual = await atual.evaluate((item) => getComputedStyle(item).color);
+      for (const outro of await outros.all()) {
+        await expect(outro).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        await expect(outro).not.toHaveCSS("color", corDoAtual);
+      }
+    }
+  });
+
   test("no desktop, a barra lateral tem largura fixa de 240px (UI-03)", async ({ page }) => {
     await fazerLogin(page);
 
