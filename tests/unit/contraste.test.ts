@@ -159,6 +159,16 @@ describe("cores dos assuntos das Postagens (0044)", () => {
     expect(razaoDeContraste(cor, tokenDaPlataforma("superficie"))).toBeGreaterThanOrEqual(3);
     expect(razaoDeContraste(cor, tokenDaPlataforma("superficie-2"))).toBeGreaterThanOrEqual(3);
   });
+
+  it.each([
+    ["Pronto e data especial", "info", "info-fundo"],
+    ["data especial na Lista", "info", "fundo"],
+    ["Postado", "sucesso", "sucesso-fundo"],
+    ["Passou do dia", "atencao", "atencao-fundo"],
+    ["Planejado", "tinta-media", "superficie-2"],
+  ])("%s: --color-%s sobre --color-%s passa AA (>= 4.5)", (_par, texto, fundo) => {
+    expect(razaoDeContraste(tokenDaPlataforma(texto), tokenDaPlataforma(fundo))).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe("app/sitemap.ts — MetadataRoute.Sitemap (SIT-08)", () => {

@@ -64,6 +64,9 @@
   --color-sucesso:      #15803D;   --color-sucesso-fundo: #DCFCE7;
   --color-atencao:      #B45309;   --color-atencao-fundo: #FEF3C7;
   --color-erro:         #B91C1C;   --color-erro-fundo:    #FEE2E2;
+  /* quick 261223-2bh — a data especial e o "Pronto" das Postagens. O hex coincide com --color-pintura
+     (modalidade de aula) por herança do protótipo; são tokens independentes. */
+  --color-info:         #1D4ED8;   --color-info-fundo:    #DBEAFE;
 
   /* áreas do Financeiro (Fase 04.4, 04.4-UI-SPEC.md §Color) — uso sempre decorativo (ponto,
      borda, segmento), nunca cor de texto. Nota de coincidência, não de reuso: os hex de

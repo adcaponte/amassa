@@ -12,6 +12,7 @@ import {
   Home,
   Link2,
   ListTodo,
+  Megaphone,
   Package,
   SlidersHorizontal,
   Wallet,
@@ -45,6 +46,8 @@ const ICONES: Record<ChaveDeIcone, LucideIcon> = {
   queimas: Flame,
   estoque: Archive,
   combinacoes: Palette,
+  // Quick 261223-2bh: as Postagens (o mesmo cuidado: só na lateral e no índice).
+  postagens: Megaphone,
   // Quick 261213-2vu: o Portfólio (no mapa da barra de baixo só pela completude do `Record` — o item não entra lá).
   portfolio: Images,
   // Quick 261215-0og: as Indicações (idem — só na lateral e no índice, nunca na barra de baixo).

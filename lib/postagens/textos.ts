@@ -126,7 +126,7 @@ export function textoIdeiasVazias(comFiltro: boolean): string {
 // A folha.
 export const TITULO_FOLHA_NOVA = "Novo post";
 export const TITULO_FOLHA_EDITAR = "Post";
-export const DESCRICAO_FOLHA = "O planejamento de um post do Instagram. Só o título é obrigatório.";
+export const DESCRICAO_FOLHA = "O planejamento de um post do Instagram.";
 export const ROTULO_TITULO = "Título (para vocês se lembrarem)";
 export const PLACEHOLDER_TITULO = "Ex.: Do barro à peça";
 export const ROTULO_FORMATO = "Formato";

@@ -26,6 +26,7 @@ export type ChaveDeIcone =
   | "encomendas"
   | "financeiro"
   | "agenda"
+  | "postagens"
   | "queimas"
   | "estoque"
   | "combinacoes"
@@ -55,7 +56,7 @@ export const ITENS_NAVEGACAO_CELULAR: readonly ItemDeNavegacao[] = [
   { href: "/gestao/agenda", rotulo: "Agenda", icone: "agenda" },
 ];
 
-// Barra lateral do desktop — EXATAMENTE 11 itens desde a quick 261215-0og (10 desde a quick 261213-2vu, eram 9; D-11): Início mais TODOS os módulos, na ordem
+// Barra lateral do desktop — EXATAMENTE 12 itens desde a quick 261223-2bh (11 desde a quick 261215-0og, 10 desde a 261213-2vu, eram 9; D-11): Início mais TODOS os módulos, na ordem
 // do protótipo. Cadastros entrou na lateral pela primeira vez na Fase 04.6. Fase 06.3 (D-01/UI-D1):
 // Lembretes entra entre Estoque e Cadastros — e, por derivação desta lista, nas pílulas de atalho e
 // no índice "Tudo da plataforma" do Início. NUNCA na barra de baixo (a regra permanente da D-11).
@@ -66,12 +67,15 @@ export const ITENS_NAVEGACAO_CELULAR: readonly ItemDeNavegacao[] = [
 // pinturas e das peças para o site. No celular, pelo Início; NUNCA na barra de baixo (a regra permanente D-11).
 // Quick 261215-0og (15/12/2026): Indicações entra logo depois de Portfólio — os links que a casa recomenda na página
 // pública `/indicacoes`. São 11 itens desde então. No celular, pelo Início; NUNCA na barra de baixo (D-11).
+// Quick 261223-2bh (23/12/2026): Postagens entra logo depois de Agenda (antes de Portfólio) — o calendário do
+// Instagram. São 12 itens desde então. No celular, pelo Início; NUNCA na barra de baixo (D-11).
 export const ITENS_NAVEGACAO_LATERAL: readonly ItemDeNavegacao[] = [
   { href: "/gestao", rotulo: "Início", icone: "inicio" },
   { href: "/gestao/financeiro", rotulo: "Financeiro", icone: "financeiro" },
   { href: "/gestao/producao", rotulo: "Produção", icone: "encomendas" },
   { href: "/gestao/combinacoes", rotulo: "Combinações", icone: "combinacoes" },
   { href: "/gestao/agenda", rotulo: "Agenda", icone: "agenda" },
+  { href: "/gestao/postagens", rotulo: "Postagens", icone: "postagens" },
   { href: "/gestao/portfolio", rotulo: "Portfólio", icone: "portfolio" },
   { href: "/gestao/indicacoes", rotulo: "Indicações", icone: "indicacoes" },
   { href: "/gestao/queimas", rotulo: "Queimas", icone: "queimas" },

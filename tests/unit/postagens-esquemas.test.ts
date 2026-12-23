@@ -86,9 +86,8 @@ describe("esquemaCriarPostagem", () => {
 
 describe("editar e mudar a situação", () => {
   it("editar exige o id e a situação que estava na tela", () => {
-    const { eventoId: _evento, ...campos } = BASE;
-    expect(esquemaEditarPostagem.safeParse(campos).success).toBe(false);
-    expect(esquemaEditarPostagem.safeParse({ ...campos, id: ID, situacaoNaTela: "pronto" }).success).toBe(true);
+    expect(esquemaEditarPostagem.safeParse(BASE).success).toBe(false);
+    expect(esquemaEditarPostagem.safeParse({ ...BASE, id: ID, situacaoNaTela: "pronto" }).success).toBe(true);
   });
 
   it("mudar a situação exige de e para válidos", () => {

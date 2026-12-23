@@ -96,6 +96,10 @@ describe("ITENS_NAVEGACAO_CELULAR (D-11/GES-12)", () => {
     expect(ITENS_NAVEGACAO_CELULAR.some((item) => item.icone === "lembretes")).toBe(false);
   });
 
+  it("não tem Postagens — só na lateral e no índice (quick 261223-2bh, D-11)", () => {
+    expect(ITENS_NAVEGACAO_CELULAR.some((item) => item.icone === "postagens")).toBe(false);
+  });
+
   it("nenhum item leva a /gestao/orcamentos — Orçamentos é item do menu do usuário, não da navegação principal (UI-04/D-12)", () => {
     expect(ITENS_NAVEGACAO_CELULAR.some((item) => item.href === "/gestao/orcamentos")).toBe(
       false,
@@ -106,14 +110,16 @@ describe("ITENS_NAVEGACAO_CELULAR (D-11/GES-12)", () => {
 describe("ITENS_NAVEGACAO_LATERAL (D-11)", () => {
   // Caso (b) do plano.
   // Até 15/12/2026 eram 10 itens; a quick 261215-0og pôs Indicações depois de Portfólio.
-  it("tem exatamente 11 itens, nesta ordem — Início mais todos os módulos, Cadastros (04.6), Lembretes (06.3, entre Estoque e Cadastros), Combinações (quick 261211-1tx, depois de Produção), Portfólio (quick 261213-2vu, depois de Agenda) e Indicações (quick 261215-0og, depois de Portfólio)", () => {
-    expect(ITENS_NAVEGACAO_LATERAL).toHaveLength(11);
+  // Até 23/12/2026 eram 11; a quick 261223-2bh pôs Postagens depois de Agenda.
+  it("tem exatamente 12 itens, nesta ordem — Início mais todos os módulos, Cadastros (04.6), Lembretes (06.3, entre Estoque e Cadastros), Combinações (quick 261211-1tx, depois de Produção), Postagens (quick 261223-2bh, depois de Agenda), Portfólio (quick 261213-2vu) e Indicações (quick 261215-0og, depois de Portfólio)", () => {
+    expect(ITENS_NAVEGACAO_LATERAL).toHaveLength(12);
     expect(ITENS_NAVEGACAO_LATERAL.map((item) => item.rotulo)).toEqual([
       "Início",
       "Financeiro",
       "Produção",
       "Combinações",
       "Agenda",
+      "Postagens",
       "Portfólio",
       "Indicações",
       "Queimas",
@@ -209,8 +215,9 @@ describe("ChaveDeIcone — os dois mapas ICONES cobrem toda a união (D-11)", ()
 
   // Quick 261213-2vu: dez chaves (entrou "portfolio"); até 13/12/2026 eram nove.
   // Quick 261215-0og: onze chaves (entrou "indicacoes"); até 15/12/2026 eram dez.
-  it("a união ChaveDeIcone tem exatamente as onze chaves esperadas", () => {
-    expect(chavesDaUniao).toHaveLength(11);
+  // Quick 261223-2bh: doze chaves (entrou "postagens"); até 23/12/2026 eram onze.
+  it("a união ChaveDeIcone tem exatamente as doze chaves esperadas", () => {
+    expect(chavesDaUniao).toHaveLength(12);
     expect(chavesDaUniao.sort()).toEqual(
       [
         "agenda",
@@ -223,6 +230,7 @@ describe("ChaveDeIcone — os dois mapas ICONES cobrem toda a união (D-11)", ()
         "inicio",
         "lembretes",
         "portfolio",
+        "postagens",
         "queimas",
       ].sort(),
     );
