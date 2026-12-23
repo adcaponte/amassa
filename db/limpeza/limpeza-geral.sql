@@ -15,13 +15,13 @@
 -- com `--confirmar --banco <nome>`, grava. Por isso aqui não há `begin`/`commit`.
 --
 -- As cinco listas (a guarda do bloco (a) as repete — é a mesma classificação):
---   APAGA (41) — esvaziadas por um TRUNCATE só;
+--   APAGA (42; eram 41 até 23/12/2026) — esvaziadas por um TRUNCATE só;
 --   SEMENTE (1) — anotacoes_da_casa volta à linha da semente da 0022;
 --   PARCIAL (1) — itens_catalogo perde só os itens SEM chave_do_sistema;
 --   ZERA (2) — configuracao_financeira (só o saldo inicial vai a 0; taxa do cartão e data ficam,
 --              escolha L7) e contadores_orcamento (esvaziado no TRUNCATE: sem linha, o próximo
 --              orçamento do ano é o 1, pelo upsert de `lib/orcamentos/numero.ts`);
---   FICA (13; eram 11 até 15/12/2026) — intactas. A tabela de migrações do Drizzle (schema `drizzle`) também fica.
+--   FICA (14; eram 13 até 23/12/2026 e 11 até 15/12/2026) — intactas. A tabela de migrações do Drizzle (schema `drizzle`) também fica.
 --   09/12/2026 (quick 261209-fxm): `logins_avulsos` entrou em FICA — são os logins de sites que a
 --   casa guarda no Início, configuração e não dado de uso. Desde então eram 47 tabelas (eram 46).
 --   11/12/2026 (quick 261211-0zn): `ordem_peca_linhas` (0034, o plano de cada peça da ordem) entrou em
@@ -52,7 +52,10 @@
 --   21/12/2026 (quick 261221-mri): a 0042 só acrescenta a COLUNA `itens_catalogo.foto_arquivo` (a foto opcional do
 --   material, aba Esmaltes) — nenhuma tabela nova. Os itens sem chave saem aqui e, com eles, os nomes das fotos; os
 --   ARQUIVOS moram em `fotos-orcamentos/esmaltes/`, que o passo B17 do Roteiro 24 apaga. Os itens do sistema nunca
---   têm foto. Continuam 58 tabelas, 41 a apagar.
+--   têm foto. Eram 58 tabelas, 41 a apagar.
+--   23/12/2026 (quick 261223-2bh): `postagens` (0044, o calendário do Instagram) entrou em APAGA — a mesma classe de
+--   `lembretes`, e aponta para `eventos`, que sai. `assuntos_postagem` (os sete assuntos semeados pela 0044) entrou em
+--   FICA, como `categorias`. São 60 tabelas, 42 a apagar.
 --
 -- Por que TRUNCATE e não DELETE: as restrições de soma do Financeiro são `constraint trigger`
 -- adiadas (0015: `conferir_soma_apos_linha`, `_apos_parcela`, `_apos_documento`) que um DELETE
@@ -78,7 +81,7 @@
 -- gravado se for diferente de 0).
 --
 -- Prova: `scripts/provar-limpeza-geral.mjs`, dentro de `npm run test:migracoes` (logo de
--- `npm run verificar` e do job `banco` da CI), num banco próprio com as 58 tabelas populadas.
+-- `npm run verificar` e do job `banco` da CI), num banco próprio com as 60 tabelas populadas.
 
 -- (a) Guarda: nada muda se o banco não for exatamente o que esta limpeza conhece.
 do $$
@@ -95,7 +98,7 @@ declare
     'despesas_do_evento',
     'portfolio_albuns', 'portfolio_fotos',
     'clientes', 'fornecedores', 'fornecedor_anexos',
-    'lembretes'
+    'lembretes', 'postagens'
   ];
   semente text[] := array['anotacoes_da_casa'];
   parcial text[] := array['itens_catalogo'];
@@ -106,7 +109,8 @@ declare
     'categorias', 'parametros_precificacao',
     'usuarios', 'execucoes_backup', 'verificacao_infraestrutura',
     'logins_avulsos',
-    'indicacoes', 'indicacao_cliques'
+    'indicacoes', 'indicacao_cliques',
+    'assuntos_postagem'
   ];
   sequencias_conhecidas text[] := array[
     'documentos_numero_seq', 'movimentacoes_estoque_numero_seq', 'ordens_producao_numero_seq'
@@ -119,9 +123,9 @@ declare
 begin
   classificadas := apaga || semente || parcial || zera || fica;
 
-  if array_length(apaga, 1) <> 41 or array_length(classificadas, 1) <> 58 then
+  if array_length(apaga, 1) <> 42 or array_length(classificadas, 1) <> 60 then
     raise exception using message =
-      'Recusado: as listas desta limpeza não somam 41 tabelas a apagar e 58 ao todo — o arquivo foi '
+      'Recusado: as listas desta limpeza não somam 42 tabelas a apagar e 60 ao todo — o arquivo foi '
       || 'editado sem revisar a classificação. Nada foi apagado.';
   end if;
 
@@ -204,7 +208,7 @@ truncate table
   despesas_do_evento,
   portfolio_albuns, portfolio_fotos,
   clientes, fornecedores, fornecedor_anexos,
-  lembretes,
+  lembretes, postagens,
   contadores_orcamento
   restart identity;
 
@@ -242,7 +246,7 @@ declare
     'despesas_do_evento',
     'portfolio_albuns', 'portfolio_fotos',
     'clientes', 'fornecedores', 'fornecedor_anexos',
-    'lembretes',
+    'lembretes', 'postagens',
     'contadores_orcamento'
   ];
   sequencias text[] := array[

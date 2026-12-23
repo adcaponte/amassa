@@ -3100,3 +3100,65 @@ export const indicacaoCliques = pgTable(
     check("indicacao_cliques_total_faixa", sql`${tabela.total} between 1 and 10000`),
   ],
 );
+
+// Quick 261223-2bh (migração 0044) — as POSTAGENS (`/gestao/postagens`): o calendário do Instagram da casa, só
+// para planejar (nada é publicado daqui). `foto`, `carrossel` e `reels` contam como feed; `story` e `repost`, como
+// stories (`lib/postagens/regras.ts`).
+export const formatoPostagem = pgEnum("formato_postagem", ["foto", "carrossel", "reels", "story", "repost"]);
+export const situacaoPostagem = pgEnum("situacao_postagem", ["planejado", "pronto", "postado"]);
+
+// Os assuntos (Cerâmica, Café…), cada um com a cor da faixa dos posts. Semeados pela 0044; ainda sem tela de
+// cadastro (o código os acha pela `chave`). Ficam na limpeza geral, como `categorias`.
+export const assuntosPostagem = pgTable(
+  "assuntos_postagem",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    chave: text("chave").notNull(),
+    nome: text("nome").notNull(),
+    cor: text("cor").notNull(),
+    ordem: integer("ordem").notNull().default(0),
+  },
+  (tabela) => [
+    unique("assuntos_postagem_chave_uk").on(tabela.chave),
+    check("assuntos_postagem_nome_comprimento", sql`char_length(btrim(${tabela.nome})) between 1 and 40`),
+    check("assuntos_postagem_cor_formato", sql`${tabela.cor} ~ '^#[0-9A-Fa-f]{6}$'`),
+  ],
+);
+
+// Um post planejado. `data` nula = está em Ideias; a `hora` só existe com dia. `evento_id` é o evento da Agenda que
+// o post divulga (a Agenda nunca é escrita daqui); se o evento for apagado, o post fica, sem a ligação. Os tetos são
+// os MESMOS de `lib/postagens/esquemas.ts`: o Zod dá a frase, o check é a barreira. Mudar um é mudar os dois.
+// Mantém o `delete` do `amassa_app`, como `lembretes`: apagar um post apaga a linha.
+export const postagens = pgTable(
+  "postagens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    titulo: text("titulo").notNull(),
+    formato: formatoPostagem("formato").notNull(),
+    data: date("data", { mode: "string" }),
+    hora: time("hora"),
+    assuntoId: uuid("assunto_id")
+      .notNull()
+      .references(() => assuntosPostagem.id),
+    legenda: text("legenda").notNull().default(""),
+    responsavelId: uuid("responsavel_id")
+      .notNull()
+      .references(() => usuarios.id),
+    situacao: situacaoPostagem("situacao").notNull().default("planejado"),
+    link: text("link"),
+    eventoId: uuid("evento_id").references(() => eventos.id, { onDelete: "set null" }),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    check("postagens_titulo_comprimento", sql`char_length(btrim(${tabela.titulo})) between 1 and 120`),
+    check("postagens_hora_so_com_data", sql`${tabela.hora} is null or ${tabela.data} is not null`),
+    check("postagens_legenda_teto", sql`char_length(${tabela.legenda}) <= 5000`),
+    check(
+      "postagens_link_http",
+      sql`${tabela.link} is null or (${tabela.link} ~ '^https?://' and char_length(${tabela.link}) <= 2048)`,
+    ),
+    index("postagens_data_idx").on(tabela.data),
+    index("postagens_evento_idx").on(tabela.eventoId),
+  ],
+);

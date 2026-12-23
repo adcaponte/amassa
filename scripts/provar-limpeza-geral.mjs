@@ -5,7 +5,8 @@
 // `provarRemocaoEmBancoProprio`), nem o de produção (recusa o nome `amassa`).
 //
 // O que ela prova, na ordem:
-//   - as 58 tabelas do schema public populadas (medido, não confiado; 56 até a quick 261215-0og, 15/12/2026,
+//   - as 60 tabelas do schema public populadas (medido, não confiado; 58 até a quick 261223-2bh, 23/12/2026,
+//     que pôs `postagens` em APAGA e `assuntos_postagem` em FICA; 56 até a quick 261215-0og, 15/12/2026,
 //     que pôs `indicacoes` e `indicacao_cliques` em FICA; 54 até a quick 261213-2vu, que pôs
 //     `portfolio_albuns` e `portfolio_fotos` em APAGA; 53 até a quick 261211-jgz, que pôs
 //     `despesas_do_evento` em APAGA; 50 até a quick 261211-fa2, que pôs
@@ -52,6 +53,8 @@ const APAGA = [
   "portfolio_albuns", "portfolio_fotos",
   "clientes", "fornecedores", "fornecedor_anexos",
   "lembretes",
+  // Quick 261223-2bh (0044): os posts do calendário do Instagram — a mesma classe dos lembretes; apontam para eventos.
+  "postagens",
 ];
 const FICA = [
   "abertura_itens", "abertura_tarefas", "abertura_configuracao",
@@ -62,6 +65,8 @@ const FICA = [
   "logins_avulsos",
   // Quick 261215-0og (15/12/2026): as indicações do site e os cliques somados por dia — configuração da casa, fica.
   "indicacoes", "indicacao_cliques",
+  // Quick 261223-2bh (0044): os sete assuntos das postagens, semeados pela migração — ficam, como as categorias.
+  "assuntos_postagem",
 ];
 const SEQUENCIAS = ["documentos_numero_seq", "movimentacoes_estoque_numero_seq", "ordens_producao_numero_seq"];
 const TABELA_INTRUSA = "tabela_nao_classificada_da_prova";
@@ -234,7 +239,7 @@ async function categoria(cliente, nome) {
   return umId(cliente, "select id from categorias where nome = $1", [nome]);
 }
 
-// Pelo menos uma linha válida em cada uma das 58 tabelas, com os casos de borda: a cadeia queima →
+// Pelo menos uma linha válida em cada uma das 60 tabelas, com os casos de borda: a cadeia queima →
 // contagem → venda; uma correção entre duas vendas; um orçamento aprovado com linha, projeto, foto
 // e revisão, ligado a venda e a ordem; ordem com etapas e peças; turma, aluno, evento, inscrição,
 // mensalidade, uso livre com material e a movimentação ligada a ele; um estorno (o vínculo do livro
@@ -696,6 +701,17 @@ async function semear(cliente) {
   // Início.
   await inserir(cliente, "lembretes", { texto: "Lembrete de prova", quem: usuarioId, criado_por: usuarioId });
 
+  // Quick 261223-2bh (0044): um post que divulga o evento (sai com ele); os assuntos já vêm semeados e ficam.
+  await inserir(cliente, "postagens", {
+    titulo: "Post de prova",
+    formato: "carrossel",
+    data: "2026-10-29",
+    hora: "18:00",
+    assunto_id: await umId(cliente, "select id from assuntos_postagem where chave = 'aulas'"),
+    responsavel_id: usuarioId,
+    evento_id: evento.id,
+  });
+
   return { usuarioId, pecasProntas, insumos };
 }
 
@@ -748,7 +764,7 @@ async function provar(url, bancoDaProva) {
       `A semeadura deixou tabela vazia (a prova não cobriria): ${vaziasNoInicio.join(", ")}`,
     );
     const totalDeTabelas = (await tabelasDoPublic(cliente)).length;
-    afirmar(totalDeTabelas === 58, `O schema public deveria ter 58 tabelas, tem ${totalDeTabelas}.`);
+    afirmar(totalDeTabelas === 60, `O schema public deveria ter 60 tabelas, tem ${totalDeTabelas}.`);
 
     // (a)
     let conteudo = await impressao(cliente);
@@ -779,7 +795,7 @@ async function provar(url, bancoDaProva) {
     afirmarIgual(conteudo, await impressao(cliente), "(c) recusa do --banco, o banco");
     caso("(c) --confirmar sem --banco e com --banco de outro banco recusa e não grava:");
 
-    // Agora sim, as 58 com linha.
+    // Agora sim, as 60 com linha.
     const vaziasAntes = await tabelasVazias(cliente);
     afirmar(vaziasAntes.length === 0, `Tabela vazia antes da limpeza: ${vaziasAntes.join(", ")}`);
 
@@ -866,7 +882,7 @@ async function provar(url, bancoDaProva) {
       afirmar(rows[0].is_called === false, `(f) a numeração ${sequencia} deveria voltar a 1.`);
     }
     afirmarIgual(estrutura, await impressaoDaEstrutura(cliente), "(f) a limpeza, a estrutura");
-    caso("(f) --confirmar apaga as 41 + contador, folha à semente, 6 itens idênticos, FICA idêntica, saldo 0, estrutura igual:");
+    caso("(f) --confirmar apaga as 42 + contador, folha à semente, 6 itens idênticos, FICA idêntica, saldo 0, estrutura igual:");
 
     // (g) as consultas das rotas de saúde
     const consultasDeSaude = {
@@ -901,6 +917,9 @@ async function provar(url, bancoDaProva) {
         "select (select mostrar_no_site from indicacoes limit 1), (select fixada from indicacoes limit 1), " +
         "(select foto_caminho from indicacoes limit 1), (select ordem from indicacoes limit 1), " +
         "(select dia from indicacao_cliques limit 1), (select total from indicacao_cliques limit 1)",
+      "/api/health/postagens":
+        "select (select situacao from postagens limit 1), (select evento_id from postagens limit 1), " +
+        "(select hora from postagens limit 1), (select cor from assuntos_postagem limit 1)",
       "/api/health/eventos-ficha": "select id, copia_da_ficha, local, documento_id, tema from eventos limit 1",
       "/api/health/baixa-eventos":
         "select (select baixa_em from eventos limit 1), (select pessoas_vieram from eventos limit 1), " +
@@ -1050,7 +1069,7 @@ async function main() {
     }
   }
 
-  console.log(`Limpeza geral provada: 58 tabelas, ${casos} casos.`);
+  console.log(`Limpeza geral provada: 60 tabelas, ${casos} casos.`);
 }
 
 main().catch((erro) => {

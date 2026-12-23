@@ -24,6 +24,8 @@ transação só, e grava só quando você manda.
 - **Cadastros:** clientes, fornecedores e os anexos deles (as linhas; os arquivos, nos Passos B17 e B18).
 - **Estoque:** todas as movimentações.
 - **Início:** os lembretes e o texto das anotações da casa. A folha fica, vazia, como no primeiro dia.
+- **Postagens** (desde 23/12/2026, quick 261223-2bh): os posts planejados e as ideias do calendário do Instagram. Os sete
+  assuntos ficam. O que já está no Instagram não muda.
 
 **O que FICA** (intacto): a **Abertura do Espaço** inteira (itens, tarefas, data da inauguração), o **Comparador de
 Compras** (categorias e cotações), as **categorias** do Financeiro, os **parâmetros** de precificação e a régua das
@@ -86,6 +88,8 @@ logins de sites que a casa guarda no Início, configuração e não dado de uso.
 *(Desde 15/12/2026, quick 261215-0og, a prova diz **58 tabelas** — `indicacoes` e `indicacao_cliques` entraram em
 FICA, configuração da casa. As tabelas que chegaram entre uma data e outra estão contadas, com data, no cabeçalho de
 `db/limpeza/limpeza-geral.sql`.)*
+*(Desde 23/12/2026, quick 261223-2bh, a prova diz **60 tabelas** — `postagens` entrou no que some, como os lembretes, e
+`assuntos_postagem` em FICA, como as categorias.)*
 
 **Se algum job ficar vermelho:** nada foi implantado. **Pare aqui**, sem ir ao servidor, e cole para o Code o nome do
 job e as últimas linhas do log.

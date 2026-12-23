@@ -139,6 +139,10 @@ const ARQUIVOS_DE_ROTA_PUBLICOS = [
   // `{ status }` (e um `motivo` fixo no erro): nunca material, arquivo, contagem ou nome de banco. O byte da
   // foto sai só por `app/gestao/api/estoque/fotos/[id]`, atrás de sessão.
   "app/api/health/esmaltes/route.ts",
+  // Decidida na quick 261223-2bh (23/12/2026): pública de propósito, no molde de `/api/health/indicacoes` — prova de
+  // fora que o app publicado enxerga a migração 0044 (`postagens` e `assuntos_postagem`). O corpo é só `{ status }`
+  // (e um `motivo` fixo no erro): nunca título, legenda, contagem ou nome de banco.
+  "app/api/health/postagens/route.ts",
   // Decidida na quick 261215-0og (15/12/2026) — ALARGAR ESTA LISTA É PUBLICAR UMA ROTA: o byte PÚBLICO da foto de
   // uma indicação (D-06). Só serve foto de indicação com "Mostrar no site" ligado (`lerFotoPublicaDaIndicacao`:
   // `mostrar_no_site = true` na mesma consulta); escondida ou inexistente, 404 com a mesma frase. A gestão tem a

@@ -137,6 +137,30 @@ describe("calendário do site — pares S1-S8 (AGE-18, UI-D17)", () => {
   );
 });
 
+// Quick 261223-2bh — as cores dos sete assuntos das Postagens, lidas da semente da migração (não repetidas aqui). A cor
+// é ponto, tira e ícone, sempre com o nome escrito perto: 3:1 (não-texto) no papel e no fundo do ícone.
+describe("cores dos assuntos das Postagens (0044)", () => {
+  const migracao = readFileSync(join(process.cwd(), "db/migrations/0044_postagens.sql"), "utf-8");
+  const cores = [...migracao.matchAll(/\('([a-z]+)',\s*'[^']+',\s*'(#[0-9A-Fa-f]{6})'/g)].map((m) => [m[1], m[2]]);
+
+  it("são sete, na semente", () => {
+    expect(cores.map(([chave]) => chave)).toEqual([
+      "ceramica",
+      "cafe",
+      "aulas",
+      "aquarela",
+      "bastidores",
+      "loja",
+      "outros",
+    ]);
+  });
+
+  it.each(cores)("%s (%s) passa 3:1 sobre a superfície e sobre a superfície-2", (_chave, cor) => {
+    expect(razaoDeContraste(cor, tokenDaPlataforma("superficie"))).toBeGreaterThanOrEqual(3);
+    expect(razaoDeContraste(cor, tokenDaPlataforma("superficie-2"))).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe("app/sitemap.ts — MetadataRoute.Sitemap (SIT-08)", () => {
   // Fase 06.5, plano 21 (D-29, 06/10/2026): duas entradas — a raiz e `/privacidade` — com a mesma
   // `lastModified` viva (`PUBLICADO_EM`, o instante da publicação). Até 06/10 era uma entrada só.

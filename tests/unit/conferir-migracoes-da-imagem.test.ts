@@ -71,6 +71,6 @@ describe("lerJornalDoCheckout", () => {
       expect(entrada.hash).toMatch(/^[0-9a-f]{64}$/);
       expect(Number.isSafeInteger(entrada.when)).toBe(true);
     }
-    expect(entradas.at(-1)?.tag).toBe("0043_indicacoes-nota-maior");
+    expect(entradas.at(-1)?.tag).toBe("0044_postagens");
   });
 });
