@@ -42,7 +42,7 @@ actuals:
 
 **Calendário do Instagram em `/gestao/postagens`: planejar por mês ou em lista, guardar ideias sem data, marcar o que já foi postado e criar em um toque a divulgação de um evento público da Agenda.**
 
-Está só no `main` local. Nada foi publicado, e a 0044 não foi aplicada em produção nem no banco local.
+**No ar em 23/12/2026** (run `51256450718`; `/api/health/postagens` 200). *Antes da publicação dizia: só no `main` local, 0044 não aplicada.*
 
 ## Commits
 

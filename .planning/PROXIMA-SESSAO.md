@@ -1,6 +1,10 @@
-# Próxima sessão — ATUALIZADO em 2026-12-21 (aba Esmaltes do Estoque — quick 261221-mri — feita no `main` local, publicação autorizada pelo Theo e feita pelo orquestrador logo depois deste commit; as indicações já estão no ar)
+# Próxima sessão — ATUALIZADO em 2026-12-23 (Postagens — quick 261223-2bh — no ar)
+
+*Até 23/12/2026 o título dizia: ATUALIZADO em 2026-12-21 (aba Esmaltes do Estoque — quick 261221-mri — feita no `main` local, publicação autorizada pelo Theo e feita pelo orquestrador logo depois deste commit; as indicações já estão no ar).*
 
 *Até 21/12/2026 o título dizia: ATUALIZADO em 2026-12-15 (indicações — quick 261215-0og — feitas no `main` local, publicação autorizada pelo Theo e feita pelo orquestrador logo depois deste commit; o portfólio já está no ar).*
+
+> **✅ 23/12/2026, ~05h49 UTC — ITEM 18, POSTAGENS (calendário do Instagram), NO AR** (quick `261223-2bh`; OK do Theo no chat: "pode executar o novo modulo de postagens e subir"; os blocos abaixo que dizem "aguardando o OK" são de antes): run `51256450718` verde nos 7 jobs (push `85e7d57..d3a6524`); o log do `implantar` diz "Última migração aplicada no banco: 0044_postagens", com backup antes; medido de fora em 23/12/2026, ~05h49 UTC: `/api/health/postagens`, `/api/health`, `/backup`, `/esmaltes`, `/indicacoes`, `/` e `/previa` 200, `/gestao/postagens` 307 para quem não entrou. Produção começa sem posts. O Theo confere: a data local da Festa do Divino (o código usa Pentecostes, 16/05/2027) e os textos do SUMMARY.
 
 > **21/12/2026, ~23h UTC — INDICAÇÕES: "Por que a gente indica" aceita 300 caracteres (eram 140), NO AR:** run `50915881992` verde nos 7 jobs (push `61851eb..85e7d57`); o log do `implantar` diz "Última migração aplicada no banco: 0043_indicacoes-nota-maior"; `/indicacoes` e `/api/health/indicacoes` 200.
 
