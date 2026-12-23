@@ -531,4 +531,15 @@ test.describe("postagens", () => {
     await conferir("ideias", principal);
     await apagarPostagemDoBanco(ideia);
   });
+
+  test("(m) sem sessão, a saúde das postagens responde só { status: ok }, e a tela manda para o login", async ({
+    page,
+    request,
+  }) => {
+    const saude = await request.get("/api/health/postagens", { maxRedirects: 0 });
+    expect(saude.status()).toBe(200);
+    expect(await saude.json()).toEqual({ status: "ok" });
+    await page.goto("/gestao/postagens");
+    await expect(page).toHaveURL(/\/gestao\/login/);
+  });
 });
