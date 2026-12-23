@@ -144,7 +144,6 @@ export const ROTULO_QUEM_FAZ = "Quem faz";
 export const ROTULO_SITUACAO = "Situação";
 export const ROTULO_LINK = "Link do post (opcional)";
 export const PLACEHOLDER_LINK = "https://instagram.com/p/...";
-export const ROTULO_ABRIR_LINK = "Abrir no Instagram";
 export const ROTULO_SALVAR = "Salvar";
 export const ROTULO_SALVANDO = "Salvando…";
 export const ROTULO_CANCELAR = "Cancelar";

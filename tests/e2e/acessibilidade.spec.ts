@@ -90,6 +90,10 @@ const ROTAS_DA_FASE = [
   // riscadas e o "feito por …" em `tinta-fraca`). Mesmas `REGRAS_AUDITADAS`, nenhuma afrouxada.
   "/gestao/lembretes",
   "/gestao/lembretes?situacao=feitos",
+  // Quick 261223-2bh: o calendário do Instagram, nas duas vistas e em Ideias.
+  "/gestao/postagens?vista=mes",
+  "/gestao/postagens?vista=lista",
+  "/gestao/postagens?aba=ideias",
 ] as const;
 
 // Regras às quais esta fase se compromete — restringir com withRules é escolha deliberada

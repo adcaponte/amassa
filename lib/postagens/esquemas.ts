@@ -48,8 +48,8 @@ const esquemaLegenda = z.string({ error: FRASE_FORMULARIO_INVALIDO }).transform(
   return texto;
 });
 
-// O link: só `http`/`https` (nunca `javascript:` nem `data:` — ele vira o href de "Abrir no Instagram"), com ponto no
-// host. Vazio vira nulo. Guarda o texto normalizado pelo `URL` (sem espaço nem quebra de linha no meio).
+// O link: só `http`/`https` (nunca `javascript:` nem `data:`: nenhuma tela o usa como href hoje, mas ele já entra seguro
+// para isso), com ponto no host. Vazio vira nulo. Guarda o texto normalizado pelo `URL` (sem espaço nem quebra de linha no meio).
 const esquemaLink = z
   .string({ error: FRASE_LINK_INVALIDO })
   .nullish()

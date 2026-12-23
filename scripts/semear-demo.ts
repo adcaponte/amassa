@@ -28,6 +28,9 @@
 // (`lib/estoque/caminho-fotos.ts`), gravada depois do commit; os outros cinco ficam sem, para a tela mostrar os dois
 // casos. O `--limpar` apaga do disco as que não voltarem.
 //
+// Quick 261223-2bh: as Postagens (`/gestao/postagens`) — o calendário do Instagram com posts passados (postados e um
+// que passou do dia), os próximos, quatro ideias sem data e a divulgação do próximo evento público da Agenda.
+//
 // `--limpar` roda `db/limpeza/limpeza-geral.sql` — a MESMA limpeza do Roteiro 24 — dentro da mesma
 // transação da semeadura: apaga vendas, despesas, ordens, orçamentos, catálogo (menos os itens do
 // sistema), fornos, agenda, clientes, fornecedores, estoque e lembretes; guarda usuários, categorias,
@@ -65,6 +68,7 @@ import { gerarHash } from "../lib/auth/senha";
 import { ESTADO_VAZIO, valorarMovimento, type EstadoDoItem, type Movimento } from "../lib/estoque/custo";
 import { areaDoDestino, type DestinoDeSaida } from "../lib/estoque/destinos";
 import { hojeEmBrasilia } from "../lib/financeiro/formato";
+import { chaveDoAssuntoDaDivulgacao, diaDaDivulgacao, tituloDaDivulgacao } from "../lib/postagens/regras";
 import { somarDias } from "../lib/producao/calendario";
 import {
   etapasIniciais,
@@ -2811,6 +2815,60 @@ async function criarLembretes(): Promise<void> {
   );
 }
 
+// Quick 261223-2bh — o calendário do Instagram (`postagens`). Tudo inventado; datas relativas a hoje.
+async function criarPostagensDemo(): Promise<void> {
+  type PostDemo = {
+    titulo: string;
+    formato: "foto" | "carrossel" | "reels" | "story" | "repost";
+    assunto: string;
+    // Dias a partir de hoje; `null` = ideia sem data.
+    em: number | null;
+    hora?: string;
+    situacao?: "planejado" | "pronto" | "postado";
+    legenda?: string;
+    link?: string;
+  };
+  const lista: PostDemo[] = [
+    { titulo: "Prateleira cheia: a fornada da semana", formato: "foto", assunto: "ceramica", em: -12, hora: "18:00", situacao: "postado", link: "https://instagram.com/p/exemplo-demo-1" },
+    { titulo: "Como nasce uma caneca", formato: "reels", assunto: "ceramica", em: -8, hora: "12:00", situacao: "postado", link: "https://instagram.com/p/exemplo-demo-2" },
+    { titulo: "Enquete: qual esmalte vocês preferem?", formato: "story", assunto: "ceramica", em: -6, situacao: "postado" },
+    { titulo: "O café que servimos nesta semana", formato: "foto", assunto: "cafe", em: -2, hora: "08:30", situacao: "pronto", legenda: "Coado na hora, na caneca que a gente fez." },
+    { titulo: "Bancada pronta para a turma de hoje", formato: "story", assunto: "bastidores", em: 0 },
+    { titulo: "Do barro à peça: as etapas de uma caneca", formato: "carrossel", assunto: "ceramica", em: 2, hora: "18:00", situacao: "pronto", legenda: "Do torno ao forno: cada caneca passa por umas cinco etapas e muitos dias de espera.\n\nArrasta para o lado." },
+    { titulo: "Repostar os stories das alunas", formato: "repost", assunto: "aulas", em: 3 },
+    { titulo: "Abrindo o forno depois da queima de alta", formato: "reels", assunto: "bastidores", em: 5, hora: "18:00" },
+    { titulo: "Encomendas para casamentos e eventos", formato: "carrossel", assunto: "loja", em: 8 },
+    { titulo: "Aquarela: do rascunho ao desenho final", formato: "carrossel", assunto: "aquarela", em: 12, hora: "12:00" },
+    { titulo: "Horário da loja no próximo mês", formato: "foto", assunto: "loja", em: 26 },
+    { titulo: "Como cuidar da sua peça de cerâmica", formato: "carrossel", assunto: "ceramica", em: null, legenda: "Pode ir no micro-ondas? E na lava-louças? Respondemos tudo aqui." },
+    { titulo: "Antes e depois do esmalte (cru x queimado)", formato: "reels", assunto: "ceramica", em: null },
+    { titulo: "Receita do café da casa", formato: "reels", assunto: "cafe", em: null },
+    { titulo: "Caixinha de perguntas sobre aquarela", formato: "story", assunto: "aquarela", em: null },
+  ];
+  const inserir = (post: PostDemo, data: string | null, eventoId: string | null) =>
+    cliente.query(
+      `insert into postagens (titulo, formato, data, hora, assunto_id, legenda, responsavel_id, situacao, link, evento_id)
+       values ($1, $2, $3, $4, (select id from assuntos_postagem where chave = $5), $6, $7, $8, $9, $10)`,
+      [post.titulo, post.formato, data, post.hora ?? null, post.assunto, post.legenda ?? "", usuarioId, post.situacao ?? "planejado", post.link ?? null, eventoId],
+    );
+  for (const post of lista) {
+    await inserir(post, post.em === null ? null : dia(post.em), null);
+  }
+  // A divulgação da próxima oficina pública da Agenda (a mesma conta da tela: sete dias antes, ou hoje).
+  const [oficina] = await linhas<{ id: string; data: string; inicio: string; titulo: string }>(
+    `select id, data::text, to_char(inicio, 'HH24:MI') as inicio, titulo from eventos
+      where tipo = 'avulsa' and publico and cancelado_em is null and data > $1 order by data, inicio limit 1`,
+    [HOJE],
+  );
+  if (oficina) {
+    await inserir(
+      { titulo: tituloDaDivulgacao(oficina), formato: "carrossel", assunto: chaveDoAssuntoDaDivulgacao(oficina.titulo), em: null },
+      diaDaDivulgacao(oficina.data, HOJE),
+      oficina.id,
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // 9. Fim da história: os itens "acabando" ficam abaixo do mínimo hoje
 // ---------------------------------------------------------------------------------------------
@@ -3274,6 +3332,7 @@ async function resumo(): Promise<void> {
     ["  baixas: saídas do Estoque / contas a pagar", "select (select count(*) from movimentacoes_estoque where evento_id is not null) || ' / ' || (select count(*) from despesas_do_evento)"],
     ["Fichas de evento (ativas) / materiais / outros custos", "select (select count(*) from fichas_evento where arquivada_em is null) || ' / ' || (select count(*) from ficha_evento_materiais) || ' / ' || (select count(*) from ficha_evento_custos)"],
     ["Lembretes (abertos / feitos)", "select count(*) filter (where feito_em is null) || ' / ' || count(*) filter (where feito_em is not null) from lembretes"],
+    ["Postagens — com data / ideias / divulgações", "select count(*) filter (where data is not null) || ' / ' || count(*) filter (where data is null) || ' / ' || count(*) filter (where evento_id is not null) from postagens"],
   ];
   console.log("\nResumo do banco depois da semeadura (contado no banco):");
   for (const [rotulo, consulta] of consultas) {
@@ -3287,7 +3346,7 @@ async function resumo(): Promise<void> {
 // ---------------------------------------------------------------------------------------------
 
 async function bancoTemDadoDeUso(): Promise<string[]> {
-  const tabelas = ["ordens_producao", "documentos", "orcamentos", "fornos", "turmas", "clientes", "fornecedores", "movimentacoes_estoque", "lembretes", "fichas_precificacao", "portfolio_albuns"];
+  const tabelas = ["ordens_producao", "documentos", "orcamentos", "fornos", "turmas", "clientes", "fornecedores", "movimentacoes_estoque", "lembretes", "fichas_precificacao", "portfolio_albuns", "postagens"];
   const comDado: string[] = [];
   for (const tabela of tabelas) {
     const linha = await uma<{ existe: boolean }>(`select exists (select 1 from ${tabela}) as existe`);
@@ -3360,6 +3419,7 @@ async function main(): Promise<void> {
     await criarEventosPelaFicha();
     await criarBaixasDeEventos();
     await criarPortfolioDemo();
+    await criarPostagensDemo();
     await ajustarFichasDaDemo();
     await deixarAcabando();
     await cliente.query("commit");

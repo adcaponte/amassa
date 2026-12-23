@@ -97,6 +97,10 @@ const ROTAS_A_320PX = [
   // Fase 06.3 (plano 05): "ver todos" dos Lembretes — as pílulas de filtro quebram linha, nunca
   // rolam para o lado.
   "/gestao/lembretes",
+  // Quick 261223-2bh: o calendário do Instagram, nas duas vistas e em Ideias.
+  "/gestao/postagens?vista=mes",
+  "/gestao/postagens?vista=lista",
+  "/gestao/postagens?aba=ideias",
   "/gestao/financeiro?aba=orcamentos",
   "/gestao/login",
 ];
@@ -114,7 +118,7 @@ test.describe("casca de navegação (GES-12, GES-13, GES-14, UI-03, UI-06, UI-07
 
   // Casos (a)/(b) do plano 05: a contagem e a ordem exatas das duas listas, na navegação de
   // verdade — não só na constante.
-  test("a navegação principal visível tem os itens de ITENS_NAVEGACAO_CELULAR (4, celular: Início · Financeiro · Produção · Agenda) ou ITENS_NAVEGACAO_LATERAL (11 desde a quick 261215-0og, desktop, terminando em Cadastros), na ordem (GES-12, D-11)", async ({
+  test("a navegação principal visível tem os itens de ITENS_NAVEGACAO_CELULAR (4, celular: Início · Financeiro · Produção · Agenda) ou ITENS_NAVEGACAO_LATERAL (12 desde a quick 261223-2bh, desktop, terminando em Cadastros), na ordem (GES-12, D-11)", async ({
     page,
   }, testInfo) => {
     await fazerLogin(page);

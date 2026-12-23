@@ -93,6 +93,8 @@ export type PostSalvo = { id: string; data: string | null; hora: string | null; 
 
 const CLASSE_DO_ROTULO = "text-apoio text-tinta-media font-semibold";
 const CLASSE_DO_CAMPO = "min-h-[44px] min-w-0 text-base md:text-base";
+// Lado a lado a 320 px, a data inteira só cabe com o recuo menor.
+const CLASSE_DO_DIA_E_DA_HORA = cn(CLASSE_DO_CAMPO, "max-[421px]:px-1.5");
 const CLASSE_DO_SELECT =
   "border-input bg-superficie text-tinta focus-visible:ring-ring min-h-[44px] w-full rounded-md border px-3 text-base focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50";
 
@@ -401,7 +403,7 @@ export function FolhaDaPostagem({
                     value={semData ? "" : dataEscrita}
                     disabled={salvando || semData}
                     onChange={(evento) => setDataEscrita(evento.target.value)}
-                    className={CLASSE_DO_CAMPO}
+                    className={CLASSE_DO_DIA_E_DA_HORA}
                   />
                 </div>
                 <div className="flex min-w-0 flex-col gap-1.5">
@@ -416,7 +418,7 @@ export function FolhaDaPostagem({
                     value={semData ? "" : horaEscrita}
                     disabled={salvando || semData}
                     onChange={(evento) => setHoraEscrita(evento.target.value)}
-                    className={CLASSE_DO_CAMPO}
+                    className={CLASSE_DO_DIA_E_DA_HORA}
                   />
                 </div>
               </div>
