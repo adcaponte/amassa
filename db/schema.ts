@@ -1793,10 +1793,11 @@ export const movimentacoesEstoque = pgTable(
       sql`(${tabela.tipo} = 'entrada' and ${tabela.quantidadeMilesimos} > 0) or (${tabela.tipo} = 'saida' and ${tabela.quantidadeMilesimos} < 0) or ${tabela.tipo} = 'ajuste'`,
     ),
     // Venda só sai (ou estorna entrando); compra só entra (ou estorna saindo); produção só entra;
-    // manual nunca é estorno (correção manual é ajuste).
+    // manual só é estorno ENTRANDO — a baixa de material de uma ordem, desfeita (quick 261226-dbx, 0045; até
+    // 26/12/2026 manual nunca era estorno).
     check(
       "movimentacoes_estoque_origem_tipo_estorno",
-      sql`(${tabela.origem} = 'venda' and ((${tabela.tipo} = 'saida' and ${tabela.estornoDeId} is null) or (${tabela.tipo} = 'entrada' and ${tabela.estornoDeId} is not null))) or (${tabela.origem} = 'compra' and ((${tabela.tipo} = 'entrada' and ${tabela.estornoDeId} is null) or (${tabela.tipo} = 'saida' and ${tabela.estornoDeId} is not null))) or (${tabela.origem} = 'producao' and ${tabela.tipo} = 'entrada' and ${tabela.estornoDeId} is null) or (${tabela.origem} = 'manual' and ${tabela.estornoDeId} is null)`,
+      sql`(${tabela.origem} = 'venda' and ((${tabela.tipo} = 'saida' and ${tabela.estornoDeId} is null) or (${tabela.tipo} = 'entrada' and ${tabela.estornoDeId} is not null))) or (${tabela.origem} = 'compra' and ((${tabela.tipo} = 'entrada' and ${tabela.estornoDeId} is null) or (${tabela.tipo} = 'saida' and ${tabela.estornoDeId} is not null))) or (${tabela.origem} = 'producao' and ${tabela.tipo} = 'entrada' and ${tabela.estornoDeId} is null) or (${tabela.origem} = 'manual' and (${tabela.estornoDeId} is null or ${tabela.tipo} = 'entrada'))`,
     ),
     check(
       "movimentacoes_estoque_documento_da_origem",

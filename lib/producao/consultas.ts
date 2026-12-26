@@ -672,6 +672,10 @@ export async function origemDaOrdem(ordemId: string): Promise<OrigemDaOrdem | nu
   };
 }
 
+// A baixa ainda VALE: nenhuma linha do livro a estorna (quick 261226-dbx, "Desfazer uma baixa"). Toda leitura das
+// baixas de uma ordem passa por aqui — uma baixa desfeita não conta em lugar nenhum da Produção.
+const BAIXA_NAO_DESFEITA = sql`not exists (select 1 from movimentacoes_estoque as estorno where estorno.estorno_de_id = ${movimentacoesEstoque.id})`;
+
 // Quantas baixas de material o livro do Estoque tem ligadas à ordem: a saída manual "consumo em
 // encomenda" com `encomenda_id` = a ordem (o nome da coluna é histórico — aponta para a ordem desde
 // a 0024). Só `select`. É o "{N}" da confirmação de cancelar: essas baixas não voltam sozinhas.
@@ -680,7 +684,11 @@ export async function baixasDaOrdem(ordemId: string): Promise<number> {
     .select({ quantas: count() })
     .from(movimentacoesEstoque)
     .where(
-      and(eq(movimentacoesEstoque.encomendaId, ordemId), eq(movimentacoesEstoque.origem, "manual")),
+      and(
+        eq(movimentacoesEstoque.encomendaId, ordemId),
+        eq(movimentacoesEstoque.origem, "manual"),
+        BAIXA_NAO_DESFEITA,
+      ),
     );
   return Number(linha?.quantas ?? 0);
 }
@@ -846,6 +854,7 @@ export type BaixaDaOrdem = {
   id: string;
   itemId: string;
   nome: string;
+  codigo: string | null;
   unidade: Unidade;
   // Com sinal, como gravado (a saída é negativa), na unidade do ITEM.
   quantidadeMilesimos: number;
@@ -904,6 +913,7 @@ export async function materialDaOrdem(ordemId: string): Promise<MaterialDaOrdemC
         id: movimentacoesEstoque.id,
         itemId: movimentacoesEstoque.itemId,
         nome: itensCatalogo.nome,
+        codigo: itensCatalogo.codigo,
         unidade: itensCatalogo.unidade,
         quantidadeMilesimos: movimentacoesEstoque.quantidadeMilesimos,
         material: movimentacoesEstoque.materialDaOrdem,
@@ -918,6 +928,7 @@ export async function materialDaOrdem(ordemId: string): Promise<MaterialDaOrdemC
           eq(movimentacoesEstoque.encomendaId, ordemId),
           eq(movimentacoesEstoque.origem, "manual"),
           eq(movimentacoesEstoque.destino, "encomenda"),
+          BAIXA_NAO_DESFEITA,
         ),
       )
       .orderBy(asc(movimentacoesEstoque.numero)),
@@ -1029,6 +1040,7 @@ export async function lerBaixasDoMaterialDaOrdem(
         eq(movimentacoesEstoque.origem, "manual"),
         eq(movimentacoesEstoque.destino, "encomenda"),
         eq(movimentacoesEstoque.materialDaOrdem, material),
+        BAIXA_NAO_DESFEITA,
       ),
     );
   // A unidade nula não chega aqui (só material com estoque recebe baixa) — fora, como na tela.
@@ -1061,6 +1073,49 @@ export async function lerItensPlanejadosDaOrdem(
     .innerJoin(ordemPecas, eq(ordemPecas.id, ordemPecaLinhas.ordemPecaId))
     .where(and(eq(ordemPecas.ordemId, ordemId), isNotNull(coluna)));
   return new Set(linhas.flatMap((linha) => (linha.itemId === null ? [] : [linha.itemId])));
+}
+
+// Uma baixa DESTA ordem para desfazer (quick 261226-dbx), lida com a transação, sob a trava da ordem. `null` = o
+// id não é de uma baixa de material dela. `desfeita` = já tem estorno.
+export async function lerBaixaParaDesfazer(
+  tx: TransacaoDoBanco,
+  ordemId: string,
+  movimentacaoId: string,
+) {
+  const estorno = alias(movimentacoesEstoque, "estorno_da_baixa");
+  const [linha] = await tx
+    .select({
+      id: movimentacoesEstoque.id,
+      itemId: movimentacoesEstoque.itemId,
+      nome: itensCatalogo.nome,
+      unidade: itensCatalogo.unidade,
+      origem: movimentacoesEstoque.origem,
+      tipo: movimentacoesEstoque.tipo,
+      quantidadeMilesimos: movimentacoesEstoque.quantidadeMilesimos,
+      valorCentavos: movimentacoesEstoque.valorCentavos,
+      area: movimentacoesEstoque.area,
+      documentoId: movimentacoesEstoque.documentoId,
+      documentoLinhaId: movimentacoesEstoque.documentoLinhaId,
+      nota: movimentacoesEstoque.nota,
+      estornoId: estorno.id,
+    })
+    .from(movimentacoesEstoque)
+    .innerJoin(itensCatalogo, eq(itensCatalogo.id, movimentacoesEstoque.itemId))
+    .leftJoin(estorno, eq(estorno.estornoDeId, movimentacoesEstoque.id))
+    .where(
+      and(
+        eq(movimentacoesEstoque.id, movimentacaoId),
+        eq(movimentacoesEstoque.encomendaId, ordemId),
+        eq(movimentacoesEstoque.origem, "manual"),
+        eq(movimentacoesEstoque.tipo, "saida"),
+        eq(movimentacoesEstoque.destino, "encomenda"),
+      ),
+    );
+  if (!linha || linha.unidade === null) {
+    return null;
+  }
+  const { estornoId, unidade, ...original } = linha;
+  return { ...original, unidade, desfeita: estornoId !== null };
 }
 
 // ---------------------------------------------------------------------------------------------

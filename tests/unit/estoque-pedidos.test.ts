@@ -9,6 +9,7 @@ import {
   pedidoDeSaidaManual,
   pedidosDaCompra,
   pedidosDaVenda,
+  pedidoDeEstornoDaBaixa,
   pedidosDoEstorno,
   type LinhaDeCompraGravada,
   type LinhaDeVendaGravada,
@@ -238,6 +239,39 @@ describe("pedidosDaCompra", () => {
 });
 
 // O estorno do cancelamento (D-04, D-23/D-24, Pitfall 4): espelha o GRAVADO, nunca recalcula.
+describe("pedidoDeEstornoDaBaixa (quick 261226-dbx)", () => {
+  const baixa = {
+    id: "baixa-1",
+    itemId: "esmalte",
+    origem: "manual" as const,
+    tipo: "saida" as const,
+    quantidadeMilesimos: -110000,
+    valorCentavos: -5000,
+    area: "pecas" as const,
+    documentoId: null,
+    documentoLinhaId: null,
+    nota: "Canecas da casa",
+  };
+
+  it("volta a quantidade e o valor que saíram, aponta para a baixa e guarda o nome da ordem — sem destino nem ordem", () => {
+    expect(pedidoDeEstornoDaBaixa(baixa)).toEqual({
+      itemId: "esmalte",
+      origem: "manual",
+      tipo: "entrada",
+      movimento: { tipo: "estorno_de_venda", milesimos: 110000, valorDaVendaCentavos: 5000 },
+      valorInformadoCentavos: 5000,
+      estornoDeId: "baixa-1",
+      area: "pecas",
+      nota: "Canecas da casa",
+    });
+  });
+
+  it("recusa o que não é saída manual", () => {
+    expect(() => pedidoDeEstornoDaBaixa({ ...baixa, origem: "venda" })).toThrow();
+    expect(() => pedidoDeEstornoDaBaixa({ ...baixa, tipo: "entrada", quantidadeMilesimos: 1 })).toThrow();
+  });
+});
+
 describe("pedidosDoEstorno", () => {
   const saidaDeVenda: MovimentacaoOriginal = {
     id: "mov-1",

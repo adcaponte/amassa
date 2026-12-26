@@ -157,6 +157,20 @@ export function mgEmMilesimos(mg: number, unidade: Unidade): number | null {
   return Math.floor((2 * mg + fator) / (2 * fator));
 }
 
+// A baixa passa do saldo de agora? (quick 261226-dbx) — a folha pergunta antes de gravar. `null` = cabe no saldo.
+// `seFossemGramas`: em kg e com quantidade inteira, os milésimos de kg que as MESMAS cifras dariam em gramas
+// (110 → 110 milésimos = 0,11 kg); nas outras unidades não há dica.
+export function baixaPassaDoSaldo(
+  milesimos: number,
+  saldoMilesimos: number,
+  unidade: Unidade,
+): { seFossemGramas: number | null } | null {
+  if (milesimos <= saldoMilesimos) {
+    return null;
+  }
+  return { seFossemGramas: unidade === "kg" && milesimos % 1000 === 0 ? milesimos / 1000 : null };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Material por item do plano (quick 261211-0zn, esmaltação — entrega 2). Com o plano das peças
 // (`./plano`), o "Material usado" mostra uma linha por ARGILA e uma por ESMALTE escolhidos, cada uma

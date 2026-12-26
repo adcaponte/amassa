@@ -19,6 +19,7 @@ import {
 import { darBaixaNaOrdem } from "@/lib/producao/acoes";
 import { textoDePeso } from "@/lib/producao/peso";
 import {
+  baixaPassaDoSaldo,
   baixaTotalSugerida,
   miligramasPorMilesimo,
   situacaoDoMaterial,
@@ -29,6 +30,8 @@ import {
   DICA_BAIXA_TOTAL,
   FRASE_ESCOLHA_O_MATERIAL,
   FRASE_FALHA_AO_DAR_BAIXA,
+  ROTULO_CONFIRMAR_BAIXA_MAIOR,
+  ROTULO_CORRIGIR_A_QUANTIDADE,
   ROTULO_DANDO_BAIXA,
   ROTULO_DAR_BAIXA,
   ROTULO_ESCOLHER_MATERIAL,
@@ -37,13 +40,25 @@ import {
   ROTULO_TROCAR_MATERIAL,
   ROTULO_VOLTAR,
   TEXTO_ESCOLHA_PARA_VER_O_SALDO,
+  TITULO_BAIXA_MAIOR_QUE_O_SALDO,
   dicaDoQuanto,
   dicaUnidadeNaoComparavel,
   fraseQuantidadeNaUnidade,
+  textoBaixaMaiorQueOSaldo,
   textoResumoDaFolhaDeBaixa,
   textoToastBaixaDaOrdem,
   tituloDaFolhaDeBaixa,
 } from "@/lib/producao/textos";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -104,6 +119,8 @@ export function FolhaBaixa({
   const [quantidadeDigitada, setQuantidadeDigitada] = useState<string | null>(null);
   const [erro, setErro] = useState<ErroDaBaixa | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // Quick 261226-dbx: o texto da pergunta "É isso mesmo?" (a baixa passa do saldo); `null` = fechada.
+  const [avisoDoSaldo, setAvisoDoSaldo] = useState<string | null>(null);
 
   // Guarda síncrona contra o toque duplo: o `disabled` só vale depois do próximo desenho.
   const emVoo = useRef(false);
@@ -172,7 +189,7 @@ export function FolhaBaixa({
     return "geral";
   }
 
-  async function darBaixa() {
+  async function darBaixa(confirmada = false) {
     if (emVoo.current) {
       return;
     }
@@ -182,6 +199,22 @@ export function FolhaBaixa({
     }
     if (!quantidade.ok) {
       mostrarErro({ campo: "quantidade", mensagem: mensagemDaQuantidade(quantidade.erro) });
+      return;
+    }
+
+    // Passou do saldo: pergunta antes. O servidor não recusa (saldo negativo é permitido, D-06) — é só a chance de
+    // ver que "110" num material contado em kg são 110 kg.
+    const passou = baixaPassaDoSaldo(quantidade.milesimos, saldo.saldoMilesimos, saldo.unidade);
+    if (passou && !confirmada) {
+      setAvisoDoSaldo(
+        textoBaixaMaiorQueOSaldo({
+          quantidade: textoDeMilesimos(quantidade.milesimos),
+          saldo: textoDeMilesimos(saldo.saldoMilesimos),
+          unidade: ROTULO_UNIDADE[saldo.unidade],
+          emKgSeFossemGramas:
+            passou.seFossemGramas === null ? null : textoDeMilesimos(passou.seFossemGramas),
+        }),
+      );
       return;
     }
 
@@ -478,6 +511,43 @@ export function FolhaBaixa({
             </div>
           </FolhaRodape>
         </form>
+
+        <AlertDialog
+          open={avisoDoSaldo !== null}
+          onOpenChange={(aberto) => {
+            if (!aberto) {
+              setAvisoDoSaldo(null);
+            }
+          }}
+        >
+          <AlertDialogContent
+            data-testid="folha-baixa-aviso-saldo"
+            onCloseAutoFocus={(evento) => {
+              evento.preventDefault();
+              campoQuanto.current?.focus();
+            }}
+          >
+            <AlertDialogHeader>
+              <AlertDialogTitle>{TITULO_BAIXA_MAIOR_QUE_O_SALDO}</AlertDialogTitle>
+              <AlertDialogDescription>{avisoDoSaldo}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel
+                data-testid="folha-baixa-aviso-corrigir"
+                className="text-corpo min-h-[44px] px-4 font-semibold"
+              >
+                {ROTULO_CORRIGIR_A_QUANTIDADE}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                data-testid="folha-baixa-aviso-sim"
+                onClick={() => void darBaixa(true)}
+                className="text-corpo min-h-[44px] px-4 font-semibold"
+              >
+                {ROTULO_CONFIRMAR_BAIXA_MAIOR}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </Folha>
     </Dialog>
   );

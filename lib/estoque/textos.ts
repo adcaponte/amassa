@@ -324,6 +324,7 @@ export const LINHA_PECA_PRONTA = "peça pronta";
 export const LINHA_SALDO_INICIAL = "Saldo inicial";
 export const LINHA_AJUSTE = "Ajuste de conferência";
 export const LINHA_ESTORNO = "Estorno";
+export const LINHA_BAIXA_DESFEITA = "baixa desfeita";
 // Fase 06.1 (plano 11): a peça pronta que entrou pela conclusão de uma ordem — “Da Produção · {nome da
 // ordem} · {R$} · {R$}/{un}”.
 export const LINHA_DA_PRODUCAO = "Da Produção";

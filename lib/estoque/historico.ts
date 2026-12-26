@@ -30,6 +30,7 @@ import {
   CHIP_SALDO_INICIAL,
   CHIP_VENDA,
   LINHA_AJUSTE,
+  LINHA_BAIXA_DESFEITA,
   LINHA_DA_PRODUCAO,
   LINHA_ENTRADA,
   LINHA_ESTORNO,
@@ -147,12 +148,14 @@ export function descreverMovimentacao(linha: MovimentacaoParaDescrever): Descric
   let linha2: string;
 
   if (linha.ehEstorno) {
-    // Estorno de venda (entra) ou de compra (sai) — as duas linhas ficam (D-04).
+    // Estorno de venda (entra) ou de compra (sai) — as duas linhas ficam (D-04). O de origem manual é a baixa
+    // de material de uma ordem, desfeita (quick 261226-dbx): a nota é o nome da ordem.
     linha2 = juntar([
       LINHA_ESTORNO,
       documento !== null && linha.documentoNumero !== null
         ? textoDocumentoCancelado(documento, linha.documentoNumero)
         : null,
+      ...(linha.origem === "manual" ? [LINHA_BAIXA_DESFEITA, linha.nota] : []),
       valorAbsoluto,
     ]);
     chips.push({ rotulo: CHIP_ESTORNO, tom: "neutro" });

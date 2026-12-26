@@ -291,4 +291,86 @@ test.describe("producao material", () => {
     ).toHaveText("1 kg de 4,2 kg");
     expect(await baixasDaOrdemNoBanco(cenario.ordemId)).toHaveLength(1);
   });
+
+  test("(g) 110 no lugar de 0,11: a folha pergunta antes; gravado mesmo assim, “Desfazer uma baixa” devolve ao Estoque e tira da ordem", async ({
+    page,
+  }) => {
+    const cenario = await semearCenario("Desfazer baixa");
+    await fazerLogin(page);
+    await page.goto(`/gestao/producao/${cenario.ordemId}`);
+
+    const bloco = page.getByTestId("ordem-material");
+    const conta = bloco.getByTestId("ordem-material-argila").getByTestId("ordem-material-conta");
+    // Sem baixa nenhuma, nada a desfazer.
+    await expect(bloco.getByTestId("ordem-baixa-outro")).toBeVisible();
+    await expect(bloco.getByTestId("ordem-desfazer-baixa")).toHaveCount(0);
+
+    await bloco.getByTestId("ordem-baixa-parcial-argila").click();
+    const folha = page.getByTestId("folha-baixa");
+    await folha.getByTestId("folha-baixa-escolher").click();
+    await escolherMaterial(page, cenario);
+    await folha.getByTestId("folha-baixa-quanto").fill("110");
+    await folha.getByTestId("folha-baixa-dar").click();
+
+    const aviso = page.getByTestId("folha-baixa-aviso-saldo");
+    await expect(aviso).toContainText("É isso mesmo?");
+    await expect(aviso).toContainText(
+      "Você está tirando 110 kg, e o saldo é 20 kg. Se eram 110 gramas, digite 0,11.",
+    );
+    // "Corrigir" volta para a folha preenchida, sem gravar nada.
+    await aviso.getByTestId("folha-baixa-aviso-corrigir").click();
+    await expect(aviso).toHaveCount(0);
+    await expect(folha.getByTestId("folha-baixa-quanto")).toHaveValue("110");
+    expect(await baixasDaOrdemNoBanco(cenario.ordemId)).toHaveLength(0);
+
+    await folha.getByTestId("folha-baixa-dar").click();
+    await aviso.getByTestId("folha-baixa-aviso-sim").click();
+    await expect(
+      page.getByText(`Baixa registrada: 110 kg de ${cenario.materialNome}. O saldo ficou em −90 kg.`),
+    ).toBeVisible();
+    await expect(conta).toHaveText("110 kg de 4,2 kg");
+
+    await bloco.getByTestId("ordem-desfazer-baixa").click();
+    const lista = page.getByTestId("folha-desfazer-baixa");
+    await expect(lista.getByTestId("desfazer-baixa-linha")).toHaveCount(1);
+    await expect(lista.getByTestId("desfazer-baixa-linha")).toContainText(`110 kg · ${cenario.materialNome}`);
+    await expect(lista.getByTestId("desfazer-baixa-linha")).toContainText("Hoje, ");
+    await lista.getByTestId("desfazer-baixa-botao").click();
+    const confirmacao = page.getByTestId("confirmar-desfazer-baixa");
+    await expect(confirmacao).toContainText(
+      `110 kg de ${cenario.materialNome} voltam para o Estoque e saem da conta desta ordem.`,
+    );
+    await confirmacao.getByTestId("confirmar-desfazer-baixa-sim").click();
+    await expect(
+      page.getByText(`Baixa desfeita: 110 kg de ${cenario.materialNome} voltaram. O saldo ficou em 20 kg.`),
+    ).toBeVisible();
+
+    // Some da conta da ordem e da lista do que se desfaz; o livro guarda a baixa.
+    await expect(conta).toHaveText("0 g de 4,2 kg");
+    await expect(bloco.getByTestId("ordem-desfazer-baixa")).toHaveCount(0);
+    expect(await baixasDaOrdemNoBanco(cenario.ordemId)).toHaveLength(1);
+
+    // A certa entra sem pergunta.
+    await bloco.getByTestId("ordem-baixa-parcial-argila").click();
+    await folha.getByTestId("folha-baixa-escolher").click();
+    await escolherMaterial(page, cenario);
+    await expect(folha.getByTestId("folha-baixa-escolhido")).toContainText("saldo de agora: 20 kg");
+    await folha.getByTestId("folha-baixa-quanto").fill("0,11");
+    await folha.getByTestId("folha-baixa-dar").click();
+    await expect(page.getByText(`Baixa registrada: 0,11 kg de ${cenario.materialNome}.`)).toBeVisible();
+    await expect(conta).toHaveText("110 g de 4,2 kg");
+
+    // No histórico do Estoque ficam as duas linhas do engano.
+    await page.goto("/gestao/estoque");
+    await page
+      .locator(`[data-testid="estoque-cartao"][data-item-id="${cenario.itemId}"]`)
+      .filter({ visible: true })
+      .getByTestId("estoque-historico-material")
+      .click();
+    const historico = page.getByTestId("folha-material");
+    await expect(historico.getByText(`baixa desfeita · ${cenario.nome}`)).toBeVisible();
+    await expect(historico.getByTestId("historico-chip").filter({ hasText: "Estornada" })).toHaveCount(1);
+    await expect(historico.getByTestId("historico-chip").filter({ hasText: /^Estorno$/ })).toHaveCount(1);
+    await expect(historico.getByTestId("folha-material-saldo")).toHaveText("19,89");
+  });
 });

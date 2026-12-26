@@ -42,6 +42,9 @@ import { AcoesDaOrdem } from "@/components/amassa/producao/acoes-da-ordem";
 import { CarregadorDoSeletor } from "@/components/amassa/estoque/carregador-do-seletor";
 import { ProvedorDoEstoque } from "@/components/amassa/estoque/provedor-estoque";
 import { AvisoVendaCancelada } from "@/components/amassa/producao/aviso-venda-cancelada";
+import { ROTULO_UNIDADE } from "@/lib/cadastros/catalogo";
+import { quandoTexto } from "@/lib/estoque/historico";
+import { textoDeMilesimos } from "@/lib/estoque/saldo";
 import { BlocoMaterial } from "@/components/amassa/producao/bloco-material";
 import { BlocoPecas } from "@/components/amassa/producao/bloco-pecas";
 import { CaixaAguardando } from "@/components/amassa/producao/caixa-aguardando";
@@ -137,6 +140,13 @@ export default async function PaginaOrdem({ params }: { params: Promise<{ id: st
         baixadoMilesimos: linha.baixadoMilesimos,
         foraDaConta: linha.foraDaConta,
         situacao: linha.situacao,
+      }))}
+      baixas={material.baixas.map((baixa) => ({
+        id: baixa.id,
+        rotulo: rotuloDoItem(baixa),
+        quantidade: `${textoDeMilesimos(Math.abs(baixa.quantidadeMilesimos))} ${ROTULO_UNIDADE[baixa.unidade]}`,
+        quando: quandoTexto(baixa.criadoEm, new Date()),
+        quem: baixa.registradoPorNome,
       }))}
     />
   );

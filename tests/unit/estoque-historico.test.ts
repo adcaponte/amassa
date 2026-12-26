@@ -265,6 +265,23 @@ describe("descreverMovimentacao — uma frase por tipo de movimentação (UI-SPE
     expect(descricao.sinal).toBe("−");
   });
 
+  it("estorno de uma baixa de ordem (manual): baixa desfeita e o nome da ordem; só o chip Estorno (quick 261226-dbx)", () => {
+    const descricao = descreverMovimentacao(
+      mov({
+        tipo: "entrada",
+        area: "pecas",
+        quantidadeMilesimos: 110000,
+        valorCentavos: 5000,
+        valorInformadoCentavos: 5000,
+        nota: "Canecas da casa",
+        ehEstorno: true,
+      }),
+    );
+    expect(semNbsp(descricao.linha2)).toBe("Estorno · baixa desfeita · Canecas da casa · R$ 50,00");
+    expect(rotulosDosChips(descricao)).toEqual(["Estorno"]);
+    expect(descricao.sinal).toBe("+");
+  });
+
   it("a original estornada ganha o chip Estornada, sem mudar o texto (EST-16/D-04)", () => {
     const base = mov({
       origem: "venda",

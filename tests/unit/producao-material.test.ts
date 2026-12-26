@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  baixaPassaDoSaldo,
   baixaTotalSugerida,
   baixadoEmMg,
   baixadoMudou,
@@ -238,5 +239,23 @@ describe("baixadoMudou — a Baixa total contra o livro", () => {
     expect(fraseBaixaMudouEnquantoPreenchia("argila")).toBe(
       "Outra baixa de argila foi registrada enquanto você preenchia — nada foi gravado. A tela foi atualizada: confira o que falta e dê baixa de novo, se precisar.",
     );
+  });
+});
+
+describe("baixaPassaDoSaldo (quick 261226-dbx)", () => {
+  it("cabe no saldo, ou é o saldo inteiro: não pergunta", () => {
+    expect(baixaPassaDoSaldo(1000, 20000, "kg")).toBeNull();
+    expect(baixaPassaDoSaldo(20000, 20000, "kg")).toBeNull();
+  });
+  it("110 num material em kg: pergunta e sugere 0,11 (110 milésimos)", () => {
+    expect(baixaPassaDoSaldo(110000, 20000, "kg")).toEqual({ seFossemGramas: 110 });
+  });
+  it("quantidade quebrada em kg, ou outra unidade: pergunta sem a dica de gramas", () => {
+    expect(baixaPassaDoSaldo(110500, 20000, "kg")).toEqual({ seFossemGramas: null });
+    expect(baixaPassaDoSaldo(110000, 20000, "g")).toEqual({ seFossemGramas: null });
+  });
+  it("saldo zerado ou negativo: qualquer baixa pergunta", () => {
+    expect(baixaPassaDoSaldo(1, 0, "un")).toEqual({ seFossemGramas: null });
+    expect(baixaPassaDoSaldo(1, -5000, "un")).toEqual({ seFossemGramas: null });
   });
 });

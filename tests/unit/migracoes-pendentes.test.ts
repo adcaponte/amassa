@@ -297,6 +297,13 @@ describe("fotografia do histórico de db/migrations", () => {
       motivos: [],
     });
   });
+  // Quick 261226-dbx: DROP e ADD do mesmo check, mais largo.
+  it("a 0045_desfazer-baixa-da-ordem.sql é automática", () => {
+    expect(classificarSql(readFileSync(join(pasta, "0045_desfazer-baixa-da-ordem.sql"), "utf8"))).toEqual({
+      destrutiva: false,
+      motivos: [],
+    });
+  });
   // Quick 261223-2bh: CREATE TYPE (dois), CREATE TABLE (`assuntos_postagem` e `postagens`), ADD CONSTRAINT (chaves, uma
   // com `ON DELETE set null`), CREATE INDEX, INSERT dos sete assuntos, gatilho (drop if exists + create) e grant.
   it("a 0044_postagens.sql é automática", () => {

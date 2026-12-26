@@ -376,6 +376,19 @@ export type MovimentacaoOriginal = {
   documentoLinhaId: string | null;
 };
 
+// A baixa de material de uma ORDEM, desfeita (quick 261226-dbx): o espelho de `pedidosDoEstorno` com a nota
+// da original (o nome da ordem, congelado). Sem `encomendaId`, destino nem material: os `check`s os prendem à
+// SAÍDA, e quem quer saber de que ordem foi segue o `estornoDeId`.
+export function pedidoDeEstornoDaBaixa(
+  original: MovimentacaoOriginal & { nota: string | null },
+): PedidoDeMovimentacao {
+  if (original.origem !== "manual" || original.tipo !== "saida") {
+    throw new Error("pedidoDeEstornoDaBaixa: só uma saída manual se desfaz por aqui.");
+  }
+  const [pedido] = pedidosDoEstorno([original]);
+  return { ...pedido, ...(original.nota ? { nota: original.nota } : {}) };
+}
+
 // Um pedido espelho por original, na mesma ordem: tipo oposto, mesma origem, `estornoDeId` = id da
 // original, documento/linha/área copiados. Quando o estorno é uma ENTRADA (volta de uma venda), o
 // `check` da 0023 exige valor informado — é o absoluto do valor da original.

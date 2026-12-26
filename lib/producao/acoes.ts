@@ -19,7 +19,7 @@ import { exigirUsuario } from "@/lib/auth/exigir-usuario";
 import { ROTULO_UNIDADE, categoriaDeCompraValida, type Unidade } from "@/lib/cadastros/catalogo";
 import { codigoDoErroPostgres } from "@/lib/erro/postgres";
 import { gravarMovimentacoes, travarItens } from "@/lib/estoque/gravacao";
-import { pedidoDeEntradaDaProducao, pedidoDeSaidaManual } from "@/lib/estoque/pedidos";
+import { pedidoDeEntradaDaProducao, pedidoDeEstornoDaBaixa, pedidoDeSaidaManual } from "@/lib/estoque/pedidos";
 import { FRASE_MATERIAL_NAO_EXISTE_MAIS } from "@/lib/estoque/textos";
 import { hojeEmBrasilia } from "@/lib/financeiro/formato";
 import {
@@ -47,6 +47,7 @@ import {
   listarConcluidasECanceladas,
   type CatalogoDaNovaOrdem,
   type OrdemEncerrada,
+  lerBaixaParaDesfazer,
 } from "./consultas";
 import { etapasIniciais, rotuloDaEtapa, type EtapaProducao, type TipoOrdem } from "./etapas";
 import { baixadoDaLinhaMudou } from "./material";
@@ -65,6 +66,7 @@ import {
   validarNovaOrdem,
   type ErrosDaNovaOrdem,
   type NovaOrdemValidada,
+  esquemaDesfazerBaixaDaOrdem,
 } from "./esquemas";
 import {
   lerEtapasDaOrdem,
@@ -92,7 +94,10 @@ import {
   FRASE_AJUSTE_NO_LIMITE,
   FRASE_FALHA_AO_AJUSTAR,
   FRASE_FALHA_AO_CANCELAR,
+  FRASE_BAIXA_JA_DESFEITA,
+  FRASE_BAIXA_NAO_EXISTE,
   FRASE_FALHA_AO_DAR_BAIXA,
+  FRASE_FALHA_AO_DESFAZER_BAIXA,
   FRASE_FALHA_AO_DESFAZER,
   FRASE_FALHA_AO_LIBERAR,
   FRASE_FALHA_AO_SALVAR_A_MAIS,
@@ -1161,6 +1166,69 @@ export async function darBaixaNaOrdem(entradaBruta: unknown): Promise<ResultadoD
   revalidatePath(rotaDeGestao("/estoque"));
   revalidatePath(rotaDeGestao("/"));
   return { ok: true, dados: registrada };
+}
+
+// "Desfazer uma baixa" (quick 261226-dbx; Theo, 26/12/2026: lançou 110 kg no lugar de 110 g). `exigirUsuario()` é a
+// PRIMEIRA instrução. Do cliente chegam só os dois ids; o que volta — quantidade e valor — é o que o livro gravou
+// na baixa (`pedidoDeEstornoDaBaixa`), e quem grava é `gravarMovimentacoes`, a porta única. Nada se apaga: a baixa
+// fica e ganha um estorno.
+//
+// Mesma ordem de travas da baixa, ORDEM → ITEM: duas pessoas desfazendo a mesma baixa se serializam na ordem, e a
+// segunda recebe "já tinha sido desfeita" (o único `movimentacoes_estoque_estorno_de_uk` segura por trás). Só com a
+// ordem aguardando ou ativa, como a baixa. Item desativado se desfaz: o material volta do mesmo jeito.
+export async function desfazerBaixaDaOrdem(
+  entradaBruta: unknown,
+): Promise<ResultadoDeAcao<BaixaDaOrdemRegistrada>> {
+  const usuario = await exigirUsuario();
+
+  const resultado = esquemaDesfazerBaixaDaOrdem.safeParse(entradaBruta);
+  if (!resultado.success) {
+    return { ok: false, erro: primeiraMensagemDeErro(resultado) };
+  }
+  const dados = resultado.data;
+
+  let desfeita: BaixaDaOrdemRegistrada;
+  try {
+    desfeita = await db.transaction(async (tx): Promise<BaixaDaOrdemRegistrada> => {
+      const ordem = await travarOrdem(tx, dados.ordemId);
+      if (!ordem) {
+        throw new RecusaDaProducao(FRASE_ORDEM_NAO_EXISTE);
+      }
+      if (ordem.status !== "aguardando_sinal" && ordem.status !== "ativa") {
+        throw new RecusaDaProducao(FRASE_ORDEM_NAO_ESTA_EM_ANDAMENTO);
+      }
+      const baixa = await lerBaixaParaDesfazer(tx, ordem.id, dados.movimentacaoId);
+      if (!baixa) {
+        throw new RecusaDaProducao(FRASE_BAIXA_NAO_EXISTE);
+      }
+      if (baixa.desfeita) {
+        throw new RecusaDaProducao(FRASE_BAIXA_JA_DESFEITA);
+      }
+      const [gravada] = await gravarMovimentacoes(tx, [pedidoDeEstornoDaBaixa(baixa)], {
+        registradoPor: usuario.id,
+      });
+      return {
+        nome: baixa.nome,
+        unidade: baixa.unidade,
+        quantidadeMilesimos: gravada.quantidadeMilesimos,
+        saldoDepoisMilesimos: gravada.saldoDepoisMilesimos,
+      };
+    });
+  } catch (erro) {
+    if (erro instanceof RecusaDaProducao) {
+      return { ok: false, erro: erro.frase };
+    }
+    console.error(
+      `Falha ao desfazer a baixa de material da ordem (SQLSTATE: ${codigoDoErroPostgres(erro) ?? "desconhecido"}):`,
+      erro,
+    );
+    return { ok: false, erro: FRASE_FALHA_AO_DESFAZER_BAIXA };
+  }
+
+  revalidatePath(rotaDeGestao(`/producao/${dados.ordemId}`));
+  revalidatePath(rotaDeGestao("/estoque"));
+  revalidatePath(rotaDeGestao("/"));
+  return { ok: true, dados: desfeita };
 }
 
 // ---------------------------------------------------------------------------------------------

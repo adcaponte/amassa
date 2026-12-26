@@ -851,6 +851,48 @@ export function fraseBaixaMudouEnquantoPreenchia(material: "argila" | "esmalte")
   return `Outra baixa de ${material} foi registrada enquanto você preenchia — nada foi gravado. A tela foi atualizada: confira o que falta e dê baixa de novo, se precisar.`;
 }
 
+// A baixa maior que o saldo pede confirmação (quick 261226-dbx: 110 kg lançados no lugar de 110 g). Material
+// contado em kg com quantidade inteira ganha a dica do número certo se a pessoa pensava em gramas.
+export const TITULO_BAIXA_MAIOR_QUE_O_SALDO = "É isso mesmo?";
+export function textoBaixaMaiorQueOSaldo(d: {
+  quantidade: string;
+  saldo: string;
+  unidade: string;
+  emKgSeFossemGramas: string | null;
+}): string {
+  const base = `Você está tirando ${d.quantidade} ${d.unidade}, e o saldo é ${d.saldo} ${d.unidade}.`;
+  return d.emKgSeFossemGramas === null
+    ? base
+    : `${base} Se eram ${d.quantidade} gramas, digite ${d.emKgSeFossemGramas}.`;
+}
+export const ROTULO_CORRIGIR_A_QUANTIDADE = "Corrigir";
+export const ROTULO_CONFIRMAR_BAIXA_MAIOR = "Sim, dar baixa";
+
+// Desfazer uma baixa (quick 261226-dbx).
+export const ROTULO_DESFAZER_UMA_BAIXA = "Desfazer uma baixa";
+export const DICA_DESFAZER_UMA_BAIXA =
+  "Lançou errado? Escolha a baixa: o material volta para o Estoque, e aí você lança a certa.";
+export const ROTULO_DESFAZER_BAIXA = "Desfazer";
+export function ariaDesfazerBaixa(quantidade: string, material: string): string {
+  return `Desfazer a baixa de ${quantidade} de ${material}`;
+}
+export const TITULO_CONFIRMAR_DESFAZER_BAIXA = "Desfazer esta baixa?";
+export function textoConfirmarDesfazerBaixa(quantidade: string, material: string): string {
+  return `${quantidade} de ${material} voltam para o Estoque e saem da conta desta ordem. No histórico ficam as duas linhas: a baixa e o estorno.`;
+}
+export const ROTULO_CONFIRMAR_DESFAZER_BAIXA = "Sim, desfazer";
+export function textoToastBaixaDesfeita(d: {
+  quantidade: string;
+  nome: string;
+  saldo: string;
+}): string {
+  return `Baixa desfeita: ${d.quantidade} de ${d.nome} voltaram. O saldo ficou em ${d.saldo}.`;
+}
+export const FRASE_BAIXA_JA_DESFEITA = "Esta baixa já tinha sido desfeita. Nada mudou agora.";
+export const FRASE_BAIXA_NAO_EXISTE = "Não achei esta baixa nesta ordem. Recarregue a página e tente de novo.";
+export const FRASE_FALHA_AO_DESFAZER_BAIXA =
+  "Não deu para desfazer a baixa. Verifique a internet e tente de novo.";
+
 // ---------------------------------------------------------------------------------------------
 // Material usado por item do plano (quick 261211-0zn).
 // ---------------------------------------------------------------------------------------------

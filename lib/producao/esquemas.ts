@@ -24,6 +24,7 @@ import {
   FRASE_CASA_PRECISA_DO_CATALOGO,
   FRASE_CLIENTE_LONGO,
   FRASE_CLIENTE_VAZIO,
+  FRASE_BAIXA_NAO_EXISTE,
   FRASE_CUSTO_DE_CADA_PECA_VAZIO,
   FRASE_ENCOMENDA_SEM_ITEM,
   FRASE_ENTREGA_INVALIDA,
@@ -512,6 +513,12 @@ export const esquemaDarBaixaNaOrdem = z
   }));
 
 export type DarBaixaNaOrdemValidado = z.infer<typeof esquemaDarBaixaNaOrdem>;
+
+// Desfazer uma baixa (quick 261226-dbx): só os dois ids — a quantidade, o item e o valor vêm do livro.
+export const esquemaDesfazerBaixaDaOrdem = z.object({
+  ordemId: z.string({ error: FRASE_ORDEM_NAO_EXISTE }).uuid(FRASE_ORDEM_NAO_EXISTE),
+  movimentacaoId: z.string({ error: FRASE_BAIXA_NAO_EXISTE }).uuid(FRASE_BAIXA_NAO_EXISTE),
+});
 
 // ---------------------------------------------------------------------------------------------
 // Concluir a ordem (plano 11, PRD-15/PRD-16). Do cliente chegam, por peça, SÓ o texto das perdidas,

@@ -17,6 +17,7 @@ import {
   ROTULO_BAIXA_DE_OUTRO_MATERIAL,
   ROTULO_BAIXA_PARCIAL,
   ROTULO_BAIXA_TOTAL,
+  ROTULO_DESFAZER_UMA_BAIXA,
   TEXTO_OUTRO_MATERIAL,
   TEXTO_PREVISTO_TODO_BAIXADO,
   TEXTO_SEM_PREVISTO_DO_ITEM,
@@ -34,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 import { FolhaBaixa, type PedidoDeBaixa } from "./folha-baixa";
+import { FolhaDesfazerBaixa, type BaixaNaTela } from "./folha-desfazer-baixa";
 
 // Uma linha do "Material usado" pronta para a tela (quick 261211-0zn): a genérica "Argila"/"Esmalte"
 // (`itemId` nulo), a de um item do plano ("MA · Marfim", "B07 · Verde lago") ou a de um "outro material"
@@ -61,6 +63,8 @@ export type BlocoMaterialProps = {
   algumaPecaComFicha: boolean;
   linhas: LinhaDoMaterialNaTela[];
   ultimoItem: Record<MaterialDaOrdem, string | null>;
+  // As baixas que ainda valem, na ordem do livro — só para "Desfazer uma baixa" (quick 261226-dbx).
+  baixas: BaixaNaTela[];
 };
 
 const CLASSE_BOTAO = "text-corpo h-auto min-h-[44px] px-4 font-semibold";
@@ -107,8 +111,10 @@ export function BlocoMaterial({
   algumaPecaComFicha,
   linhas,
   ultimoItem,
+  baixas,
 }: BlocoMaterialProps) {
   const [folha, setFolha] = useState<{ pedido: PedidoDeBaixa; chave: number } | null>(null);
+  const [desfazendo, setDesfazendo] = useState(false);
   const ultimaChave = useRef(0);
 
   // A nota "baixas em outras unidades" só vale para as genéricas (misturam itens); a linha de um item
@@ -258,7 +264,7 @@ export function BlocoMaterial({
       ) : null}
 
       {emAberto ? (
-        <div className="flex pt-2">
+        <div className="flex flex-wrap gap-2 pt-2">
           <Button
             type="button"
             variant="outline"
@@ -278,7 +284,22 @@ export function BlocoMaterial({
           >
             {ROTULO_BAIXA_DE_OUTRO_MATERIAL}
           </Button>
+          {baixas.length > 0 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              data-testid="ordem-desfazer-baixa"
+              onClick={() => setDesfazendo(true)}
+              className={cn(CLASSE_BOTAO, "whitespace-normal")}
+            >
+              {ROTULO_DESFAZER_UMA_BAIXA}
+            </Button>
+          ) : null}
         </div>
+      ) : null}
+
+      {desfazendo ? (
+        <FolhaDesfazerBaixa ordemId={ordemId} baixas={baixas} aoFechar={() => setDesfazendo(false)} />
       ) : null}
 
       {folha ? (
